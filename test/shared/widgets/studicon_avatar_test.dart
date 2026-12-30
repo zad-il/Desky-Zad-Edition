@@ -3,6 +3,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:desky/shared/widgets/studicon_avatar.dart';
 import 'package:desky/core/cdn/cdn_resolver.dart';
 
+AssetImage _unwrapAssetImage(ImageProvider provider) {
+  if (provider is ResizeImage) {
+    return provider.imageProvider as AssetImage;
+  }
+  return provider as AssetImage;
+}
+
 void main() {
   group('StudiconAvatar Widget Tests', () {
     testWidgets('renders local asset directly when studiconId is <= 0 or -1', (tester) async {
@@ -22,7 +29,11 @@ void main() {
       expect(imageFinder, findsOneWidget);
 
       final imageWidget = tester.widget<Image>(imageFinder);
-      expect((imageWidget.image as AssetImage).assetName, equals('assets/images/studicon/ic_user_on_s.png'));
+      expect(imageWidget.image, isA<ResizeImage>());
+      final resized = imageWidget.image as ResizeImage;
+      expect(resized.width, lessThanOrEqualTo(192));
+      expect(resized.height, lessThanOrEqualTo(192));
+      expect(_unwrapAssetImage(imageWidget.image).assetName, equals('assets/images/studicon/ic_user_on_s.png'));
     });
 
     testWidgets('renders ic_user_off_s when studiconId is <= 0 and isStudying is false', (tester) async {
@@ -42,7 +53,7 @@ void main() {
       expect(imageFinder, findsOneWidget);
 
       final imageWidget = tester.widget<Image>(imageFinder);
-      expect((imageWidget.image as AssetImage).assetName, equals('assets/images/studicon/ic_user_off_s.png'));
+      expect(_unwrapAssetImage(imageWidget.image).assetName, equals('assets/images/studicon/ic_user_off_s.png'));
     });
 
     testWidgets('renders ic_user_sweat_s for sweat poses on default studicon', (tester) async {
@@ -61,7 +72,7 @@ void main() {
       expect(imageFinder, findsOneWidget);
 
       final imageWidget = tester.widget<Image>(imageFinder);
-      expect((imageWidget.image as AssetImage).assetName, equals('assets/images/studicon/ic_user_sweat_s.png'));
+      expect(_unwrapAssetImage(imageWidget.image).assetName, equals('assets/images/studicon/ic_user_sweat_s.png'));
     });
 
     testWidgets('renders ic_user_fire_s for fire and explosion poses on default studicon', (tester) async {
@@ -80,7 +91,7 @@ void main() {
       expect(imageFinder, findsOneWidget);
 
       final imageWidget = tester.widget<Image>(imageFinder);
-      expect((imageWidget.image as AssetImage).assetName, equals('assets/images/studicon/ic_user_fire_s.png'));
+      expect(_unwrapAssetImage(imageWidget.image).assetName, equals('assets/images/studicon/ic_user_fire_s.png'));
     });
 
     testWidgets('renders ic_user_smoke_s for paused/smoke poses on default studicon', (tester) async {
@@ -99,7 +110,7 @@ void main() {
       expect(imageFinder, findsOneWidget);
 
       final imageWidget = tester.widget<Image>(imageFinder);
-      expect((imageWidget.image as AssetImage).assetName, equals('assets/images/studicon/ic_user_smoke_s.png'));
+      expect(_unwrapAssetImage(imageWidget.image).assetName, equals('assets/images/studicon/ic_user_smoke_s.png'));
     });
 
     testWidgets('uses ClipOval when customAvatarUrl is provided', (tester) async {
