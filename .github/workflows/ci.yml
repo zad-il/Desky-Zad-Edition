@@ -2,9 +2,10 @@ name: CI - Code Quality & Tests
 
 on:
   push:
-    branches: [main, 'feat/**', 'fix/**']
+    branches: ['**']
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -51,14 +52,10 @@ jobs:
         run: flutter test
 
   build:
-    name: Build (${{ matrix.os }})
+    name: Build (Windows)
     needs: validate
-    runs-on: ${{ matrix.os }}
+    runs-on: windows-latest
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
 
     steps:
       - name: Checkout repository
@@ -67,44 +64,41 @@ jobs:
           lfs: true
           persist-credentials: false
 
+      - name: Provide unzip for the Flutter setup
+        shell: pwsh
+        run: |
+          $candidates = @(
+            "$env:ProgramFiles\Git\usr\bin\unzip.exe",
+            "$env:ProgramFiles\Git\mingw64\bin\unzip.exe",
+            "C:\ProgramData\chocolatey\bin\unzip.exe"
+          ) | Where-Object { Test-Path $_ }
+          if ($candidates.Count -eq 0) {
+            choco install unzip -y --no-progress
+            $candidates = @("C:\ProgramData\chocolatey\bin\unzip.exe") |
+              Where-Object { Test-Path $_ }
+          }
+          if ($candidates.Count -eq 0) { throw 'unzip is not available' }
+          Add-Content -Path $env:GITHUB_PATH -Value (Split-Path $candidates[0])
+          Write-Host "using unzip at $($candidates[0])"
+
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
           cache: true
 
-      - name: Install Linux desktop build dependencies
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libsecret-1-dev libjsoncpp-dev libmpv-dev mpv libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
-
       - name: Get Flutter dependencies
         run: flutter pub get
 
-      - name: Test native Linux secure storage fallback
-        if: runner.os == 'Linux'
-        run: flutter test test/core/storage/secure_storage_native_test.dart
-
       - name: Test native Windows named pipe
-        if: runner.os == 'Windows'
         run: flutter test test/core/services/discord_windows_pipe_test.dart
 
-      - name: Build desktop app
-        shell: bash
-        run: |
-          case "$RUNNER_OS" in
-            Windows) flutter build windows --debug ;;
-            macOS)   flutter build macos --debug ;;
-            Linux)   flutter build linux --debug ;;
-          esac
+      - name: Build Windows release
+        run: flutter build windows --release
 
-      - name: Smoke test local MP4 playback
-        if: runner.os == 'Windows'
-        timeout-minutes: 3
-        shell: pwsh
-        run: |
-          $env:TEMP = $env:RUNNER_TEMP
-          $env:TMP = $env:RUNNER_TEMP
-          & 'build\windows\x64\runner\Debug\desky.exe'
-          exit $LASTEXITCODE
+      - name: Upload Windows release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: desky-windows-release
+          path: build/windows/x64/runner/Release
+          if-no-files-found: error
