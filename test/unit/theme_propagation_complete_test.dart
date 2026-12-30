@@ -5,14 +5,14 @@ import 'package:desky/core/theme/app_theme.dart';
 
 void main() {
   group('Theme Propagation Completeness Tests', () {
-    test('all 9 presets have valid, non-transparent core colors', () {
-      expect(DeskyThemePalette.presets.length, equals(9));
+    test('all 12 presets have valid, non-transparent core colors', () {
+      expect(DeskyThemePalette.presets.length, equals(12));
       for (final preset in DeskyThemePalette.presets) {
         expect(preset.primary.alpha, greaterThan(0));
         expect(preset.background.alpha, greaterThan(0));
         expect(preset.surface.alpha, greaterThan(0));
         expect(preset.card.alpha, greaterThan(0));
-        expect(preset.border.alpha, greaterThan(0));
+        expect(preset.border.alpha, equals(255));
         expect(preset.textPrimary.alpha, greaterThan(0));
         expect(preset.textSecondary.alpha, greaterThan(0));
         expect(preset.textMuted.alpha, greaterThan(0));
@@ -31,6 +31,9 @@ void main() {
       final neon = DeskyThemePalette.cyberpunk;
       final sakura = DeskyThemePalette.sakuraPastel;
       final frost = DeskyThemePalette.nordicFrost;
+      final graphite = DeskyThemePalette.warmGraphite;
+      final parchment = DeskyThemePalette.warmParchment;
+      final sage = DeskyThemePalette.sageLinen;
 
       expect(emerald.primary, isNot(equals(lilac.primary)));
       expect(amber.primary, isNot(equals(lilac.primary)));
@@ -38,11 +41,17 @@ void main() {
       expect(neon.primary, isNot(equals(lilac.primary)));
       expect(sakura.primary, isNot(equals(lilac.primary)));
       expect(frost.primary, isNot(equals(lilac.primary)));
+      expect(graphite.primary, isNot(equals(lilac.primary)));
+      expect(parchment.primary, isNot(equals(lilac.primary)));
+      expect(sage.primary, isNot(equals(lilac.primary)));
 
       expect(navy.background, isNot(equals(lilac.background)));
       expect(neon.card, isNot(equals(lilac.card)));
       expect(sakura.background, isNot(equals(lilac.background)));
       expect(frost.border, isNot(equals(lilac.border)));
+      expect(graphite.background, isNot(equals(lilac.background)));
+      expect(parchment.background, isNot(equals(lilac.background)));
+      expect(sage.background, isNot(equals(lilac.background)));
     });
 
     testWidgets('DeskyThemeContext extensions return active palette across all presets', (tester) async {

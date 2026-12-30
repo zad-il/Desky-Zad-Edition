@@ -108,4 +108,65 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'real theme dialog scrolls to new theme at compact 440x460 without overflow',
+    (tester) async {
+      tester.view.physicalSize = const Size(440, 460);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      SharedPreferences.setMockInitialValues({
+        SettingsRepository.keyThemePreset: DeskyThemePalette.amoledLilac.id,
+      });
+      final prefs = await SharedPreferences.getInstance();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+          child: Consumer(
+            builder: (context, ref, _) => MaterialApp(
+              theme: AppTheme.buildTheme(ref.watch(themeNotifierProvider)),
+              home: Scaffold(
+                body: Center(
+                  child: Builder(
+                    builder: (context) => ElevatedButton(
+                      onPressed: () => ThemeSelectionDialog.show(context),
+                      child: const Text('Open theme'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Open theme'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ThemeSelectionDialog), findsOneWidget);
+      expect(find.text('Dark'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.dragUntilVisible(
+        find.text('Sage Linen'),
+        find.byType(ListView),
+        const Offset(0, -120),
+      );
+      await tester.ensureVisible(find.text('Sage Linen'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sage Linen'));
+      await tester.pumpAndSettle();
+
+      expect(
+        prefs.getString(SettingsRepository.keyThemePreset),
+        equals(DeskyThemePalette.sageLinen.id),
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

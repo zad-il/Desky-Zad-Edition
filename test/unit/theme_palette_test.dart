@@ -11,24 +11,61 @@ import 'package:desky/features/settings/widgets/theme_selection_dialog.dart';
 
 void main() {
   group('DeskyThemePalette Model & Presets Tests', () {
-    test('all 9 curated presets are defined with unique ids', () {
-      expect(DeskyThemePalette.presets.length, equals(9));
+    test('all 12 curated presets are defined with unique ids and valid tiers',
+        () {
+      expect(DeskyThemePalette.presets.length, equals(12));
 
       final ids = DeskyThemePalette.presets.map((p) => p.id).toSet();
-      expect(ids.length, equals(9));
+      expect(ids.length, equals(12));
       expect(
           ids,
           containsAll([
             'amoled_lilac',
             'midnight_navy',
-            'cyberpunk',
             'forest_emerald',
             'sunset_amber',
-            'sakura_pastel',
             'nordic_frost',
+            'sakura_pastel',
+            'warm_graphite',
+            'cyberpunk',
             'daylight_lilac',
             'porcelain_sky',
+            'warm_parchment',
+            'sage_linen',
           ]));
+
+      expect(
+        DeskyThemePalette.presets.where((p) => p.tier == 'dark').length,
+        equals(4),
+      );
+      expect(
+        DeskyThemePalette.presets.where((p) => p.tier == 'dim').length,
+        equals(4),
+      );
+      expect(
+        DeskyThemePalette.presets.where((p) => p.tier == 'light').length,
+        equals(4),
+      );
+      expect(
+        DeskyThemePalette.presets.map((p) => p.tier).toList(),
+        equals([
+          'dark',
+          'dark',
+          'dark',
+          'dark',
+          'dim',
+          'dim',
+          'dim',
+          'dim',
+          'light',
+          'light',
+          'light',
+          'light',
+        ]),
+      );
+      for (final preset in DeskyThemePalette.presets) {
+        expect(preset.copy().tier, equals(preset.tier));
+      }
     });
 
     test('fromId returns correct preset or defaults to amoled_lilac', () {
@@ -41,8 +78,17 @@ void main() {
           DeskyThemePalette.fromId('sunset_amber').id, equals('sunset_amber'));
       expect(DeskyThemePalette.fromId('sakura_pastel').id,
           equals('sakura_pastel'));
+      expect(DeskyThemePalette.fromId('warm_graphite').id,
+          equals('warm_graphite'));
       expect(
           DeskyThemePalette.fromId('nordic_frost').id, equals('nordic_frost'));
+      expect(DeskyThemePalette.fromId('daylight_lilac').id,
+          equals('daylight_lilac'));
+      expect(DeskyThemePalette.fromId('porcelain_sky').id,
+          equals('porcelain_sky'));
+      expect(DeskyThemePalette.fromId('warm_parchment').id,
+          equals('warm_parchment'));
+      expect(DeskyThemePalette.fromId('sage_linen').id, equals('sage_linen'));
       expect(
           DeskyThemePalette.fromId('amoled_lilac').id, equals('amoled_lilac'));
       expect(DeskyThemePalette.fromId('unknown_id').id, equals('amoled_lilac'));
@@ -217,7 +263,7 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      // Verify all 9 palettes without offering a System option.
+      // Verify all 12 palettes grouped by tier without offering a System option.
       Future<void> expectVisibleText(String text) async {
         await tester.dragUntilVisible(
           find.text(text),
@@ -229,15 +275,21 @@ void main() {
 
       expect(find.byType(ThemeSelectionDialog), findsOneWidget);
       expect(find.text('System', skipOffstage: false), findsNothing);
-      await expectVisibleText('AMOLED Lilac (Default)');
+      await expectVisibleText('Dark');
+      await expectVisibleText('Soft Lilac (Default)');
       await expectVisibleText('Midnight Navy');
-      await expectVisibleText('Cyberpunk Neon');
       await expectVisibleText('Forest Emerald');
       await expectVisibleText('Sunset Amber');
-      await expectVisibleText('Sakura Pastel');
+      await expectVisibleText('Dim');
       await expectVisibleText('Nordic Frost');
+      await expectVisibleText('Dusk Rose');
+      await expectVisibleText('Warm Graphite');
+      await expectVisibleText('Synth Twilight');
+      await expectVisibleText('Light');
       await expectVisibleText('Daylight Lilac');
       await expectVisibleText('Porcelain Sky');
+      await expectVisibleText('Warm Parchment');
+      await expectVisibleText('Sage Linen');
 
       // Tap on Midnight Navy theme after returning it to the viewport.
       await tester.dragUntilVisible(

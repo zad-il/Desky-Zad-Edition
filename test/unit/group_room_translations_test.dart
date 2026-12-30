@@ -38,11 +38,15 @@ void main() {
       final tEn = AppTranslation(languageCode: 'en');
 
       expect(tEn.tr('theme_appearance'), equals('Appearance & Theme'));
-      expect(tEn.tr('theme_amoled_lilac'), contains('AMOLED Lilac'));
+      expect(tEn.tr('theme_amoled_lilac'), contains('Soft Lilac'));
       expect(tEn.tr('theme_midnight_navy'), equals('Midnight Navy'));
-      expect(tEn.tr('theme_cyberpunk'), equals('Cyberpunk Neon'));
+      expect(tEn.tr('theme_cyberpunk'), equals('Synth Twilight'));
       expect(tEn.tr('theme_forest_emerald'), equals('Forest Emerald'));
       expect(tEn.tr('theme_sunset_amber'), equals('Sunset Amber'));
+      expect(tEn.tr('theme_sakura_pastel'), equals('Dusk Rose'));
+      expect(tEn.tr('theme_warm_graphite'), equals('Warm Graphite'));
+      expect(tEn.tr('theme_warm_parchment'), equals('Warm Parchment'));
+      expect(tEn.tr('theme_sage_linen'), equals('Sage Linen'));
       expect(tEn.tr('theme_active_badge'), equals('Active'));
     });
   });

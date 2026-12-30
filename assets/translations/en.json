@@ -3303,7 +3303,7 @@
     "no_deck_selected":  "No deck selected.",
     "deck_empty_cards":  "This deck has no cards yet.",
     "leader_menu":  "Leader Menu",
-    "cyberpunk_neon":  "Cyberpunk Neon",
+    "cyberpunk_neon":  "Synth Twilight",
     "group_password_hint":  "Access Password (optional - leave blank for public)",
     "attach_image_chat":  "Attach Image to Chat",
     "chat_settings":  "Chat Settings",
@@ -3325,7 +3325,7 @@
     "or":  "or",
     "focus_rate":  "Focus Rate",
     "resting_inactive":  "Resting / Inactive",
-    "amoled_lilac":  "AMOLED Lilac",
+    "amoled_lilac":  "Soft Lilac",
     "total_members":  "Total Members",
     "version":  "API Client Version",
     "platform":  "Platform",
@@ -3389,7 +3389,7 @@
     "photo":  "Photo",
     "left_group_success":  "You have left the group.",
     "member_removed_msg":  "has been removed from the group.",
-    "theme_sakura_pastel":  "Sakura Pastel",
+    "theme_sakura_pastel":  "Dusk Rose",
     "theme_nordic_frost":  "Nordic Frost",
     "change_region_no_password":  "The change applies right away on this device, without a password.",
     "done_count":  "done",
@@ -3584,5 +3584,8 @@
     "theme_not_found":  "Installed theme not found.",
     "theme_open_failed":  "Failed to open theme: {}",
     "theme_export_ok":  "Theme exported successfully.",
-    "theme_export_failed":  "Failed to export theme: {}"
+    "theme_export_failed":  "Failed to export theme: {}",
+    "theme_warm_graphite":  "Warm Graphite",
+    "theme_warm_parchment":  "Warm Parchment",
+    "theme_sage_linen":  "Sage Linen"
 }

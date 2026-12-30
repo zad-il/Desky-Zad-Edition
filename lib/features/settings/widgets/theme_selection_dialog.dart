@@ -8,6 +8,12 @@ import '../theme_notifier.dart';
 class ThemeSelectionDialog extends ConsumerWidget {
   const ThemeSelectionDialog({super.key});
 
+  static const _tiers = <(String, String)>[
+    ('dark', 'Dark'),
+    ('dim', 'Dim'),
+    ('light', 'Light'),
+  ];
+
   static Future<void> show(BuildContext context) {
     return showDialog(
       context: context,
@@ -21,7 +27,49 @@ class ThemeSelectionDialog extends ConsumerWidget {
     final activeTheme = ref.watch(themeNotifierProvider);
     final themeNotifier = ref.read(themeNotifierProvider.notifier);
 
+    final listChildren = <Widget>[];
+    for (var i = 0; i < _tiers.length; i++) {
+      final (tierId, tierLabel) = _tiers[i];
+      final presets =
+          DeskyThemePalette.presets.where((p) => p.tier == tierId).toList();
+      if (presets.isEmpty) continue;
+
+      if (i > 0) {
+        listChildren.add(const SizedBox(height: 12));
+      }
+      listChildren.add(
+        Padding(
+          padding: const EdgeInsets.only(left: 2, bottom: 6),
+          child: Text(
+            tierLabel,
+            style: TextStyle(
+              color: activeTheme.textSecondary,
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.6,
+            ),
+          ),
+        ),
+      );
+      for (var j = 0; j < presets.length; j++) {
+        if (j > 0) {
+          listChildren.add(const SizedBox(height: 8));
+        }
+        final preset = presets[j];
+        listChildren.add(
+          _buildPresetTile(
+            context: context,
+            t: t,
+            preset: preset,
+            activeTheme: activeTheme,
+            onTap: () => themeNotifier.setTheme(preset),
+          ),
+        );
+      }
+    }
+
     return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       backgroundColor: activeTheme.card,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
@@ -30,7 +78,7 @@ class ThemeSelectionDialog extends ConsumerWidget {
       child: Container(
         width: 560,
         constraints: const BoxConstraints(maxHeight: 640),
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(18),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -38,14 +86,14 @@ class ThemeSelectionDialog extends ConsumerWidget {
             Row(
               children: [
                 Icon(Icons.palette_outlined,
-                    color: activeTheme.primary, size: 24),
-                const SizedBox(width: 12),
+                    color: activeTheme.primary, size: 22),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        t.tr('theme_appearance', fallback: 'Aparência & Tema'),
+                        t.tr('theme_appearance', fallback: 'Appearance & Theme'),
                         style: AppTextStyles.titleMedium.copyWith(
                           color: activeTheme.textPrimary,
                           fontWeight: FontWeight.bold,
@@ -55,7 +103,9 @@ class ThemeSelectionDialog extends ConsumerWidget {
                       Text(
                         t.tr('theme_appearance_desc',
                             fallback:
-                                'Personalize a paleta visual e cores do aplicativo'),
+                                'Customize the visual palette and application colors'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                             color: activeTheme.textSecondary, fontSize: 12),
                       ),
@@ -68,104 +118,14 @@ class ThemeSelectionDialog extends ConsumerWidget {
                 ),
               ],
             ),
-            Divider(color: activeTheme.border, height: 24),
+            Divider(color: activeTheme.border, height: 20),
             Flexible(
-              child: ListView.separated(
+              child: ListView(
                 shrinkWrap: true,
-                itemCount: DeskyThemePalette.presets.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 10),
-                itemBuilder: (context, index) {
-                  final preset = DeskyThemePalette.presets[index];
-                  final isSelected = preset.id == activeTheme.id;
-
-                  return InkWell(
-                    onTap: () {
-                      themeNotifier.setTheme(preset);
-                    },
-                    borderRadius: BorderRadius.circular(12),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 14),
-                      // Tile chrome follows the ACTIVE palette so light
-                      // presets do not look like light-mode buttons inside a
-                      // dark app; the swatches preview the preset colors.
-                      decoration: BoxDecoration(
-                        color: activeTheme.surface,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: isSelected
-                              ? activeTheme.primary
-                              : activeTheme.border,
-                          width: isSelected ? 2 : 1,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 20,
-                            height: 20,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: isSelected
-                                    ? activeTheme.primary
-                                    : activeTheme.textMuted,
-                                width: 2,
-                              ),
-                              color: isSelected
-                                  ? activeTheme.primary
-                                  : Colors.transparent,
-                            ),
-                            child: isSelected
-                                ? Icon(Icons.check,
-                                    size: 14,
-                                    color:
-                                        Theme.of(context).colorScheme.onPrimary)
-                                : null,
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  t.tr(preset.nameKey, fallback: preset.id),
-                                  style: TextStyle(
-                                    color: activeTheme.textPrimary,
-                                    fontSize: 14,
-                                    fontWeight: isSelected
-                                        ? FontWeight.bold
-                                        : FontWeight.w500,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          // Color preview pills
-                          Row(
-                            children: [
-                              _buildColorSwatch(
-                                  context, preset.background, 'BG'),
-                              const SizedBox(width: 4),
-                              _buildColorSwatch(
-                                  context, preset.surfaceLight, 'Surface'),
-                              const SizedBox(width: 4),
-                              _buildColorSwatch(
-                                  context, preset.primary, 'Primary',
-                                  isPrimary: true),
-                              const SizedBox(width: 4),
-                              _buildColorSwatch(
-                                  context, preset.accent, 'Accent'),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
+                children: listChildren,
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             Align(
               alignment: Alignment.centerRight,
               child: ElevatedButton(
@@ -173,7 +133,7 @@ class ThemeSelectionDialog extends ConsumerWidget {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: activeTheme.primary,
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8)),
                 ),
@@ -191,11 +151,91 @@ class ThemeSelectionDialog extends ConsumerWidget {
     );
   }
 
+  Widget _buildPresetTile({
+    required BuildContext context,
+    required AppTranslation t,
+    required DeskyThemePalette preset,
+    required DeskyThemePalette activeTheme,
+    required VoidCallback onTap,
+  }) {
+    final isSelected = preset.id == activeTheme.id;
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        // Tile chrome follows the ACTIVE palette so light presets do not look
+        // like light-mode buttons inside a dark app; the swatches preview the
+        // preset colors.
+        decoration: BoxDecoration(
+          color: activeTheme.surface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isSelected ? activeTheme.primary : activeTheme.border,
+            width: isSelected ? 2 : 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 20,
+              height: 20,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: isSelected
+                      ? activeTheme.primary
+                      : activeTheme.textMuted,
+                  width: 2,
+                ),
+                color: isSelected ? activeTheme.primary : Colors.transparent,
+              ),
+              child: isSelected
+                  ? Icon(Icons.check,
+                      size: 14,
+                      color: Theme.of(context).colorScheme.onPrimary)
+                  : null,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                t.tr(preset.nameKey, fallback: preset.id),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: activeTheme.textPrimary,
+                  fontSize: 14,
+                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            // Color preview pills
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _buildColorSwatch(context, preset.background, 'BG'),
+                const SizedBox(width: 4),
+                _buildColorSwatch(context, preset.surfaceLight, 'Surface'),
+                const SizedBox(width: 4),
+                _buildColorSwatch(context, preset.primary, 'Primary',
+                    isPrimary: true),
+                const SizedBox(width: 4),
+                _buildColorSwatch(context, preset.accent, 'Accent'),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildColorSwatch(BuildContext context, Color color, String tooltip,
       {bool isPrimary = false}) {
     return Container(
-      width: isPrimary ? 24 : 18,
-      height: isPrimary ? 24 : 18,
+      width: isPrimary ? 22 : 16,
+      height: isPrimary ? 22 : 16,
       decoration: BoxDecoration(
         color: color,
         shape: BoxShape.circle,
