@@ -18,7 +18,7 @@ void main() {
         ? DeskyThemePalette.porcelainSky
         : DeskyThemePalette.daylightLilac;
     final targetName =
-        targetPalette.id == 'daylight_lilac' ? 'Lilás Diurno' : 'Céu Porcelana';
+        targetPalette.id == 'daylight_lilac' ? 'Daylight Lilac' : 'Porcelain Sky';
 
     testWidgets(
       'real theme dialog scrolls and persists at 640x480: ${initialPalette.id}',
@@ -67,7 +67,7 @@ void main() {
         await tester.tap(find.text('Abrir tema'));
         await tester.pumpAndSettle();
         expect(find.byType(ThemeSelectionDialog), findsOneWidget);
-        expect(find.text('Sistema', skipOffstage: false), findsNothing);
+        expect(find.text('System', skipOffstage: false), findsNothing);
         expect(tester.takeException(), isNull);
 
         await tester.dragUntilVisible(
@@ -97,7 +97,7 @@ void main() {
         expect(tester.takeException(), isNull);
 
         final closeButton = find.ancestor(
-          of: find.text('Fechar'),
+          of: find.text('Close'),
           matching: find.byType(ElevatedButton),
         );
         expect(closeButton, findsOneWidget);

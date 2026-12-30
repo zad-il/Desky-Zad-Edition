@@ -36,21 +36,21 @@ void main() {
     await tester.pumpAndSettle();
 
     // Verify dialog elements
-    expect(find.text('Conta não encontrada'), findsOneWidget);
+    expect(find.text('Account not found'), findsOneWidget);
     expect(find.textContaining('novousuario@gmail.com'), findsOneWidget);
-    expect(find.text('Cancelar'), findsOneWidget);
-    expect(find.text('Criar Conta'), findsOneWidget);
+    expect(find.text('Cancel'), findsOneWidget);
+    expect(find.text('Create Account'), findsOneWidget);
 
-    // Tap "Criar Conta"
-    await tester.tap(find.text('Criar Conta'));
+    // Tap "Create Account"
+    await tester.tap(find.text('Create Account'));
     await tester.pumpAndSettle();
 
     // Verify SignUpScreen opened
     expect(find.byType(SignUpScreen), findsOneWidget);
-    expect(find.text('Concluir Cadastro'), findsOneWidget);
+    expect(find.text('Complete Registration'), findsOneWidget);
   });
 
-  testWidgets('Account Not Found dialog can be dismissed with Cancelar', (tester) async {
+  testWidgets('Account Not Found dialog can be dismissed with Cancel', (tester) async {
     tester.view.physicalSize = const Size(1280, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() => tester.view.resetPhysicalSize());
@@ -76,14 +76,14 @@ void main() {
     state.showAccountNotFoundDialog(state.context, fakeOAuthUser);
     await tester.pumpAndSettle();
 
-    expect(find.text('Conta não encontrada'), findsOneWidget);
+    expect(find.text('Account not found'), findsOneWidget);
 
-    // Tap "Cancelar"
-    await tester.tap(find.text('Cancelar'));
+    // Tap "Cancel"
+    await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
 
     // Verify dialog dismissed and still on LoginScreen
-    expect(find.text('Conta não encontrada'), findsNothing);
+    expect(find.text('Account not found'), findsNothing);
     expect(find.byType(LoginScreen), findsOneWidget);
     expect(find.byType(SignUpScreen), findsNothing);
   });

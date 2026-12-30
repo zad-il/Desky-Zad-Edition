@@ -106,7 +106,7 @@ void main() {
           SubjectModel(id: 3, title: title, colorInt: colorInt),
     );
 
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Nova Matéria'));
+    await tester.tap(find.widgetWithText(OutlinedButton, 'New Subject'));
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), 'Química');
@@ -129,7 +129,7 @@ void main() {
       },
     );
 
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Nova Matéria'));
+    await tester.tap(find.widgetWithText(OutlinedButton, 'New Subject'));
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), '  matemática  ');
@@ -154,7 +154,7 @@ void main() {
       },
     );
 
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Nova Matéria'));
+    await tester.tap(find.widgetWithText(OutlinedButton, 'New Subject'));
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), '   ');

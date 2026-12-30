@@ -22,6 +22,9 @@ final settingsNotifierProvider =
 
 class SettingsNotifier extends StateNotifier<SettingsState> {
   final SettingsRepository _repository;
+  bool _countryTouched = false;
+  bool _dayResetTouched = false;
+  bool _showRestTouched = false;
 
   SettingsNotifier(this._repository) : super(const SettingsState()) {
     init();
@@ -34,10 +37,13 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
       final showRestTime = await _repository.getShowRestTime();
 
       if (!mounted) return;
+      final resolvedCountry = _countryTouched ? state.selectedCountry : country;
       state = state.copyWith(
-        selectedCountry: country,
-        dayResetHour: StudyDayHelper.resetHourFor(country, manualResetHour),
-        showRestTime: showRestTime,
+        selectedCountry: resolvedCountry,
+        dayResetHour: _dayResetTouched
+            ? state.dayResetHour
+            : StudyDayHelper.resetHourFor(resolvedCountry, manualResetHour),
+        showRestTime: _showRestTouched ? state.showRestTime : showRestTime,
         countryCategories: SettingsRepository.defaultFallbackCategories,
         availableCountries: SettingsRepository.defaultFallbackCountries,
       );
@@ -124,6 +130,7 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
   }
 
   Future<void> selectCountry(CountryModel country) async {
+    _countryTouched = true;
     final manualResetHour = await _repository.getDayResetHour();
     await _repository.saveCountry(country);
     if (!mounted) return;
@@ -135,11 +142,13 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
   }
 
   Future<void> setDayResetHour(int hour) async {
+    _dayResetTouched = true;
     state = state.copyWith(dayResetHour: hour);
     await _repository.saveDayResetHour(hour);
   }
 
   Future<void> toggleShowRestTime(bool value) async {
+    _showRestTouched = true;
     state = state.copyWith(showRestTime: value);
     await _repository.saveShowRestTime(value);
   }

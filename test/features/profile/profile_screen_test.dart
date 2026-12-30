@@ -59,7 +59,7 @@ void main() {
     expect(find.text('Estudante Focado'), findsOneWidget);
     expect(find.text('foco@desky.com'), findsOneWidget);
     expect(find.textContaining('Rumo à aprovação!'), findsOneWidget);
-    expect(find.byIcon(Icons.logout_rounded), findsNothing);
+    expect(find.byIcon(Icons.logout_rounded), findsOneWidget);
   });
 
   testWidgets('ProfileScreen Danger Zone has Log out directly above Delete My Account', (tester) async {

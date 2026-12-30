@@ -21,7 +21,7 @@ void main() {
         ),
       );
 
-      expect(find.text('Mapa de Calor de Estudos (24h x 30d)'), findsOneWidget);
+      expect(find.text('Study Heatmap (24h x 30d)'), findsOneWidget);
     });
 
     testWidgets('HeatmapGrid renders an extra column for the overflow day',
@@ -92,7 +92,7 @@ void main() {
         ),
       );
 
-      expect(find.textContaining('Calendário de Presença'), findsOneWidget);
+      expect(find.textContaining('Attendance Calendar'), findsOneWidget);
     });
   });
 }
