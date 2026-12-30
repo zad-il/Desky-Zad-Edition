@@ -98,9 +98,12 @@ void main() {
     expect(fontDropdown.focusNode?.skipTraversal, isTrue);
 
     await tester.tap(find.byType(DropdownButton<String>));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
     await tester.tap(find.text('Candara').last);
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pump();
 
     expect(find.text('Candara'), findsWidgets);
     expect(fontDropdown.focusNode?.hasFocus ?? false, isFalse);
