@@ -75,6 +75,38 @@ Before creating and pushing any release tag, the version string and build number
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-30
+
+First stable Windows-only release of **Desky — Zad Edition**, tailored from upstream Desky (`huneyoliv/desky`) for minimal distraction, lower memory usage, and a much smaller footprint.
+
+### Added
+
+- **Unified single-row top bar** merging window controls (`—`, `□`, `×`) with the 4 core views (`Timer`, `My groups`, `Calendar`, `Profile`) and a compact startup window (`820×560`, min `440×460`).
+- **12 redesigned WCAG 2.1 AA themes** across 3 eye-friendly tiers: 4 Soft Dark (`Soft Lilac (Default)`, `Midnight Navy`, `Forest Emerald`, `Sunset Amber`), 4 Dim (`Nordic Frost`, `Dusk Rose`, `Warm Graphite`, `Synth Twilight`), and 4 Soft Light (`Daylight Lilac`, `Porcelain Sky`, `Warm Parchment`, `Sage Linen`), grouped in a compact `ThemeSelectionDialog`.
+- **12 native Windows fonts** (`System Default`, `Bahnschrift`, `Calibri`, `Candara`, `Trebuchet MS`, `Tahoma`, `Verdana`, `Consolas`, `Courier New`, `Georgia`, `Cambria`, `Palatino Linotype`) with zero bundled font files and tabular numerals preserved on timer digits.
+- **Smart subject upgrades**: active subjects sorted descending by today's study time (including live running session time, with stable tie-breaking), plus an expanded 48-color YPT-compatible theme-safe palette that preserves custom mobile colors on edit.
+- **Memory & runtime optimizations**: Win32 working-set trim (`SetProcessWorkingSetSize`) and `ImageCache` flush on minimize (`< 20 MB` minimized, `~90–100 MB` active), `16 MB` / `80`-image cache cap with `192px` avatar decode bounds, scoped `.select` Riverpod rebuilds, and a shared `ApiClient` / `Dio` connection pool.
+
+### Changed
+
+- Streamlined **My groups** and **Calendar** by removing secondary sub-tab bars, redundant page `AppBar` headers, and the manual refresh button (keeping automatic refresh on entry to `My groups`).
+- Centered the **Login** screen, moved **Log out** into the Profile **Danger Zone** above **Delete My Account**, and placed `Font`, `Study Day Start`, and `Show break time` inline inside **Profile**.
+- Switched release packaging to a single **Windows x64 Inno Setup installer** (`Desky-Windows-Installer-x64.exe`).
+- Locked the UI to **English** and trimmed 10 non-English fallback maps from `AppTranslation`.
+
+### Removed
+
+- **Timer & focus extras**: Pomodoro mode, Strict Focus mode, Mini-Player / floating overlay, and the unused OBS window channel.
+- **Study & social extras**: Timeline view, Manual Study Log, Planner / To-Do / Timetable, Flashcards / Decks, Timelapse, Stats & 24h Map, Store & Avatar/Studicon Picker, Explore / Browse Groups tab, Group Chat, Leader Panel, Notifications, In-App Updates, Theme Studio, Discord RPC, and Global Rankings.
+- **Platform & dependency bloat**: macOS and Linux platform folders and builds, bundled font files, unused assets, Microsoft Store MSIX / portable ZIP release steps, and heavy/unused packages (`media_kit`, `syncfusion_flutter_pdfviewer`, `fl_chart`, `audioplayers`, `flutter_svg`, `flutter_markdown`, `file_picker`, `cryptography`, `archive`, `ffi`).
+
+### Fixed
+
+- Studicon and custom avatar CDN rendering in **My groups** and **Member Sheet**.
+- Narrow-width timer layout stability down to `440×460` across wider native Windows fonts.
+- Forgot Password and Change Password error handling, sign-up token rollback, `checkUsernameExists` error propagation, offline sync and settings async race conditions, and dialog `TextEditingController` disposal.
+- Remaining hardcoded non-English auth/UI strings and Profile font dropdown focus/border/padding issues.
+
 ## [1.3.0] - 2026-12-19
 
 ### Added
