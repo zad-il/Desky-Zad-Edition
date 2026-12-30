@@ -1,7 +1,6 @@
 import '../../core/api/api_client.dart';
 import '../../core/constants/api_constants.dart';
 import '../../core/utils/study_date_helper.dart';
-import '../models/group_model.dart';
 import '../models/group_member_model.dart';
 import '../../core/localization/app_translation.dart';
 
