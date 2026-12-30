@@ -216,37 +216,6 @@ void main() {
       container.dispose();
     });
 
-    testWidgets('o seletor Timer/Pomodoro fica no centro em qualquer largura',
-        (tester) async {
-      for (final size in const [
-        Size(1280, 800),
-        Size(960, 540),
-        Size(640, 480),
-      ]) {
-        final container = await _pumpTimer(
-          tester,
-          notifier: _OfflineTimerNotifier(),
-          physicalSize: size,
-        );
-        try {
-          final header = tester.getRect(find.byKey(TimerScreen.headerKey));
-          final switcher = tester.getRect(
-            find.byKey(TimerScreen.modeSwitcherKey),
-          );
-
-          expect(
-            switcher.center.dx,
-            closeTo(header.center.dx, 0.5),
-            reason: 'o seletor ficou descentralizado em ${size.width}px',
-          );
-          expect(switcher.left, greaterThanOrEqualTo(0));
-          expect(switcher.right, lessThanOrEqualTo(size.width));
-        } finally {
-          container.dispose();
-        }
-      }
-    });
-
     testWidgets('o relogio fica centrado na horizontal', (tester) async {
       final container = await _pumpTimer(tester);
 
@@ -297,21 +266,6 @@ void main() {
 
       expect(tester.getRect(find.byKey(TimerScreen.headerKey)), equals(header));
       expect(tester.getRect(find.byType(TimerDisplay)), equals(clock));
-
-      notifier.setTimerMode(TimerMode.pomodoro);
-      await tester.pump();
-
-      expect(tester.getRect(find.byKey(TimerScreen.headerKey)), equals(header));
-      expect(tester.getRect(find.byType(TimerDisplay)), equals(clock));
-      expect(
-        tester.getSize(find.widgetWithText(ElevatedButton, 'INICIAR FOCO')),
-        equals(startButton),
-      );
-
-      notifier.setTimerMode(TimerMode.stopwatch);
-      await tester.pump();
-
-      expect(tester.getRect(find.byType(TimerDisplay)), equals(clock));
       expect(
         tester.getSize(find.widgetWithText(ElevatedButton, 'INICIAR')),
         equals(startButton),
@@ -337,93 +291,50 @@ void main() {
       final failures = <String>[];
 
       for (final language in languages) {
-        for (final mode in [TimerMode.stopwatch, TimerMode.pomodoro]) {
-          final notifier = _OfflineTimerNotifier();
-          late final ProviderContainer container;
-          try {
-            container = await _pumpTimer(
-              tester,
-              notifier: notifier,
-              languageCode: language,
-            );
-            notifier.selectSubject(const SubjectModel(
-              id: 1,
-              title: 'Sociology',
-              colorInt: 4292557552,
-            ));
-            notifier.setTimerMode(mode);
-            await tester.pump();
-            await tester.pump();
+        final notifier = _OfflineTimerNotifier();
+        late final ProviderContainer container;
+        try {
+          container = await _pumpTimer(
+            tester,
+            notifier: notifier,
+            languageCode: language,
+          );
+          notifier.selectSubject(const SubjectModel(
+            id: 1,
+            title: 'Sociology',
+            colorInt: 4292557552,
+          ));
+          await tester.pump();
+          await tester.pump();
 
-            final button = find.byType(ElevatedButton);
-            final buttonRect = tester.getRect(button);
-            final label = tester.widget<Text>(
-              find.descendant(
-                of: button,
-                matching: find.byType(Text),
-              ),
-            );
-            final labelRect = tester.getRect(find.byWidget(label));
-            debugPrint(
-              'BUTTON $language $mode state=${notifier.state.mode} '
-              'text=${label.data} '
-              'button=${buttonRect.width} label=${labelRect.width}',
-            );
-            expect(buttonRect.width, closeTo(296, 0.01));
-            expect(labelRect.left, greaterThanOrEqualTo(buttonRect.left));
-            expect(labelRect.right, lessThanOrEqualTo(buttonRect.right));
-            expect(labelRect.top, greaterThanOrEqualTo(buttonRect.top));
-            expect(labelRect.bottom, lessThanOrEqualTo(buttonRect.bottom));
-          } catch (error) {
-            failures.add('$language/$mode: $error');
-          } finally {
-            notifier.dispose();
-            container.dispose();
-          }
+          final button = find.byType(ElevatedButton);
+          final buttonRect = tester.getRect(button);
+          final label = tester.widget<Text>(
+            find.descendant(
+              of: button,
+              matching: find.byType(Text),
+            ),
+          );
+          final labelRect = tester.getRect(find.byWidget(label));
+          debugPrint(
+            'BUTTON $language '
+            'text=${label.data} '
+            'button=${buttonRect.width} label=${labelRect.width}',
+          );
+          expect(buttonRect.width, closeTo(296, 0.01));
+          expect(labelRect.left, greaterThanOrEqualTo(buttonRect.left));
+          expect(labelRect.right, lessThanOrEqualTo(buttonRect.right));
+          expect(labelRect.top, greaterThanOrEqualTo(buttonRect.top));
+          expect(labelRect.bottom, lessThanOrEqualTo(buttonRect.bottom));
+        } catch (error) {
+          failures.add('$language: $error');
+        } finally {
+          notifier.dispose();
+          container.dispose();
         }
       }
 
       expect(failures, isEmpty, reason: failures.join('\n'));
-    });
-
-    testWidgets(
-        'o texto do Pomodoro fica centrado no banner, com e sem o botao Pular',
-        (tester) async {
-      final notifier = _OfflineTimerNotifier();
-      final container = await _pumpTimer(tester, notifier: notifier);
-
-      notifier.selectSubject(const SubjectModel(
-        id: 1,
-        title: 'Sociology',
-        colorInt: 4292557552,
-      ));
-      notifier.setTimerMode(TimerMode.pomodoro);
-      await tester.pump();
-
-      final banner = find.byKey(TimerScreen.pomodoroBannerKey);
-      final status = find.byKey(TimerScreen.pomodoroStatusKey);
-      expect(banner, findsOneWidget);
-      expect(status, findsOneWidget);
-
-      double centreOffset() => tester.getRect(status).center.dx -
-          tester.getRect(banner).center.dx;
-
-      // Nenhum botao "Pular" ainda: so o de configuracoes a direita.
-      expect(centreOffset(), closeTo(0, 1.0),
-          reason: 'o rotulo precisa ficar no centro do banner, nao a esquerda');
-      final before = tester.getRect(status);
-
-      await notifier.startStudy();
-      await tester.pump();
-
-      expect(find.widgetWithText(TextButton, 'Pular'), findsOneWidget);
-      expect(centreOffset(), closeTo(0, 1.0),
-          reason: 'o botao a direita nao pode empurrar o rotulo para a esquerda');
-      expect(tester.getRect(status).center.dx, closeTo(before.center.dx, 0.5),
-          reason: 'o rotulo nao se move quando o botao Pular aparece');
-
-      notifier.dispose();
-      container.dispose();
     });
   });
 }

@@ -27,7 +27,6 @@ class SettingsRepository {
   static const String keyDayResetHour = 'day_reset_hour';
   static const String keyShowRestTime = 'show_rest_time';
   static const String keySoundEffects = 'sound_effects';
-  static const String keyDiscordRpc = 'discord_rpc_enabled';
   static const String keyObsOverlayMode = 'obs_overlay_mode';
   static const String keyClassicYptLook = 'classic_ypt_look';
   static const String keyClassicUiScale = 'classic_ui_scale';
@@ -35,10 +34,6 @@ class SettingsRepository {
   static const String keyDarkThemePreset = 'selected_dark_theme_preset';
   static const String keyLightThemePreset = 'selected_light_theme_preset';
   static const String keyTimerBackground = 'timer_background_style';
-  static const String keyTimerBackgroundImagePath =
-      'timer_background_image_path';
-  static const String keyTimerBackgroundVideoPath =
-      'timer_background_video_path';
   static const String keyTimerFont = 'timer_font_family';
 
   static const CountryModel defaultCountry = CountryModel(
@@ -744,22 +739,6 @@ class SettingsRepository {
     } catch (_) {}
   }
 
-  Future<bool> getDiscordRpcEnabled() async {
-    try {
-      final prefs = _prefs ?? await SharedPreferences.getInstance();
-      return prefs.getBool(keyDiscordRpc) ?? true;
-    } catch (_) {
-      return true;
-    }
-  }
-
-  Future<void> saveDiscordRpcEnabled(bool value) async {
-    try {
-      final prefs = _prefs ?? await SharedPreferences.getInstance();
-      await prefs.setBool(keyDiscordRpc, value);
-    } catch (_) {}
-  }
-
   Future<String> getTimerBackground() async {
     try {
       final prefs = _prefs ?? await SharedPreferences.getInstance();
@@ -774,48 +753,6 @@ class SettingsRepository {
       final prefs = _prefs ?? await SharedPreferences.getInstance();
       await prefs.setString(
           keyTimerBackground, normalizeTimerBackground(value));
-    } catch (_) {}
-  }
-
-  Future<String?> getTimerBackgroundImagePath() async {
-    try {
-      final prefs = _prefs ?? await SharedPreferences.getInstance();
-      final path = prefs.getString(keyTimerBackgroundImagePath)?.trim();
-      return path == null || path.isEmpty ? null : path;
-    } catch (_) {
-      return null;
-    }
-  }
-
-  Future<void> saveTimerBackgroundImagePath(String? path) async {
-    try {
-      final prefs = _prefs ?? await SharedPreferences.getInstance();
-      if (path == null || path.trim().isEmpty) {
-        await prefs.remove(keyTimerBackgroundImagePath);
-      } else {
-        await prefs.setString(keyTimerBackgroundImagePath, path.trim());
-      }
-    } catch (_) {}
-  }
-
-  Future<String?> getTimerBackgroundVideoPath() async {
-    try {
-      final prefs = _prefs ?? await SharedPreferences.getInstance();
-      final path = prefs.getString(keyTimerBackgroundVideoPath)?.trim();
-      return path == null || path.isEmpty ? null : path;
-    } catch (_) {
-      return null;
-    }
-  }
-
-  Future<void> saveTimerBackgroundVideoPath(String? path) async {
-    try {
-      final prefs = _prefs ?? await SharedPreferences.getInstance();
-      if (path == null || path.trim().isEmpty) {
-        await prefs.remove(keyTimerBackgroundVideoPath);
-      } else {
-        await prefs.setString(keyTimerBackgroundVideoPath, path.trim());
-      }
     } catch (_) {}
   }
 

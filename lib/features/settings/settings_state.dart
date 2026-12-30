@@ -14,13 +14,10 @@ class SettingsState {
   final int dayResetHour;
   final bool showRestTime;
   final bool soundEffects;
-  final bool discordRpcEnabled;
   final bool obsOverlayMode;
   final bool classicYptLook;
   final double classicUiScale;
   final String timerBackground;
-  final String? timerBackgroundImagePath;
-  final String? timerBackgroundVideoPath;
   final String timerFont;
 
   const SettingsState({
@@ -34,13 +31,10 @@ class SettingsState {
     this.dayResetHour = 5,
     this.showRestTime = true,
     this.soundEffects = true,
-    this.discordRpcEnabled = true,
     this.obsOverlayMode = false,
     this.classicYptLook = false,
     this.classicUiScale = 1.0,
     this.timerBackground = timerBackgroundTheme,
-    this.timerBackgroundImagePath,
-    this.timerBackgroundVideoPath,
     this.timerFont = timerFontDigital,
   });
 
@@ -55,15 +49,10 @@ class SettingsState {
     int? dayResetHour,
     bool? showRestTime,
     bool? soundEffects,
-    bool? discordRpcEnabled,
     bool? obsOverlayMode,
     bool? classicYptLook,
     double? classicUiScale,
     String? timerBackground,
-    String? timerBackgroundImagePath,
-    bool clearTimerBackgroundImagePath = false,
-    String? timerBackgroundVideoPath,
-    bool clearTimerBackgroundVideoPath = false,
     String? timerFont,
   }) {
     return SettingsState(
@@ -77,19 +66,12 @@ class SettingsState {
       dayResetHour: dayResetHour ?? this.dayResetHour,
       showRestTime: showRestTime ?? this.showRestTime,
       soundEffects: soundEffects ?? this.soundEffects,
-      discordRpcEnabled: discordRpcEnabled ?? this.discordRpcEnabled,
       obsOverlayMode: obsOverlayMode ?? this.obsOverlayMode,
       classicYptLook: classicYptLook ?? this.classicYptLook,
       classicUiScale: classicUiScale ?? this.classicUiScale,
       timerBackground: normalizeTimerBackground(
         timerBackground ?? this.timerBackground,
       ),
-      timerBackgroundImagePath: clearTimerBackgroundImagePath
-          ? null
-          : (timerBackgroundImagePath ?? this.timerBackgroundImagePath),
-      timerBackgroundVideoPath: clearTimerBackgroundVideoPath
-          ? null
-          : (timerBackgroundVideoPath ?? this.timerBackgroundVideoPath),
       timerFont: normalizeTimerFont(timerFont ?? this.timerFont),
     );
   }

@@ -14,17 +14,6 @@ import '../../core/localization/app_translation.dart';
 import 'offline_sync_notifier.dart';
 import 'timer_session_store.dart';
 
-enum TimerMode {
-  stopwatch,
-  pomodoro,
-}
-
-enum PomodoroPhase {
-  focus,
-  shortBreak,
-  longBreak,
-}
-
 final timerRepositoryProvider = Provider<TimerRepository>((ref) {
   return TimerRepository();
 });
@@ -49,17 +38,6 @@ class TimerState {
   final String lastStudyDate;
   final int studiconId;
 
-  final TimerMode mode;
-  final PomodoroPhase pomodoroPhase;
-  final int currentPomodoroCycle;
-  final int totalPomodoroCycles;
-  final int pomodoroFocusMinutes;
-  final int pomodoroShortBreakMinutes;
-  final int pomodoroLongBreakMinutes;
-  final int pomodoroRemainingMs;
-  final bool autoStartBreaks;
-  final bool autoStartFocus;
-
   const TimerState({
     this.isRunning = false,
     this.isPaused = false,
@@ -75,16 +53,6 @@ class TimerState {
     this.restStartAt,
     this.lastStudyDate = '',
     this.studiconId = -1,
-    this.mode = TimerMode.stopwatch,
-    this.pomodoroPhase = PomodoroPhase.focus,
-    this.currentPomodoroCycle = 1,
-    this.totalPomodoroCycles = 4,
-    this.pomodoroFocusMinutes = 25,
-    this.pomodoroShortBreakMinutes = 5,
-    this.pomodoroLongBreakMinutes = 15,
-    this.pomodoroRemainingMs = 25 * 60 * 1000,
-    this.autoStartBreaks = false,
-    this.autoStartFocus = false,
   });
 
   TimerState copyWith({
@@ -102,16 +70,6 @@ class TimerState {
     DateTime? restStartAt,
     String? lastStudyDate,
     int? studiconId,
-    TimerMode? mode,
-    PomodoroPhase? pomodoroPhase,
-    int? currentPomodoroCycle,
-    int? totalPomodoroCycles,
-    int? pomodoroFocusMinutes,
-    int? pomodoroShortBreakMinutes,
-    int? pomodoroLongBreakMinutes,
-    int? pomodoroRemainingMs,
-    bool? autoStartBreaks,
-    bool? autoStartFocus,
     bool clearSessionStartAt = false,
     bool clearRestStartAt = false,
   }) {
@@ -132,18 +90,6 @@ class TimerState {
       restStartAt: clearRestStartAt ? null : (restStartAt ?? this.restStartAt),
       lastStudyDate: lastStudyDate ?? this.lastStudyDate,
       studiconId: studiconId ?? this.studiconId,
-      mode: mode ?? this.mode,
-      pomodoroPhase: pomodoroPhase ?? this.pomodoroPhase,
-      currentPomodoroCycle: currentPomodoroCycle ?? this.currentPomodoroCycle,
-      totalPomodoroCycles: totalPomodoroCycles ?? this.totalPomodoroCycles,
-      pomodoroFocusMinutes: pomodoroFocusMinutes ?? this.pomodoroFocusMinutes,
-      pomodoroShortBreakMinutes:
-          pomodoroShortBreakMinutes ?? this.pomodoroShortBreakMinutes,
-      pomodoroLongBreakMinutes:
-          pomodoroLongBreakMinutes ?? this.pomodoroLongBreakMinutes,
-      pomodoroRemainingMs: pomodoroRemainingMs ?? this.pomodoroRemainingMs,
-      autoStartBreaks: autoStartBreaks ?? this.autoStartBreaks,
-      autoStartFocus: autoStartFocus ?? this.autoStartFocus,
     );
   }
 }
@@ -179,7 +125,6 @@ class TimerNotifier extends StateNotifier<TimerState> {
   int _dayResetHour;
   int _accumulatedSessionMs = 0;
   int _accumulatedRestMs = 0;
-  int _segmentStartRemainingMs = 0;
   bool _reconciling = false;
 
   /// Whether the server has ever confirmed this session as running.
@@ -266,12 +211,10 @@ class TimerNotifier extends StateNotifier<TimerState> {
 
     _accumulatedSessionMs = 0;
     _accumulatedRestMs = 0;
-    _segmentStartRemainingMs = state.pomodoroRemainingMs;
 
     state = state.copyWith(
       isRunning: true,
       isPaused: false,
-      mode: TimerMode.stopwatch,
       sessionStartAt: startAt,
       sessionElapsedMs: elapsed > 0 ? elapsed : 0,
       todayTotalMs: state.todayTotalMs > elapsed ? state.todayTotalMs : elapsed,
@@ -358,12 +301,10 @@ class TimerNotifier extends StateNotifier<TimerState> {
 
     _accumulatedSessionMs = 0;
     _accumulatedRestMs = 0;
-    _segmentStartRemainingMs = state.pomodoroRemainingMs;
 
     state = state.copyWith(
       isRunning: true,
       isPaused: false,
-      mode: TimerMode.stopwatch,
       sessionStartAt: startAt,
       sessionElapsedMs: elapsed > 0 ? elapsed : 0,
       todayTotalMs: elapsed > state.todayTotalMs ? elapsed : state.todayTotalMs,
@@ -453,7 +394,6 @@ class TimerNotifier extends StateNotifier<TimerState> {
     _cancelReconcileTimer();
     _accumulatedSessionMs = 0;
     _accumulatedRestMs = 0;
-    _segmentStartRemainingMs = 0;
     _sessionStore.clear();
     state = TimerState(
       studiconId: -1,
@@ -556,68 +496,16 @@ class TimerNotifier extends StateNotifier<TimerState> {
     );
   }
 
-  void setTimerMode(TimerMode mode) {
-    if (state.isRunning) return;
-    state = state.copyWith(
-      mode: mode,
-      isPaused: false,
-      sessionElapsedMs: 0,
-      lastSyncedSessionElapsedMs: 0,
-      pomodoroRemainingMs: state.pomodoroFocusMinutes * 60 * 1000,
-      pomodoroPhase: PomodoroPhase.focus,
-    );
-  }
-
   void setDailyGoalMinutes(int minutes) {
     state = state.copyWith(dailyGoalMinutes: minutes);
   }
 
-  void configurePomodoro({
-    int? focusMinutes,
-    int? shortBreakMinutes,
-    int? longBreakMinutes,
-    int? totalCycles,
-    bool? autoStartBreaks,
-    bool? autoStartFocus,
-  }) {
-    final newFocus = focusMinutes ?? state.pomodoroFocusMinutes;
-    final newShort = shortBreakMinutes ?? state.pomodoroShortBreakMinutes;
-    final newLong = longBreakMinutes ?? state.pomodoroLongBreakMinutes;
-    final newCycles = totalCycles ?? state.totalPomodoroCycles;
-    final newAutoBreaks = autoStartBreaks ?? state.autoStartBreaks;
-    final newAutoFocus = autoStartFocus ?? state.autoStartFocus;
-
-    int newRemaining = state.pomodoroRemainingMs;
-    if (!state.isRunning) {
-      if (state.pomodoroPhase == PomodoroPhase.focus) {
-        newRemaining = newFocus * 60 * 1000;
-      } else if (state.pomodoroPhase == PomodoroPhase.shortBreak) {
-        newRemaining = newShort * 60 * 1000;
-      } else {
-        newRemaining = newLong * 60 * 1000;
-      }
-    }
-
-    state = state.copyWith(
-      pomodoroFocusMinutes: newFocus,
-      pomodoroShortBreakMinutes: newShort,
-      pomodoroLongBreakMinutes: newLong,
-      totalPomodoroCycles: newCycles,
-      autoStartBreaks: newAutoBreaks,
-      autoStartFocus: newAutoFocus,
-      pomodoroRemainingMs: newRemaining,
-    );
-  }
-
   Future<void> startStudy({int? taskId}) async {
     _checkStudyDateReset();
-    if (state.currentSubject == null &&
-        state.pomodoroPhase == PomodoroPhase.focus) {
+    if (state.currentSubject == null) {
       return;
     }
     final now = DateTime.now();
-    final needsServerStart = state.pomodoroPhase == PomodoroPhase.focus &&
-        state.currentSubject != null;
     final previous = state;
 
     // Optimistic: the button must react now instead of after the round trip.
@@ -629,7 +517,6 @@ class TimerNotifier extends StateNotifier<TimerState> {
 
     _accumulatedSessionMs = state.sessionElapsedMs;
     _accumulatedRestMs = 0;
-    _segmentStartRemainingMs = state.pomodoroRemainingMs;
 
     state = state.copyWith(
       isRunning: true,
@@ -637,14 +524,13 @@ class TimerNotifier extends StateNotifier<TimerState> {
       sessionStartAt: now,
       restStartAt: null,
       sessionRestMs: 0,
+      clearRestStartAt: true,
     );
     unawaited(SoundEffects.play(AppSound.sessionStart));
 
     _ticker?.cancel();
     _startTicker();
     await _saveSnapshot();
-
-    if (!needsServerStart) return;
 
     try {
       final accepted = await _timerRepository.startStudy(
@@ -671,7 +557,6 @@ class TimerNotifier extends StateNotifier<TimerState> {
     _ticker?.cancel();
     _accumulatedSessionMs = previous.sessionElapsedMs;
     _accumulatedRestMs = 0;
-    _segmentStartRemainingMs = previous.pomodoroRemainingMs;
     state = state.copyWith(
       isRunning: false,
       isPaused: previous.isPaused,
@@ -710,158 +595,22 @@ class TimerNotifier extends StateNotifier<TimerState> {
       return;
     }
 
-    if (state.mode == TimerMode.stopwatch) {
-      if (state.sessionStartAt != null) {
-        final elapsedInSegment =
-            now.difference(state.sessionStartAt!).inMilliseconds;
-        final newSessionMs = _accumulatedSessionMs + elapsedInSegment;
-        final delta = newSessionMs - state.sessionElapsedMs;
-        state = state.copyWith(
-          sessionElapsedMs: newSessionMs,
-          todayTotalMs: state.todayTotalMs + (delta > 0 ? delta : 0),
-        );
-      } else {
-        final newSessionMs = state.sessionElapsedMs + 1000;
-        final newTodayMs = state.todayTotalMs + 1000;
-        state = state.copyWith(
-          sessionElapsedMs: newSessionMs,
-          todayTotalMs: newTodayMs,
-        );
-      }
-    } else {
-      if (state.pomodoroPhase == PomodoroPhase.focus) {
-        int delta = 1000;
-        int newSessionMs = state.sessionElapsedMs + 1000;
-        int newRemaining = state.pomodoroRemainingMs - 1000;
-
-        if (state.sessionStartAt != null) {
-          final elapsedInSegment =
-              now.difference(state.sessionStartAt!).inMilliseconds;
-          newSessionMs = _accumulatedSessionMs + elapsedInSegment;
-          delta = newSessionMs - state.sessionElapsedMs;
-          newRemaining = _segmentStartRemainingMs - elapsedInSegment;
-        }
-
-        if (newRemaining <= 0) {
-          _advancePomodoroPhase();
-        } else {
-          state = state.copyWith(
-            sessionElapsedMs: newSessionMs,
-            todayTotalMs: state.todayTotalMs + (delta > 0 ? delta : 0),
-            pomodoroRemainingMs: newRemaining,
-          );
-        }
-      } else {
-        int delta = 1000;
-        int newRestMs = state.sessionRestMs + 1000;
-        int newRemaining = state.pomodoroRemainingMs - 1000;
-
-        if (state.restStartAt != null) {
-          final elapsedRest = now.difference(state.restStartAt!).inMilliseconds;
-          newRestMs = _accumulatedRestMs + elapsedRest;
-          delta = newRestMs - state.sessionRestMs;
-          newRemaining = _segmentStartRemainingMs - elapsedRest;
-        }
-
-        if (newRemaining <= 0) {
-          _advancePomodoroPhase();
-        } else {
-          state = state.copyWith(
-            sessionRestMs: newRestMs,
-            todayRestMs: state.todayRestMs + (delta > 0 ? delta : 0),
-            pomodoroRemainingMs: newRemaining,
-          );
-        }
-      }
-    }
-  }
-
-  Future<void> _advancePomodoroPhase() async {
-    final now = DateTime.now();
-    unawaited(SoundEffects.play(AppSound.cycleComplete));
-
-    if (state.pomodoroPhase == PomodoroPhase.focus) {
-      await _syncCompletedFocusSession();
-
-      final isLongBreak =
-          state.currentPomodoroCycle >= state.totalPomodoroCycles;
-      final breakMinutes = isLongBreak
-          ? state.pomodoroLongBreakMinutes
-          : state.pomodoroShortBreakMinutes;
-      final targetBreakRemaining = breakMinutes * 60 * 1000;
-
-      _accumulatedSessionMs = 0;
-      _accumulatedRestMs = 0;
-      _segmentStartRemainingMs = targetBreakRemaining;
-
-      if (isLongBreak) {
-        state = state.copyWith(
-          pomodoroPhase: PomodoroPhase.longBreak,
-          pomodoroRemainingMs: targetBreakRemaining,
-          currentPomodoroCycle: 1,
-          isRunning: state.autoStartBreaks,
-          isPaused: !state.autoStartBreaks,
-          sessionElapsedMs: 0,
-          lastSyncedSessionElapsedMs: 0,
-          sessionStartAt: null,
-          restStartAt: now,
-          sessionRestMs: 0,
-        );
-      } else {
-        state = state.copyWith(
-          pomodoroPhase: PomodoroPhase.shortBreak,
-          pomodoroRemainingMs: targetBreakRemaining,
-          currentPomodoroCycle: state.currentPomodoroCycle + 1,
-          isRunning: state.autoStartBreaks,
-          isPaused: !state.autoStartBreaks,
-          sessionElapsedMs: 0,
-          lastSyncedSessionElapsedMs: 0,
-          sessionStartAt: null,
-          restStartAt: now,
-          sessionRestMs: 0,
-        );
-      }
-
-      if (!state.autoStartBreaks) {
-        _ticker?.cancel();
-      }
-    } else {
-      if (state.autoStartFocus && state.currentSubject != null) {
-        try {
-          await _timerRepository.startStudy(
-            subjectTitle: state.currentSubject!.title,
-            subjectId: state.currentSubject!.id,
-            startAt: now,
-          );
-        } catch (_) {}
-      }
-
-      final focusTargetRemaining = state.pomodoroFocusMinutes * 60 * 1000;
-      _accumulatedSessionMs = 0;
-      _accumulatedRestMs = 0;
-      _segmentStartRemainingMs = focusTargetRemaining;
-
+    if (state.sessionStartAt != null) {
+      final elapsedInSegment =
+          now.difference(state.sessionStartAt!).inMilliseconds;
+      final newSessionMs = _accumulatedSessionMs + elapsedInSegment;
+      final delta = newSessionMs - state.sessionElapsedMs;
       state = state.copyWith(
-        pomodoroPhase: PomodoroPhase.focus,
-        pomodoroRemainingMs: focusTargetRemaining,
-        isRunning: state.autoStartFocus,
-        isPaused: !state.autoStartFocus,
-        sessionElapsedMs: 0,
-        lastSyncedSessionElapsedMs: 0,
-        sessionStartAt: state.autoStartFocus ? now : null,
-        restStartAt: null,
-        sessionRestMs: 0,
+        sessionElapsedMs: newSessionMs,
+        todayTotalMs: state.todayTotalMs + (delta > 0 ? delta : 0),
       );
-
-      if (!state.autoStartFocus) {
-        _ticker?.cancel();
-      }
-    }
-
-    if (state.isRunning) {
-      await _saveSnapshot();
     } else {
-      await _sessionStore.clear();
+      final newSessionMs = state.sessionElapsedMs + 1000;
+      final newTodayMs = state.todayTotalMs + 1000;
+      state = state.copyWith(
+        sessionElapsedMs: newSessionMs,
+        todayTotalMs: newTodayMs,
+      );
     }
   }
 
@@ -950,10 +699,6 @@ class TimerNotifier extends StateNotifier<TimerState> {
     }
   }
 
-  Future<void> skipPomodoroPhase() async {
-    await _advancePomodoroPhase();
-  }
-
   Future<void> pauseStudy() async {
     final now = DateTime.now();
     // Snapshot before touching the state: the request must send the time that
@@ -998,9 +743,7 @@ class TimerNotifier extends StateNotifier<TimerState> {
 
     _accumulatedSessionMs = 0;
     _accumulatedRestMs = 0;
-    _segmentStartRemainingMs = 0;
 
-    int initialRemaining = state.pomodoroFocusMinutes * 60 * 1000;
     state = state.copyWith(
       isRunning: false,
       isPaused: false,
@@ -1009,8 +752,6 @@ class TimerNotifier extends StateNotifier<TimerState> {
       sessionRestMs: 0,
       sessionStartAt: null,
       restStartAt: null,
-      pomodoroPhase: PomodoroPhase.focus,
-      pomodoroRemainingMs: initialRemaining,
       clearSessionStartAt: true,
       clearRestStartAt: true,
     );

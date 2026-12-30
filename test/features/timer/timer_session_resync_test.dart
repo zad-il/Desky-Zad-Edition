@@ -102,7 +102,6 @@ void main() {
       final notifier = await buildNotifier();
 
       expect(notifier.state.isRunning, isTrue);
-      expect(notifier.state.mode, TimerMode.stopwatch);
       expect(notifier.state.sessionElapsedMs, greaterThan(9 * 60 * 1000));
       expect(notifier.state.currentSubject?.title, 'Matemática');
     });

@@ -1,39 +1,21 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
-import '../../core/theme/theme_component_ids.dart';
-import '../../core/theme/custom_theme_providers.dart';
-import '../../core/theme/resolved_theme_fonts.dart';
-import '../../core/theme/theme_spec.dart';
 import '../../core/theme/timer_appearance.dart';
 import '../../core/localization/app_translation.dart';
 import 'timer_notifier.dart';
 import 'widgets/timer_display.dart';
 import 'widgets/subject_management_dialog.dart';
-import 'widgets/pomodoro_config_dialog.dart';
 import 'widgets/manual_study_log_dialog.dart';
 import 'offline_sync_notifier.dart';
 import 'focus_mode_notifier.dart';
-import 'widgets/timer_video_background.dart';
 import '../settings/settings_notifier.dart';
-import '../../shared/widgets/screen_surface_box.dart';
 
 class TimerScreen extends ConsumerWidget {
   /// Identifies the top bar in tests, which assert it spans the window so the
   /// bar cannot be centred by its own content.
   static const Key headerKey = ValueKey('timer-header');
-
-  /// The Timer/Pomodoro switcher, centred independently of the side content.
-  static const Key modeSwitcherKey = ValueKey('timer-mode-switcher');
-
-  /// The Pomodoro status strip and the cycle label inside it. Tests assert the
-  /// label is centred in the strip, so the label does not shift sideways when
-  /// the optional "Pular" button appears or disappears.
-  static const Key pomodoroBannerKey = ValueKey('timer-pomodoro-banner');
-  static const Key pomodoroStatusKey = ValueKey('timer-pomodoro-status');
 
   const TimerScreen({super.key});
 
@@ -60,37 +42,7 @@ class TimerScreen extends ConsumerWidget {
 
     final currentSubjectColor =
         timerState.currentSubject?.color ?? palette.primary;
-
-    final isPomodoro = timerState.mode == TimerMode.pomodoro;
-    final displayMs = isPomodoro
-        ? timerState.pomodoroRemainingMs
-        : timerState.sessionElapsedMs;
-
-    final phaseLabel = switch (timerState.pomodoroPhase) {
-      PomodoroPhase.focus =>
-        t.tr('timer_options_pomodoro_study', fallback: 'Foco'),
-      PomodoroPhase.shortBreak =>
-        t.tr('timer_options_pomodoro_break', fallback: 'Pausa Curta'),
-      PomodoroPhase.longBreak =>
-        t.tr('study_rest_label', fallback: 'Pausa Longa'),
-    };
-
-    final phaseColor = switch (timerState.pomodoroPhase) {
-      PomodoroPhase.focus => currentSubjectColor,
-      PomodoroPhase.shortBreak => AppColors.success,
-      PomodoroPhase.longBreak => AppColors.warning,
-    };
-
     final appearance = ref.watch(settingsNotifierProvider);
-    final activeSpec = ref.watch(activeSpecProvider).valueOrNull;
-    final timerSpec = activeSpec != null &&
-            activeSpec.sourceSchemaVersion == themeSpecSchemaVersion
-        // Screen-scoped timer typography wins over the global role style.
-        ? activeSpec.typographyFor(TypographyRole.timer,
-            screenId: ThemeComponentIds.screenTimer)
-        : null;
-    final resolvedTypography =
-        ref.watch(resolvedThemeTypographyProvider).valueOrNull;
 
     return _TimerBackground(
       child: Scaffold(
@@ -110,17 +62,11 @@ class TimerScreen extends ConsumerWidget {
               // to this screen, falling back to the palette's surface color.
               SizedBox(
                 width: double.infinity,
-                child: ScreenSurfaceBox(
+                child: Container(
                   key: TimerScreen.headerKey,
-                  screenId: ThemeComponentIds.screenTimer,
-                  surfaceId: ThemeSurfaceIds.titleBar,
-                  fallbackColor: palette.surface,
-                  borderRadius: 0,
+                  color: palette.surface,
                   padding:
                       const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                  // Equal-width side slots keep the mode switcher at the exact
-                  // window centre. Each side can scroll independently when the
-                  // window is narrow instead of pushing the switcher sideways.
                   child: Row(
                     children: [
                       Expanded(
@@ -130,7 +76,7 @@ class TimerScreen extends ConsumerWidget {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               // Total time: fixed width and tabular figures so 0s -> 1h 23m does not
-// push the mode switcher and the icons sideways.
+                              // push the controls sideways.
                               Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
@@ -164,43 +110,6 @@ class TimerScreen extends ConsumerWidget {
                               ),
                             ],
                           ),
-                        ),
-                      ),
-                      const SizedBox(width: 24),
-
-                      // Mode Switcher Tabs
-                      Container(
-                        key: TimerScreen.modeSwitcherKey,
-                        padding: const EdgeInsets.all(4),
-                        decoration: BoxDecoration(
-                          color: palette.card,
-                          borderRadius: BorderRadius.circular(24),
-                          border: Border.all(color: palette.border),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            _buildModeTab(
-                              context: context,
-                              label:
-                                  t.tr('bottom_home', fallback: 'Cronômetro'),
-                              isSelected: !isPomodoro,
-                              onTap: timerState.isRunning
-                                  ? null
-                                  : () => notifier
-                                      .setTimerMode(TimerMode.stopwatch),
-                            ),
-                            _buildModeTab(
-                              context: context,
-                              label: t.tr('timer_options_pomodoro',
-                                  fallback: 'Pomodoro'),
-                              isSelected: isPomodoro,
-                              onTap: timerState.isRunning
-                                  ? null
-                                  : () =>
-                                      notifier.setTimerMode(TimerMode.pomodoro),
-                            ),
-                          ],
                         ),
                       ),
                       const SizedBox(width: 24),
@@ -324,101 +233,6 @@ class TimerScreen extends ConsumerWidget {
                 ),
               ),
 
-              // Pomodoro Info Banner & Config Button
-              //
-              // The slot keeps the same height in both modes, so switching to
-              // Pomodoro does not push the timer block down. Only the content
-              // toggles; the reserved space stays.
-              //
-              // The status text is centered in the banner regardless of how many
-              // action buttons the right side shows, so the label stays put when
-              // "Pular" appears or disappears during a cycle.
-              SizedBox(
-                height: 84,
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: isPomodoro
-                      ? Container(
-                          key: pomodoroBannerKey,
-                          margin: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 10),
-                          decoration: BoxDecoration(
-                            color: palette.card,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                                color: phaseColor.withValues(alpha: 0.4)),
-                          ),
-                          child: Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              IgnorePointer(
-                                child: Row(
-                                  key: pomodoroStatusKey,
-                                  mainAxisSize: MainAxisSize.min,
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Container(
-                                      width: 8,
-                                      height: 8,
-                                      decoration: BoxDecoration(
-                                        color: phaseColor,
-                                        shape: BoxShape.circle,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      '${timerState.currentPomodoroCycle}/${timerState.totalPomodoroCycles} • $phaseLabel',
-                                      style: TextStyle(
-                                        color: phaseColor,
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 14,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Align(
-                                alignment: Alignment.centerRight,
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    if (timerState.isRunning ||
-                                        timerState.isPaused)
-                                      TextButton.icon(
-                                        onPressed: () =>
-                                            notifier.skipPomodoroPhase(),
-                                        icon: Icon(Icons.skip_next,
-                                            size: 18,
-                                            color: context.appTextSecondary),
-                                        label: Text(
-                                          t.tr('skip', fallback: 'Pular'),
-                                          style: TextStyle(
-                                              color: context.appTextSecondary,
-                                              fontSize: 12),
-                                        ),
-                                      ),
-                                    IconButton(
-                                      icon: Icon(Icons.settings_outlined,
-                                          size: 20,
-                                          color: context.appTextSecondary),
-                                      onPressed: () =>
-                                          PomodoroConfigDialog.show(
-                                        context,
-                                        state: timerState,
-                                        onSave: notifier.configurePomodoro,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        )
-                      : const SizedBox.shrink(),
-                ),
-              ),
-
               // Offline Sync Pending Banner
               if (ref.watch(offlineSyncNotifierProvider).hasPending) ...[
                 Builder(
@@ -510,14 +324,10 @@ class TimerScreen extends ConsumerWidget {
                           TimerDisplay(
                             elapsedMs: timerState.isPaused
                                 ? timerState.sessionRestMs
-                                : displayMs,
+                                : timerState.sessionElapsedMs,
                             fontSize: 64,
                             fontFamily:
                                 timerFontFamilyName(appearance.timerFont),
-                            spec: timerSpec,
-                            specFontFamily: timerSpec == null
-                                ? null
-                                : resolvedTypography?.timerFamily,
                           ),
                           // Fixed-height slot: the paused chip and the subject
                           // name have different heights, and without a reserved
@@ -595,14 +405,12 @@ class TimerScreen extends ConsumerWidget {
                                   ? null
                                   : () => notifier.startStudy(),
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: phaseColor,
+                                backgroundColor: currentSubjectColor,
                                 disabledBackgroundColor: context.appSurfaceLight
                                     .withValues(alpha: 0.4),
                                 disabledForegroundColor: context.appTextMuted,
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 40, vertical: 16),
-                                // Fixed width: minimumSize alone still lets the
-                                // longer Pomodoro label expand the button.
                                 fixedSize: const Size(296, 56),
                                 shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(30)),
@@ -615,12 +423,9 @@ class TimerScreen extends ConsumerWidget {
                                 size: 28,
                               ),
                               label: Text(
-                                isPomodoro
-                                    ? '${t.tr("start", fallback: "START")} $phaseLabel'
-                                        .toUpperCase()
-                                    : t
-                                        .tr("start", fallback: "START")
-                                        .toUpperCase(),
+                                t
+                                    .tr("start", fallback: "START")
+                                    .toUpperCase(),
                                 style: TextStyle(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w800,
@@ -674,7 +479,7 @@ class TimerScreen extends ConsumerWidget {
                             ElevatedButton.icon(
                               onPressed: () => notifier.startStudy(),
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: phaseColor,
+                                backgroundColor: currentSubjectColor,
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 24, vertical: 16),
                                 shape: RoundedRectangleBorder(
@@ -721,36 +526,6 @@ class TimerScreen extends ConsumerWidget {
       ),
     );
   }
-
-  Widget _buildModeTab({
-    required BuildContext context,
-    required String label,
-    required bool isSelected,
-    required VoidCallback? onTap,
-  }) {
-    final palette = context.palette;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        decoration: BoxDecoration(
-          color: isSelected ? palette.primary : Colors.transparent,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: isSelected
-                ? Theme.of(context).colorScheme.onPrimary
-                : palette.textMuted,
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-            fontSize: 13,
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class _TimerBackground extends ConsumerWidget {
@@ -760,10 +535,7 @@ class _TimerBackground extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final settings = ref.watch(settingsNotifierProvider);
-    final style = settings.timerBackground;
-    final imagePath = settings.timerBackgroundImagePath;
-    final videoPath = settings.timerBackgroundVideoPath;
+    final style = ref.watch(settingsNotifierProvider).timerBackground;
     final gradient = switch (style) {
       timerBackgroundAurora => const LinearGradient(
           begin: Alignment.topLeft,
@@ -784,24 +556,7 @@ class _TimerBackground extends ConsumerWidget {
       children: [
         ColoredBox(color: context.palette.background),
         if (gradient != null)
-          DecoratedBox(decoration: BoxDecoration(gradient: gradient))
-        else if ((style == timerBackgroundCustomImage ||
-                style == timerBackgroundCustomVideo) &&
-            imagePath != null &&
-            imagePath.isNotEmpty)
-          Image.file(
-            File(imagePath),
-            fit: BoxFit.cover,
-            cacheWidth: 1920,
-            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-          ),
-        if (style == timerBackgroundCustomVideo &&
-            videoPath != null &&
-            videoPath.isNotEmpty)
-          TimerVideoBackground(
-            path: videoPath,
-            fallback: const SizedBox.shrink(),
-          ),
+          DecoratedBox(decoration: BoxDecoration(gradient: gradient)),
         if (style != timerBackgroundTheme)
           ColoredBox(color: Colors.black.withValues(alpha: 0.45)),
         child,

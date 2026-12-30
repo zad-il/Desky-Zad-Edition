@@ -2,26 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../core/theme/custom_theme.dart';
-import '../../core/theme/custom_theme_store.dart';
 import '../../core/theme/theme_palette.dart';
-import '../../core/theme/theme_signing_providers.dart';
 import '../../data/repositories/settings_repository.dart';
 import 'settings_notifier.dart';
-
-final customThemeStoreProvider = Provider<CustomThemeStore>((ref) {
-  return CustomThemeStore(
-    signingService: ref.watch(themeSigningServiceProvider),
-  );
-});
 
 final themeNotifierProvider =
     StateNotifierProvider<ThemeNotifier, DeskyThemePalette>((ref) {
   final repo = ref.watch(settingsRepositoryProvider);
-  return ThemeNotifier(
-    repo,
-    customThemeStore: ref.watch(customThemeStoreProvider),
-  );
+  return ThemeNotifier(repo);
 });
 
 class ThemeNotifier extends StateNotifier<DeskyThemePalette> {
@@ -34,11 +22,8 @@ class ThemeNotifier extends StateNotifier<DeskyThemePalette> {
   String _lightThemeId = 'daylight_lilac';
   final Completer<void> _ready = Completer<void>();
 
-  final CustomThemeStore _customThemeStore;
-
-  ThemeNotifier(this._repository, {CustomThemeStore? customThemeStore})
-      : _customThemeStore = customThemeStore ?? CustomThemeStore(),
-        super(DeskyThemePalette.fromId(
+  ThemeNotifier(this._repository)
+      : super(DeskyThemePalette.fromId(
           _repository.getInitialThemePresetId(),
         )) {
     final initialId = _repository.getInitialThemePresetId();
@@ -48,7 +33,7 @@ class ThemeNotifier extends StateNotifier<DeskyThemePalette> {
 
   bool get isSystemMode => _systemMode;
 
-  /// Completes when the async hydration from preferences/store settles.
+  /// Completes when the async hydration from preferences settles.
   Future<void> get ready => _ready.future;
 
   String get darkThemeId => _darkThemeId;
@@ -60,17 +45,6 @@ class ThemeNotifier extends StateNotifier<DeskyThemePalette> {
       final darkId = await _repository.getDarkThemePresetId();
       final lightId = await _repository.getLightThemePresetId();
       if (!mounted || _userExplicitlySet) return;
-      if (savedId != null && isCustomThemeUuid(savedId)) {
-        // Custom palettes resolve from the installed theme library. A missing
-        // installation keeps the saved id and only falls back visually.
-        final custom = await _customThemeStore.load(savedId);
-        if (!mounted || _userExplicitlySet) return;
-        if (custom != null) {
-          _systemMode = false;
-          state = custom.palette;
-        }
-        return;
-      }
       _darkThemeId = DeskyThemePalette.fromId(darkId).id;
       _lightThemeId = DeskyThemePalette.fromId(lightId).id;
       _systemMode = savedId == null || savedId == systemThemeId;
@@ -115,12 +89,6 @@ class ThemeNotifier extends StateNotifier<DeskyThemePalette> {
       );
       await _repository.saveThemePresetId(palette.id);
     } catch (_) {}
-  }
-
-  /// Applies an installed custom theme. Its UUID palette id is persisted as
-  /// the theme preference so the selection survives restarts.
-  Future<void> setCustomTheme(CustomTheme theme) async {
-    await setTheme(theme.palette);
   }
 
   Future<void> setThemeById(String themeId) async {

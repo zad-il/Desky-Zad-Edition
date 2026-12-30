@@ -90,9 +90,6 @@ jobs:
       - name: Get Flutter dependencies
         run: flutter pub get
 
-      - name: Test native Windows named pipe
-        run: flutter test test/core/services/discord_windows_pipe_test.dart
-
       - name: Build Windows release
         run: flutter build windows --release
 

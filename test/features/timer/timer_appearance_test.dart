@@ -1,6 +1,3 @@
-import 'dart:convert';
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -102,69 +99,6 @@ void main() {
     expect(text.style?.fontFamily, 'Pretendard');
     expect(tester.takeException(), isNull);
     notifier.dispose();
-  });
-
-  testWidgets('missing custom image falls back without breaking the timer',
-      (tester) async {
-    final notifier = await _pumpTimer(tester, {
-      SettingsRepository.keyTimerBackground: timerBackgroundCustomImage,
-      SettingsRepository.keyTimerBackgroundImagePath:
-          'C:\\does-not-exist\\study.png',
-    });
-
-    expect(
-      find.byKey(const ValueKey('timer-background-custom_image')),
-      findsOneWidget,
-    );
-    expect(find.byType(TimerDisplay), findsOneWidget);
-    expect(tester.takeException(), isNull);
-    notifier.dispose();
-  });
-
-  testWidgets('valid local image renders behind the timer', (tester) async {
-    await tester.runAsync(() async {
-      final directory = Directory('build/test_timer_appearance_image');
-      _OfflineTimerNotifier? notifier;
-      try {
-        await directory.create(recursive: true);
-        final image = File('${directory.path}/valid.png');
-        await image.writeAsBytes(base64Decode(
-          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
-        ));
-        notifier = await _pumpTimer(tester, {
-          SettingsRepository.keyTimerBackground: timerBackgroundCustomImage,
-          SettingsRepository.keyTimerBackgroundImagePath: image.path,
-        });
-        await tester.pump(const Duration(seconds: 1));
-
-        final container = ProviderScope.containerOf(
-          tester.element(find.byType(TimerScreen)),
-        );
-        expect(container.read(settingsNotifierProvider).timerBackground,
-            timerBackgroundCustomImage);
-        expect(
-          container.read(settingsNotifierProvider).timerBackgroundImagePath,
-          image.path,
-        );
-        await tester.pump();
-        final background = tester.widget<Stack>(
-          find.byKey(const ValueKey('timer-background-custom_image')),
-        );
-        expect(background.children.whereType<Image>(), hasLength(1));
-        expect(
-          find.byKey(const ValueKey('timer-background-custom_image')),
-          findsOneWidget,
-        );
-        expect(tester.takeException(), isNull);
-      } finally {
-        notifier?.dispose();
-        await tester.pumpWidget(const SizedBox.shrink());
-        await tester.pump();
-        PaintingBinding.instance.imageCache.clear();
-        await Future<void>.delayed(const Duration(milliseconds: 100));
-        if (await directory.exists()) await directory.delete(recursive: true);
-      }
-    });
   });
 
   testWidgets('preference dropdowns persist gradient and font',

@@ -131,7 +131,6 @@ void main() {
     );
     await tester.pump();
     notifier.selectSubject(subject);
-    notifier.setTimerMode(TimerMode.pomodoro);
     await tester.pump();
 
     final container = ProviderScope.containerOf(
@@ -175,11 +174,6 @@ void main() {
         'timer header',
         size,
       );
-      expectInsideViewport(
-        find.byKey(TimerScreen.modeSwitcherKey),
-        'mode switcher',
-        size,
-      );
       expectInsideViewport(find.byType(TimerDisplay), 'timer display', size);
 
       final action = find.byType(ElevatedButton);
@@ -190,7 +184,6 @@ void main() {
 
       expect(identical(container.read(timerNotifierProvider.notifier), notifier), isTrue);
       expect(notifier.state.currentSubject, same(subject));
-      expect(notifier.state.mode, TimerMode.pomodoro);
       expect(notifier.state.isRunning, isFalse);
     }
 

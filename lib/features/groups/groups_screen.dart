@@ -2,10 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
-import '../../core/theme/theme_component_ids.dart';
-import '../../core/theme/theme_spec.dart';
 import '../../core/localization/app_translation.dart';
-import '../../shared/widgets/screen_surface_box.dart';
 import '../../data/models/category_model.dart';
 import '../../data/models/group_model.dart';
 import '../../data/repositories/group_repository.dart';
@@ -155,10 +152,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen>
   Future<void> _handleJoinGroup(GroupModel group, AppTranslation t) async {
     final repo = ref.read(groupRepoProvider);
     final user = ref.read(authStateProvider).user;
-    // The app-wide `dialogs` surface colors themed dialogs; presets keep the
-    // palette card color.
-    final dialogFill = dialogsSurfaceFillColor(
-        ref.read(dialogsSurfaceProvider), context.appCard);
+    final dialogFill = context.appCard;
 
     String? password;
     if (group.isPrivate) {
@@ -256,14 +250,12 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen>
       {bool isMyGroup = false}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
-      // Themed by the groups screen's `cards` surface when the active theme
-      // defines one, falling back to the palette's card look.
-      child: ScreenSurfaceBox(
-        screenId: ThemeComponentIds.screenGroups,
-        surfaceId: ThemeSurfaceIds.cards,
-        fallbackColor: context.palette.card,
-        fallbackBorderColor: context.palette.border,
-        borderRadius: 14,
+      child: Container(
+        decoration: BoxDecoration(
+          color: context.palette.card,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: context.palette.border),
+        ),
         padding: const EdgeInsets.all(16),
         child: ListTile(
           contentPadding: EdgeInsets.zero,

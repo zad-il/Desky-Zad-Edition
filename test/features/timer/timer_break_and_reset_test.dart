@@ -187,25 +187,5 @@ void main() {
       expect(timerRepo.lastStudyStop, equals(customStart.add(const Duration(milliseconds: 600000))));
       expect(timerRepo.lastStudyStop!.difference(timerRepo.lastStudyStart!).inMilliseconds, equals(600000));
     });
-    test('finishing a Pomodoro break does not write a separate rest record', () async {
-      final timerRepo = FakeTimerRepository();
-      final notifier = TimerNotifier(
-        timerRepository: timerRepo,
-        subjectRepository: FakeSubjectRepository(),
-      );
-      await Future.delayed(const Duration(milliseconds: 10));
-      notifier.state = notifier.state.copyWith(
-        mode: TimerMode.pomodoro,
-        pomodoroPhase: PomodoroPhase.shortBreak,
-        restStartAt: DateTime.now().subtract(const Duration(seconds: 5)),
-        sessionRestMs: 5000,
-        autoStartFocus: false,
-      );
-
-      await notifier.skipPomodoroPhase();
-
-      expect(notifier.state.pomodoroPhase, PomodoroPhase.focus);
-      expect(timerRepo.recordRestCalled, isFalse);
-    });
   });
 }

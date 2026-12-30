@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:desky/core/localization/app_translation.dart';
-import 'package:desky/core/services/discord_rpc_service.dart';
 import 'package:desky/core/theme/theme_palette.dart';
 import 'package:desky/data/repositories/auth_repository.dart';
 import 'package:desky/data/repositories/settings_repository.dart';
@@ -58,12 +57,6 @@ List<Override> _offlineOverrides(SharedPreferences prefs) {
       (ref) => AppTranslationNotifier(ref)
         ..state = const AppTranslation(languageCode: 'pt'),
     ),
-    discordRpcServiceProvider.overrideWith((ref) {
-      // An empty client id is the service's existing no-op/offline path.
-      final service = DiscordRpcService(clientId: '');
-      ref.onDispose(service.dispose);
-      return service;
-    }),
   ];
 }
 

@@ -1,27 +1,14 @@
 import 'package:flutter/material.dart';
 import 'app_colors.dart';
 import 'app_text_styles.dart';
-import 'resolved_theme_fonts.dart';
 
 class AppTheme {
   AppTheme._();
 
   static ThemeData get darkTheme => buildTheme(DeskyThemePalette.amoledLilac);
 
-  /// [typography] so e passado com um tema customizado ativo: aplica as
-  /// familias body/display carregadas de pacotes .dky. Sem ele (preset ou
-  /// tema custom sem fontes resolvidas) a saida e identica a atual.
-  ///
-  /// A fonte do timer NAO muda a preferencia atual do timer nesta etapa:
-  /// [ResolvedThemeTypography.timerFamily] e carregada mas ignorada aqui.
-  static ThemeData buildTheme(
-    DeskyThemePalette palette, {
-    ResolvedThemeTypography? typography,
-  }) {
-    final String bodyFamily = typography?.bodyFamily ?? AppTextStyles.fontText;
-    final String displayFamily =
-        typography?.displayFamily ?? AppTextStyles.fontDisplay;
-    final bool hasCustomTypography = typography != null;
+  static ThemeData buildTheme(DeskyThemePalette palette) {
+    const String bodyFamily = AppTextStyles.fontText;
     return ThemeData(
       useMaterial3: true,
       brightness: palette.brightness,
@@ -31,16 +18,12 @@ class AppTheme {
         (palette.isLight ? ThemeData.light() : ThemeData.dark()).textTheme,
         palette: palette,
         bodyFamily: bodyFamily,
-        displayFamily: displayFamily,
-        custom: hasCustomTypography,
       ),
       primaryTextTheme: _resolvedTextTheme(
         (palette.isLight ? ThemeData.light() : ThemeData.dark())
             .primaryTextTheme,
         palette: palette,
         bodyFamily: bodyFamily,
-        displayFamily: displayFamily,
-        custom: hasCustomTypography,
       ),
       scaffoldBackgroundColor: palette.background,
       colorScheme: (palette.isLight
@@ -104,7 +87,6 @@ class AppTheme {
         centerTitle: false,
         titleTextStyle: AppTextStyles.titleLarge.copyWith(
           color: palette.textPrimary,
-          fontFamily: hasCustomTypography ? displayFamily : null,
         ),
       ),
       dividerTheme: DividerThemeData(
@@ -187,28 +169,16 @@ class AppTheme {
     );
   }
 
-  /// Aplica a familia de corpo em todos os papeis e, com tipografia custom,
-  /// a familia de display nos papeis que o app ja renderiza com display
-  /// (display* e titleLarge, como em [AppTextStyles]).
   static TextTheme _resolvedTextTheme(
     TextTheme base, {
     required DeskyThemePalette palette,
     required String bodyFamily,
-    required String displayFamily,
-    required bool custom,
   }) {
-    final applied = base.apply(
+    return base.apply(
       fontFamily: bodyFamily,
       fontFamilyFallback: AppTextStyles.fontFallbacks,
       bodyColor: palette.textPrimary,
       displayColor: palette.textPrimary,
-    );
-    if (!custom) return applied;
-    return applied.copyWith(
-      displayLarge: applied.displayLarge?.copyWith(fontFamily: displayFamily),
-      displayMedium: applied.displayMedium?.copyWith(fontFamily: displayFamily),
-      displaySmall: applied.displaySmall?.copyWith(fontFamily: displayFamily),
-      titleLarge: applied.titleLarge?.copyWith(fontFamily: displayFamily),
     );
   }
 }

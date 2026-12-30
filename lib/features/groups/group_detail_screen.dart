@@ -8,7 +8,6 @@ import '../../data/models/group_model.dart';
 import '../../data/models/group_member_model.dart';
 import '../../data/repositories/group_repository.dart';
 import 'lifecycle_poll_coordinator.dart';
-import 'widgets/group_studicon_picker_dialog.dart';
 import 'widgets/member_live_timer.dart';
 import 'widgets/member_sheet.dart';
 import '../../shared/widgets/studicon_avatar.dart';
@@ -256,10 +255,6 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
     final activeUser = ref.watch(authStateProvider).user;
     final t = ref.watch(appTranslationProvider);
     final palette = context.palette;
-    final isLeader = activeUser != null &&
-        (widget.group.leaderUserId == activeUser.id ||
-            (widget.group.leaderName.isNotEmpty &&
-                widget.group.leaderName == activeUser.name));
     final isMember = activeUser != null &&
         activeUser.userGroups.any((g) => g.id == widget.group.id);
 
@@ -279,35 +274,6 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
           ],
         ),
         actions: [
-          if (isMember || isLeader)
-            IconButton(
-              icon: Icon(Icons.face_retouching_natural_outlined,
-                  color: context.appPrimary),
-              tooltip: t.tr('group_avatar', fallback: 'Avatar do Grupo'),
-              onPressed: () async {
-                final myMember = _members.firstWhere(
-                  (m) => m.userId == activeUser.id,
-                  orElse: () => GroupMemberModel(
-                    userId: activeUser.id,
-                    name: activeUser.name,
-                    studiconId: activeUser.studiconId,
-                    isStudying: false,
-                    studyMs: 0,
-                    hasCustomAvatar: false,
-                  ),
-                );
-                final updatedId = await GroupStudiconPickerDialog.show(
-                  context,
-                  groupId: widget.group.id,
-                  groupName: widget.group.name,
-                  currentStudiconId: myMember.studiconId,
-                  currentNickname: activeUser.name,
-                );
-                if (updatedId != null) {
-                  _loadMembersSilently();
-                }
-              },
-            ),
           if (isMember)
             IconButton(
               icon: const Icon(Icons.exit_to_app, color: AppColors.error),

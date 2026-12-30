@@ -5,10 +5,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/localization/app_translation.dart';
 import '../../core/constants/app_constants.dart';
-import '../../core/theme/theme_component_ids.dart';
-import '../../core/theme/theme_spec.dart';
 import '../../shared/widgets/studicon_avatar.dart';
-import '../../shared/widgets/screen_surface_box.dart';
 import '../auth/auth_notifier.dart';
 import '../settings/settings_notifier.dart';
 import '../settings/widgets/select_country_dialog.dart';
@@ -208,15 +205,12 @@ class ProfileScreen extends ConsumerWidget {
         padding: const EdgeInsets.all(32),
         child: Column(
           children: [
-            // User Header Card — themed by the profile screen's `cards`
-            // surface when the active theme defines one, falling back to the
-            // palette's card color.
-            ScreenSurfaceBox(
-              screenId: ThemeComponentIds.screenProfile,
-              surfaceId: ThemeSurfaceIds.cards,
-              fallbackColor: activeTheme.card,
-              fallbackBorderColor: activeTheme.border,
-              borderRadius: 16,
+            Container(
+              decoration: BoxDecoration(
+                color: activeTheme.card,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: activeTheme.border),
+              ),
               padding: const EdgeInsets.all(24),
               child: Row(
                 children: [

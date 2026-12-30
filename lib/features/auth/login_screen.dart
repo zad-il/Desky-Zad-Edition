@@ -2,15 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
-import '../../core/theme/theme_component_ids.dart';
-import '../../core/theme/theme_spec.dart';
-import '../../core/theme/resolved_surface.dart';
 import '../../core/localization/app_translation.dart';
 import '../../core/cdn/cdn_resolver.dart';
 import '../settings/settings_notifier.dart';
 import '../settings/widgets/select_language_dialog.dart';
 import '../../core/oauth/oauth_user_info.dart';
-import '../../shared/widgets/screen_surface_box.dart';
 import 'auth_notifier.dart';
 import 'signup_screen.dart';
 
@@ -386,15 +382,7 @@ class LoginScreenState extends ConsumerState<LoginScreen> {
     final authState = ref.watch(authStateProvider);
     final settingsState = ref.watch(settingsNotifierProvider);
     final t = ref.watch(appTranslationProvider);
-    // The login form fields follow the login screen's `fields` surface.
-    final fieldsSurface = ref.watch(
-      screenSurfaceProvider(
-          (ThemeSurfaceIds.fields, ThemeComponentIds.screenLogin)),
-    );
-    final fieldFillColor = fieldsSurface == null
-        ? context.appSurface
-        : ResolvedSurface.fillColor(fieldsSurface, context.appSurface) ??
-            context.appSurface;
+    final fieldFillColor = context.appSurface;
 
     final langCode = settingsState.selectedLanguage;
     final langLabel = switch (langCode) {

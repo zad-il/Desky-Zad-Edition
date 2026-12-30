@@ -15,12 +15,9 @@ import 'core/diagnostics/crash_log.dart';
 import 'core/window/overlay_window_channel.dart';
 import 'core/window/window_state.dart';
 import 'core/window/window_state_store.dart';
-import 'core/services/discord_rpc_coordinator.dart';
-import 'core/services/discord_rpc_service.dart';
 import 'core/storage/secure_storage.dart';
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
-import 'core/theme/resolved_theme_fonts.dart';
 import 'core/router/app_router.dart';
 import 'core/localization/app_translation.dart';
 import 'features/auth/auth_notifier.dart';
@@ -29,7 +26,6 @@ import 'features/settings/theme_notifier.dart';
 import 'features/timer/focus_mode_notifier.dart';
 import 'features/timer/timer_notifier.dart';
 import 'shared/widgets/app_title_bar.dart';
-import 'shared/widgets/global_theme_background.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -175,7 +171,6 @@ class _DeskyAppState extends ConsumerState<DeskyApp>
         await windowManager.setPreventClose(true);
       } catch (_) {}
       ref.read(authStateProvider.notifier).checkAuthStatus();
-      ref.read(discordRpcCoordinatorProvider);
       // Make the OBS overlay interception discoverable: with the mode on, every
       // minimize request (title bar button, taskbar click, Alt+Space) silently
       // becomes "send to back", which reads as "the app cannot be minimized".
@@ -256,12 +251,6 @@ class _DeskyAppState extends ConsumerState<DeskyApp>
               onTimeout: () => null,
             );
       }
-    } catch (_) {}
-
-    try {
-      final rpcService = ref.read(discordRpcServiceProvider);
-      await rpcService.clearPresence();
-      rpcService.dispose();
     } catch (_) {}
 
     try {
@@ -361,59 +350,16 @@ class _DeskyAppState extends ConsumerState<DeskyApp>
     return AppExitResponse.exit;
   }
 
-  /// Copia a paleta com o fundo transparente: com a imagem global ativa,
-  /// pintar a cor solida por cima esconderia a foto. Superficies de leitura
-  /// (cards, dialogs, inputs) mantem suas cores opacas.
-  DeskyThemePalette _paletteWithTransparentBackground(
-    DeskyThemePalette palette,
-  ) {
-    return DeskyThemePalette(
-      id: palette.id,
-      nameKey: palette.nameKey,
-      background: Colors.transparent,
-      surface: palette.surface,
-      surfaceLight: palette.surfaceLight,
-      card: palette.card,
-      border: palette.border,
-      primary: palette.primary,
-      primaryDark: palette.primaryDark,
-      primaryLight: palette.primaryLight,
-      accent: palette.accent,
-      accentDark: palette.accentDark,
-      outline: palette.outline,
-      textPrimary: palette.textPrimary,
-      textSecondary: palette.textSecondary,
-      textMuted: palette.textMuted,
-      heatmapL1: palette.heatmapL1,
-      heatmapL2: palette.heatmapL2,
-      heatmapL3: palette.heatmapL3,
-      heatmapL4: palette.heatmapL4,
-      brightness: palette.brightness,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final router = ref.watch(routerProvider);
     final translation = ref.watch(appTranslationProvider);
     final currentPalette = ref.watch(themeNotifierProvider);
-    // Async-safe: nenhum await no build. O primeiro frame renderiza sem
-    // tipografia/imagem (AsyncLoading => null) e o MaterialApp e
-    // reconstruido quando os FutureProviders carregam.
-    final typography = ref.watch(resolvedThemeTypographyProvider).valueOrNull;
-    final backgroundFile =
-        ref.watch(customThemeBackgroundImageProvider).valueOrNull;
-    // Com a imagem ativa, a cor solida do tema vira transparente para nao
-    // esconde-la (o canvas Material permanece solido, atras da imagem).
-    // Sem custom, preset ou arquivo ausente: paleta intacta.
-    final effectivePalette = backgroundFile == null
-        ? currentPalette
-        : _paletteWithTransparentBackground(currentPalette);
 
     return MaterialApp.router(
       title: 'Desky',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.buildTheme(effectivePalette, typography: typography),
+      theme: AppTheme.buildTheme(currentPalette),
       locale: Locale(translation.languageCode.split('-').first),
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
@@ -443,19 +389,17 @@ class _DeskyAppState extends ConsumerState<DeskyApp>
             child: Material(
               color: currentPalette.background,
               clipBehavior: Clip.antiAlias,
-              child: GlobalThemeBackground(
-                child: Overlay(
-                  initialEntries: [
-                    OverlayEntry(
-                      builder: (context) => Column(
-                        children: [
-                          const AppTitleBar(title: 'Desky'),
-                          Expanded(child: child ?? const SizedBox.shrink()),
-                        ],
-                      ),
+              child: Overlay(
+                initialEntries: [
+                  OverlayEntry(
+                    builder: (context) => Column(
+                      children: [
+                        const AppTitleBar(title: 'Desky'),
+                        Expanded(child: child ?? const SizedBox.shrink()),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
