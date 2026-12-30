@@ -60,41 +60,10 @@ class SidebarNav extends ConsumerWidget {
       svgAsset: 'assets/icons/bottom_group_fill.svg',
     ),
     SidebarNavItemData(
-      keyName: 'bottom_calendar',
-      defaultTitle: 'Planner',
-      route: '/planner',
-      fallbackIcon: Icons.calendar_today,
-      svgAsset: 'assets/icons/bottom_calendar.svg',
-    ),
-    SidebarNavItemData(
       keyName: 'ranking',
       defaultTitle: 'Rankings',
       route: '/ranks',
       fallbackIcon: Icons.leaderboard,
-    ),
-    SidebarNavItemData(
-      keyName: 'flashcard',
-      defaultTitle: 'Flashcards',
-      route: '/flashcards',
-      fallbackIcon: Icons.style_outlined,
-    ),
-    SidebarNavItemData(
-      keyName: 'pdf_reader_title',
-      defaultTitle: 'Leitor de PDF',
-      route: '/smartbook',
-      fallbackIcon: Icons.menu_book_rounded,
-    ),
-    SidebarNavItemData(
-      keyName: 'my_avatars',
-      defaultTitle: 'Meus Avatares',
-      route: '/store',
-      fallbackIcon: Icons.storefront,
-    ),
-    SidebarNavItemData(
-      keyName: 'challenge',
-      defaultTitle: 'Desafios',
-      route: '/challenges',
-      fallbackIcon: Icons.emoji_events_outlined,
     ),
     SidebarNavItemData(
       keyName: 'profile',

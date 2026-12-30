@@ -8,13 +8,7 @@ void main() {
     const routes = <String, String>{
       '/': ThemeComponentIds.screenTimer,
       '/groups': ThemeComponentIds.screenGroups,
-      '/todo': ThemeComponentIds.screenTodo,
-      '/planner': ThemeComponentIds.screenPlanner,
       '/ranks': ThemeComponentIds.screenRanks,
-      '/store': ThemeComponentIds.screenStore,
-      '/flashcards': ThemeComponentIds.screenFlashcards,
-      '/smartbook': ThemeComponentIds.screenSmartbook,
-      '/challenges': ThemeComponentIds.screenChallenges,
       '/notifications': ThemeComponentIds.screenNotifications,
       '/profile': ThemeComponentIds.screenProfile,
       '/login': ThemeComponentIds.screenLogin,

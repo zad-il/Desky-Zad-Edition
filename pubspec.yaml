@@ -57,7 +57,6 @@ dependencies:
 
   cupertino_icons: ^1.0.8
   file_picker: ^11.0.3
-  syncfusion_flutter_pdfviewer: ^33.2.13
   path_provider: ^2.1.6
   url_launcher: ^6.3.0
   flutter_markdown: ^0.7.7+1

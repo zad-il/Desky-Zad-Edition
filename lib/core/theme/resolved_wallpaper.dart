@@ -186,14 +186,8 @@ String themeScreenIdForRoute(String location) {
   const routes = <String, String>{
     '/login': ThemeComponentIds.screenLogin,
     '/groups': ThemeComponentIds.screenGroups,
-    '/todo': ThemeComponentIds.screenTodo,
-    '/planner': ThemeComponentIds.screenPlanner,
     '/ranks': ThemeComponentIds.screenRanks,
-    '/store': ThemeComponentIds.screenStore,
-    '/flashcards': ThemeComponentIds.screenFlashcards,
-    '/smartbook': ThemeComponentIds.screenSmartbook,
     '/profile': ThemeComponentIds.screenProfile,
-    '/challenges': ThemeComponentIds.screenChallenges,
     '/notifications': ThemeComponentIds.screenNotifications,
   };
   for (final entry in routes.entries) {

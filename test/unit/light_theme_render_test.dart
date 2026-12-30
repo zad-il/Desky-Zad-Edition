@@ -5,17 +5,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:desky/core/localization/app_translation.dart';
 import 'package:desky/core/theme/app_theme.dart';
 import 'package:desky/core/theme/theme_palette.dart';
-import 'package:desky/data/models/dday_model.dart';
-import 'package:desky/data/models/todo_item_model.dart';
 import 'package:desky/data/models/user_model.dart';
 import 'package:desky/data/repositories/group_repository.dart';
-import 'package:desky/data/repositories/planner_repository.dart';
 import 'package:desky/data/repositories/rank_repository.dart';
 import 'package:desky/data/repositories/subject_repository.dart';
 import 'package:desky/data/repositories/timer_repository.dart';
 import 'package:desky/features/auth/auth_notifier.dart';
 import 'package:desky/features/groups/groups_screen.dart';
-import 'package:desky/features/planner/planner_screen.dart';
 import 'package:desky/features/ranks/ranks_screen.dart';
 import 'package:desky/features/settings/settings_notifier.dart';
 import 'package:desky/features/settings/widgets/theme_selection_dialog.dart';
@@ -82,18 +78,6 @@ class _OfflineTimerNotifier extends TimerNotifier {
     _disposed = true;
     super.dispose();
   }
-}
-
-class _FakePlannerRepository extends PlannerRepository {
-  @override
-  Future<List<DDayModel>> fetchDDays() async => [];
-  @override
-  Future<List<TodoItemModel>> fetchTodos(
-    String dateYmd, {
-    required Duration gmtOffset,
-    int resetHour = 5,
-  }) async =>
-      [];
 }
 
 class _FakeGroupRepository extends GroupRepository {
@@ -203,7 +187,6 @@ Future<void> _pump(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
         timerNotifierProvider.overrideWith((ref) => _OfflineTimerNotifier()),
-        plannerRepositoryProvider.overrideWithValue(_FakePlannerRepository()),
         groupRepoProvider.overrideWithValue(_FakeGroupRepository()),
         rankRepositoryProvider.overrideWithValue(_FakeRankRepository()),
         authStateProvider.overrideWith((ref) => _FakeAuthNotifier(user)),
@@ -239,7 +222,6 @@ void main() {
     ]) {
       final screens = <String, Widget>{
         'timer': const TimerScreen(),
-        'planner': const PlannerScreen(),
         'groups': const GroupsScreen(),
         'ranks/timeline': const RanksScreen(),
         'settings': const ThemeSelectionDialog(),

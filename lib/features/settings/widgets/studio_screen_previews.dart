@@ -192,25 +192,6 @@ _PreviewContent _contentFor(String screenId) {
           _PreviewRow('Anatomia', '6 membros', detail: 'Revisão semanal'),
         ],
       );
-    case ThemeComponentIds.screenTodo:
-      return const _PreviewContent(
-        'Tarefas',
-        subtitle: '3 tarefas para hoje',
-        rows: [
-          _PreviewRow('Lista de exercícios', 'Hoje'),
-          _PreviewRow('Resumo do capítulo 4', 'Amanhã'),
-          _PreviewRow('Simulado de física', 'Sexta'),
-        ],
-      );
-    case ThemeComponentIds.screenPlanner:
-      return const _PreviewContent(
-        'Planejador',
-        subtitle: 'Semana de 14 a 20 de dezembro',
-        rows: [
-          _PreviewRow('Segunda • 2 blocos', '01:40'),
-          _PreviewRow('Terça • 3 blocos', '02:15'),
-        ],
-      );
     case ThemeComponentIds.screenRanks:
       return const _PreviewContent(
         'Ranking',
@@ -219,45 +200,6 @@ _PreviewContent _contentFor(String screenId) {
           _PreviewRow('1º • Ana', '18h 20m'),
           _PreviewRow('2º • Bruno', '16h 05m'),
           _PreviewRow('3º • Carla', '14h 40m'),
-        ],
-      );
-    case ThemeComponentIds.screenStore:
-      return const _PreviewContent(
-        'Loja',
-        subtitle: 'Itens para o seu Studicon',
-        rows: [
-          _PreviewRow('Chapéu de estudante', '120 moedas'),
-          _PreviewRow('Óculos de foco', '250 moedas'),
-        ],
-      );
-    case ThemeComponentIds.screenFlashcards:
-      return const _PreviewContent(
-        'Flashcards',
-        subtitle: 'Baralho: Mitose',
-        rows: [
-          _PreviewRow('O que é mitose?', 'Pergunta'),
-          _PreviewRow('Divisão celular em 2 células idênticas', 'Resposta'),
-        ],
-      );
-    case ThemeComponentIds.screenSmartbook:
-      return const _PreviewContent(
-        'Smartbook',
-        subtitle: 'Capítulo 3 — Fotossíntese',
-        rows: [
-          _PreviewRow(
-            'Resumo gerado',
-            'Rever',
-            detail: 'A fotossíntese converte luz em energia química',
-          ),
-        ],
-      );
-    case ThemeComponentIds.screenChallenges:
-      return const _PreviewContent(
-        'Desafios',
-        subtitle: 'Completos nesta semana: 3 de 5',
-        rows: [
-          _PreviewRow('Estudar 5 dias seguidos', '3/5'),
-          _PreviewRow('2h de foco em um dia', 'Concluído'),
         ],
       );
     case ThemeComponentIds.screenNotifications:

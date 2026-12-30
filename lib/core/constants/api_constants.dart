@@ -27,16 +27,6 @@ class ApiConstants {
   static const String subjectCreate = '/user/subject/create';
   static const String subjectList = '/user/subject/list';
 
-  // Planner: D-Day (live-verified). `/planner/dday` and `/planner/ddays` are 404.
-  static const String ddayGet = '/user/d-day/get';
-  static const String ddayCreate = '/user/d-day/create';
-  static const String ddayDelete = '/user/d-day/delete';
-  static const String ddayEdit = '/user/d-day/edit';
-
-  // Timetable (live-verified)
-  static const String timetableList = '/timetable/timetables';
-  static const String timetableDetail = '/timetable/detail/v70630';
-
   // Timer & Study
   static const String studyStart = '/study/start';
   static const String studyStop = '/study/stop';

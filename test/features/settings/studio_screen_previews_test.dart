@@ -66,11 +66,11 @@ void main() {
   ) async {
     final controller = await _pumpBody(
       tester,
-      screenId: ThemeComponentIds.screenTodo,
+      screenId: ThemeComponentIds.screenRanks,
     );
     expect(controller.state.selection, isNull);
 
-    await tester.tap(find.text('Lista de exercícios'));
+    await tester.tap(find.text('1º • Ana'));
     await tester.pumpAndSettle();
     expect(controller.state.selection, ThemeComponentIds.cardsContainer);
   });
@@ -127,7 +127,7 @@ void main() {
               width: 480,
               height: 600,
               child: StudioScreenPreviewBody(
-                screenId: ThemeComponentIds.screenTodo,
+                screenId: ThemeComponentIds.screenRanks,
               ),
             ),
           ),
@@ -136,7 +136,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final titleOnTodo = tester.widget<Text>(find.text('Tarefas'));
-    expect(titleOnTodo.style?.color, isNot(const Color(0xFFFF00FF)));
+    final titleOnRanks = tester.widget<Text>(find.text('Ranking'));
+    expect(titleOnRanks.style?.color, isNot(const Color(0xFFFF00FF)));
   });
 }

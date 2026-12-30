@@ -127,7 +127,7 @@ void main() {
     final scoped = _spec().withSurfaceOverride(
       ThemeSurfaceIds.topBar,
       const ThemeSurface(style: SurfaceStyle.frosted, blurSigma: 8),
-      screenId: ThemeComponentIds.screenTodo,
+      screenId: ThemeComponentIds.screenRanks,
     );
     await tester.pumpWidget(
       ProviderScope(
@@ -155,7 +155,7 @@ void main() {
           ),
         ],
         child: const MaterialApp(
-          home: Scaffold(body: ClassicTopTabs(currentRoute: '/todo')),
+          home: Scaffold(body: ClassicTopTabs(currentRoute: '/ranks')),
         ),
       ),
     );

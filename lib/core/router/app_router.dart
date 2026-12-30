@@ -5,13 +5,8 @@ import '../../features/auth/auth_notifier.dart';
 import '../../features/auth/login_screen.dart';
 import '../../features/timer/timer_screen.dart';
 import '../../features/groups/groups_screen.dart';
-import '../../features/planner/planner_screen.dart';
 import '../../features/ranks/ranks_screen.dart';
-import '../../features/store/store_screen.dart';
-import '../../features/flashcards/flashcards_screen.dart';
-import '../../features/smartbook/smartbook_screen.dart';
 import '../../features/profile/profile_screen.dart';
-import '../../features/challenges/challenges_screen.dart';
 import '../../features/notifications/notifications_screen.dart';
 import '../../shared/widgets/app_shell.dart';
 
@@ -24,12 +19,26 @@ class _RouterNotifier extends ChangeNotifier {
 
   final Ref _ref;
 
+  static const Set<String> _validRoutes = {
+    '/login',
+    '/home',
+    '/groups',
+    '/ranks',
+    '/profile',
+    '/notifications',
+  };
+
   String? redirect(_, GoRouterState state) {
     final isAuthenticated = _ref.read(authStateProvider).isAuthenticated;
-    final isLoggingIn = state.matchedLocation == '/login';
+    final location = state.matchedLocation;
+    final isLoggingIn = location == '/login';
 
-    if (!isAuthenticated && !isLoggingIn) return '/login';
-    if (isAuthenticated && isLoggingIn) return '/home';
+    if (!isAuthenticated) {
+      return isLoggingIn ? null : '/login';
+    }
+    if (isLoggingIn || !_validRoutes.contains(location)) {
+      return '/home';
+    }
     return null;
   }
 }
@@ -64,44 +73,12 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (context, state) => const GroupsScreen(),
           ),
           GoRoute(
-            path: '/todo',
-            redirect: (context, state) => '/planner',
-          ),
-          GoRoute(
-            path: '/planner',
-            builder: (context, state) => const PlannerScreen(),
-          ),
-          GoRoute(
             path: '/ranks',
             builder: (context, state) => const RanksScreen(),
           ),
           GoRoute(
-            path: '/store',
-            builder: (context, state) => const StoreScreen(),
-          ),
-          GoRoute(
-            path: '/flashcards',
-            builder: (context, state) => const FlashcardsScreen(),
-          ),
-          GoRoute(
-            path: '/smartbook',
-            // O caminho pode vir como `extra` quando o arquivo foi aberto pela
-            // associacao de arquivos; a key forca um estado novo por arquivo.
-            builder: (context, state) {
-              final initialPath = state.extra is String ? state.extra as String : null;
-              return SmartBookScreen(
-                key: ValueKey(initialPath ?? 'pdf-reader'),
-                initialFilePath: initialPath,
-              );
-            },
-          ),
-          GoRoute(
             path: '/profile',
             builder: (context, state) => const ProfileScreen(),
-          ),
-          GoRoute(
-            path: '/challenges',
-            builder: (context, state) => const ChallengesScreen(),
           ),
           GoRoute(
             path: '/notifications',

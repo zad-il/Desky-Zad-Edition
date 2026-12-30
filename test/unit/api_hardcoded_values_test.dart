@@ -7,7 +7,6 @@ import 'package:desky/data/repositories/group_repository.dart';
 import 'package:desky/data/repositories/rank_repository.dart';
 import 'package:desky/data/repositories/timer_repository.dart';
 import 'package:desky/data/repositories/subject_repository.dart';
-import 'package:desky/data/repositories/flashcard_repository.dart';
 import 'package:desky/data/repositories/auth_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -180,26 +179,6 @@ void main() {
       expect(postedData?['version'], equals(820000));
       expect(
           postedData?['deviceModel'], equals(ApiConstants.defaultDeviceModel));
-    });
-
-    test('FlashcardRepository.fetchDecks sends dynamic language', () async {
-      Map<String, dynamic>? postedData;
-      final dio = Dio();
-      dio.httpClientAdapter = MockAdapter((options) {
-        postedData = options.data is Map<String, dynamic>
-            ? options.data as Map<String, dynamic>
-            : jsonDecode(options.data.toString()) as Map<String, dynamic>;
-        return {
-          'status': 200,
-          'data': {'s': true, 'list': []}
-        };
-      });
-
-      final apiClient = ApiClient(customDio: dio);
-      final repo = FlashcardRepository(apiClient: apiClient);
-      await repo.fetchDecks(language: 'ja');
-
-      expect(postedData?['language'], equals('ja'));
     });
 
     test('AuthRepository.signInWithEmail sends dynamic language', () async {

@@ -12,9 +12,6 @@ import 'package:screen_retriever/screen_retriever.dart';
 import 'package:window_manager/window_manager.dart';
 import 'core/config/env_config.dart';
 import 'core/diagnostics/crash_log.dart';
-import 'core/pdf/macos_document_channel.dart';
-import 'core/pdf/pdf_open_request.dart';
-import 'core/pdf/single_instance_channel.dart';
 import 'core/window/overlay_window_channel.dart';
 import 'core/window/window_state.dart';
 import 'core/window/window_state_store.dart';
@@ -34,7 +31,7 @@ import 'features/timer/timer_notifier.dart';
 import 'shared/widgets/app_title_bar.dart';
 import 'shared/widgets/global_theme_background.dart';
 
-void main(List<String> args) async {
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Keep decoded images bounded (default is 100 MB): the app shows many small
   // avatars, so a smaller cache keeps the desktop footprint low.
@@ -43,24 +40,6 @@ void main(List<String> args) async {
   // support folder.
   await CrashLog.install();
 
-  // Abrir um PDF pela associacao de arquivos: o caminho chega como argumento.
-  final initialPdf = PdfOpenRequest.parse(args);
-
-  // Uma segunda instancia apenas encaminha o arquivo para a que ja esta aberta.
-  // Sem argumento, o comportamento de instancia unica e mantido.
-  SingleInstanceChannel? instanceChannel;
-  if (Platform.isWindows || Platform.isLinux) {
-    final singleInstance = await SingleInstanceChannel.startOrForward(
-      initialPdf.path ?? '',
-    );
-    if (singleInstance.shouldExit) {
-      // O arquivo foi encaminhado para a instancia aberta; nada mais a fazer.
-      exit(0);
-    }
-    // Em `degraded` o canal e nulo, mas o app continua: sem instancia unica e
-    // melhor do que um processo que encerra sem abrir janela nem avisar nada.
-    instanceChannel = singleInstance.channel;
-  }
   await EnvConfig.init();
   // Linux without a keyring would abort inside the keyring plugin.
   await initSecureStorage();
@@ -146,26 +125,13 @@ void main(List<String> args) async {
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
       ],
-      child: DeskyApp(
-        initialPdf: initialPdf,
-        instanceChannel: instanceChannel,
-      ),
+      child: const DeskyApp(),
     ),
   );
 }
 
 class DeskyApp extends ConsumerStatefulWidget {
-  const DeskyApp({
-    super.key,
-    this.initialPdf = PdfOpenRequest.none,
-    this.instanceChannel,
-  });
-
-  /// Pedido de abertura vindo da linha de comando.
-  final PdfOpenRequest initialPdf;
-
-  /// Canal de instancia unica, quando este processo e o primario.
-  final SingleInstanceChannel? instanceChannel;
+  const DeskyApp({super.key});
 
   @override
   ConsumerState<DeskyApp> createState() => _DeskyAppState();
@@ -185,12 +151,6 @@ class _DeskyAppState extends ConsumerState<DeskyApp>
   Offset? _lastNormalPosition;
   bool _lastMaximized = false;
 
-  /// Abertura de PDF pendente: so navegamos depois de autenticado, porque o
-  /// redirect do router manda para /login enquanto a sessao nao estiver pronta.
-  PdfOpenRequest? _pendingPdf;
-  StreamSubscription<String>? _instanceSub;
-  bool _pdfFailureReported = false;
-
   WindowStateStore get _windowStore => _windowStateStore ??= WindowStateStore(
         prefs: ref.read(sharedPreferencesProvider),
       );
@@ -198,21 +158,6 @@ class _DeskyAppState extends ConsumerState<DeskyApp>
   @override
   void initState() {
     super.initState();
-    _pendingPdf = widget.initialPdf.shouldOpen || widget.initialPdf.failed
-        ? widget.initialPdf
-        : null;
-    // macOS: o Finder entrega o documento por Apple Event, nao por argumento.
-    MacOsDocumentChannel.listen((path) {
-      final request = PdfOpenRequest.parse([path]);
-      if (request.shouldOpen) _openPdf(request.path!);
-    });
-    _instanceSub = widget.instanceChannel?.incoming.listen((payload) {
-      // Outra instancia mandou um caminho: trata como novo pedido.
-      final request = PdfOpenRequest.parse([payload]);
-      if (request.shouldOpen) {
-        _openPdf(request.path!);
-      }
-    });
     _primeWindowState();
     // OBS overlay mode lives in the native runner; keep it in sync.
     ref.listenManual<bool>(
@@ -268,40 +213,6 @@ class _DeskyAppState extends ConsumerState<DeskyApp>
     });
   }
 
-  void _openPdf(String path) {
-    if (!mounted) return;
-    ref.read(routerProvider).go('/smartbook', extra: path);
-  }
-
-  /// Consome o pedido pendente quando a sessao fica autenticada.
-  void _flushPendingPdf() {
-    final request = _pendingPdf;
-    if (request == null) return;
-    if (!ref.read(authStateProvider).isAuthenticated) return;
-    _pendingPdf = null;
-    if (request.shouldOpen) {
-      _openPdf(request.path!);
-      return;
-    }
-    if (request.failed && !_pdfFailureReported) {
-      _pdfFailureReported = true;
-      final t = ref.read(appTranslationProvider);
-      final context = rootNavigatorKey.currentContext;
-      if (context != null && context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              '${t.tr('pdf_open_failed', fallback: 'Could not open the file')}: '
-              '\${request.fileName ?? '
-              '}',
-            ),
-            backgroundColor: AppColors.error,
-          ),
-        );
-      }
-    }
-  }
-
   void _setupSignalHandlers() {
     if (!Platform.isWindows) {
       try {
@@ -317,7 +228,6 @@ class _DeskyAppState extends ConsumerState<DeskyApp>
 
   @override
   void dispose() {
-    _instanceSub?.cancel();
     _windowStateDebounce?.cancel();
     _sigtermSub?.cancel();
     _sigintSub?.cancel();
@@ -484,12 +394,6 @@ class _DeskyAppState extends ConsumerState<DeskyApp>
 
   @override
   Widget build(BuildContext context) {
-    // Quando a sessao fica autenticada, abre o PDF que veio por argumento.
-    ref.listen<AuthState>(authStateProvider, (previous, next) {
-      if (next.isAuthenticated && !(previous?.isAuthenticated ?? false)) {
-        WidgetsBinding.instance.addPostFrameCallback((_) => _flushPendingPdf());
-      }
-    });
     final router = ref.watch(routerProvider);
     final translation = ref.watch(appTranslationProvider);
     final currentPalette = ref.watch(themeNotifierProvider);
