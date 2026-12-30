@@ -41,9 +41,8 @@
 | Aspect | Original Desky | Desky — Zad Edition |
 | :--- | :--- | :--- |
 | **Windows Footprint** | ~98 MB | **~13 MB range** |
-| **Active RAM (Normal Use)** | ~100–125 MB | **~75–95 MB** |
-| **Active RAM (Busy Groups)** | ~130–150+ MB | **~90–110 MB** |
-| **Minimized RAM** | ~100–150 MB | **< 20–55 MB** *(Win32 trimmed)* |
+| **Active RAM** | ~100–150+ MB | **~50–100 MB** |
+| **Minimized RAM** | ~100–150 MB | **< 20–55 MB** |
 | **Platforms** | Windows · macOS · Linux | **Windows x64 only** |
 | **Themes** | 9 presets (incl. `#000000` / `#FFFFFF`) | **12 WCAG 2.1 AA themes** *(Dark · Dim · Light)* |
 | **Fonts** | Bundled font files | **12 native Windows fonts** *(0 KB assets)* |
