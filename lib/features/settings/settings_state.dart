@@ -11,6 +11,7 @@ class SettingsState {
   final String? errorMessage;
   final int dayResetHour;
   final bool showRestTime;
+  final String appFont;
 
   const SettingsState({
     this.selectedCountry = SettingsRepository.defaultCountry,
@@ -21,6 +22,7 @@ class SettingsState {
     this.errorMessage,
     this.dayResetHour = 5,
     this.showRestTime = true,
+    this.appFont = '',
   });
 
   SettingsState copyWith({
@@ -32,6 +34,7 @@ class SettingsState {
     String? errorMessage,
     int? dayResetHour,
     bool? showRestTime,
+    String? appFont,
   }) {
     return SettingsState(
       selectedCountry: selectedCountry ?? this.selectedCountry,
@@ -42,6 +45,7 @@ class SettingsState {
       errorMessage: errorMessage,
       dayResetHour: dayResetHour ?? this.dayResetHour,
       showRestTime: showRestTime ?? this.showRestTime,
+      appFont: appFont ?? this.appFont,
     );
   }
 }

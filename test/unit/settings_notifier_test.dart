@@ -14,6 +14,7 @@ class MockSettingsRepository extends SettingsRepository {
   );
   int savedDayResetHour = 5;
   bool savedShowRestTime = true;
+  String savedAppFont = '';
 
   @override
   Future<CountryModel> getSavedCountry() async => savedCountry;
@@ -25,6 +26,9 @@ class MockSettingsRepository extends SettingsRepository {
   Future<bool> getShowRestTime() async => savedShowRestTime;
 
   @override
+  Future<String> getAppFont() async => savedAppFont;
+
+  @override
   Future<void> saveCountry(CountryModel country) async => savedCountry = country;
 
   @override
@@ -32,6 +36,9 @@ class MockSettingsRepository extends SettingsRepository {
 
   @override
   Future<void> saveShowRestTime(bool value) async => savedShowRestTime = value;
+
+  @override
+  Future<void> saveAppFont(String value) async => savedAppFont = value;
 
   @override
   Future<List<CountryModel>> fetchCountries() async => [
@@ -87,6 +94,14 @@ void main() {
 
       await notifier.toggleShowRestTime(false);
       expect(notifier.state.showRestTime, isFalse);
+
+      await notifier.setAppFont('Consolas');
+      expect(notifier.state.appFont, 'Consolas');
+      expect(mockRepo.savedAppFont, 'Consolas');
+
+      await notifier.setAppFont('InvalidFont');
+      expect(notifier.state.appFont, '');
+      expect(mockRepo.savedAppFont, '');
     });
   });
 }

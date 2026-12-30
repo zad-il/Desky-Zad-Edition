@@ -73,11 +73,19 @@ void main() {
     expect(find.byIcon(Icons.logout_rounded), findsOneWidget);
   });
 
-  testWidgets('ProfileScreen inlines Study Day Start and Show break time controls', (tester) async {
+  testWidgets('ProfileScreen inlines Font, Study Day Start and Show break time controls', (tester) async {
     await _pumpProfile(tester);
 
-    expect(find.text('Study Day Start (Reset)'), findsOneWidget);
+    final themeTile = find.text('Appearance & Theme');
+    final fontTile = find.text('Font');
+    final dayStartTile = find.text('Study Day Start (Reset)');
+    expect(fontTile, findsOneWidget);
+    expect(find.text('System Default'), findsWidgets);
+    expect(tester.getTopLeft(themeTile).dy, lessThan(tester.getTopLeft(fontTile).dy));
+    expect(tester.getTopLeft(fontTile).dy, lessThan(tester.getTopLeft(dayStartTile).dy));
+    expect(dayStartTile, findsOneWidget);
     expect(find.text('Show break time'), findsOneWidget);
+    expect(find.byType(DropdownButton<String>), findsOneWidget);
     expect(find.byType(DropdownButton<int>), findsOneWidget);
     expect(find.byType(SwitchListTile), findsOneWidget);
   });

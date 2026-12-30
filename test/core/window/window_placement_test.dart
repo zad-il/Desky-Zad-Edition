@@ -63,7 +63,13 @@ void main() {
       visibleArea: placement.display?.size,
     );
     expect(restored.size, kDefaultWindowSize);
-    expect(placement.position, Offset.zero);
+    expect(
+      placement.position,
+      Offset(
+        display.width - kDefaultWindowSize.width,
+        display.height - kDefaultWindowSize.height,
+      ),
+    );
   });
 
   test('no saved position keeps the old behaviour', () {

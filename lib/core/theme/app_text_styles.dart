@@ -1,6 +1,44 @@
 import 'package:flutter/material.dart';
 import 'app_colors.dart';
 
+/// Curated pre-installed Windows 10/11 fonts (zero bundled font files).
+const List<({String label, String value})> kAppFontOptions = [
+  (label: 'System Default', value: ''),
+  (label: 'Bahnschrift', value: 'Bahnschrift'),
+  (label: 'Calibri', value: 'Calibri'),
+  (label: 'Verdana', value: 'Verdana'),
+  (label: 'Consolas', value: 'Consolas'),
+  (label: 'Georgia', value: 'Georgia'),
+];
+
+const Set<String> _validAppFonts = {
+  '',
+  'Bahnschrift',
+  'Calibri',
+  'Verdana',
+  'Consolas',
+  'Georgia',
+};
+
+String normalizeAppFont(String? value) {
+  if (value == null) return '';
+  return _validAppFonts.contains(value) ? value : '';
+}
+
+/// Returns `null` when System Default is selected so Flutter uses the OS font.
+String? effectiveAppFontFamily(String? value) {
+  final normalized = normalizeAppFont(value);
+  return normalized.isEmpty ? null : normalized;
+}
+
+String appFontLabel(String? value) {
+  final normalized = normalizeAppFont(value);
+  for (final option in kAppFontOptions) {
+    if (option.value == normalized) return option.label;
+  }
+  return 'System Default';
+}
+
 class AppTextStyles {
   AppTextStyles._();
 

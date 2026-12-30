@@ -704,6 +704,9 @@ class ProfileScreen extends ConsumerWidget {
                   ),
                   Divider(color: context.appBorder, height: 1),
                   Builder(builder: (context) {
+                    final appFont = ref.watch(
+                      settingsNotifierProvider.select((s) => s.appFont),
+                    );
                     final dayResetHour = ref.watch(
                       settingsNotifierProvider.select((s) => s.dayResetHour),
                     );
@@ -715,6 +718,45 @@ class ProfileScreen extends ConsumerWidget {
 
                     return Column(
                       children: [
+                        ListTile(
+                          leading: Icon(Icons.font_download_outlined,
+                              color: context.appPrimary),
+                          title: Text(
+                            t.tr('app_font', fallback: 'Font'),
+                            style: TextStyle(color: context.appTextPrimary),
+                          ),
+                          subtitle: Text(
+                            appFontLabel(appFont),
+                            style: TextStyle(
+                                color: context.appTextSecondary, fontSize: 12),
+                          ),
+                          trailing: DropdownButton<String>(
+                            value: normalizeAppFont(appFont),
+                            dropdownColor: context.appSurface,
+                            style: TextStyle(
+                                color: context.appTextPrimary, fontSize: 14),
+                            underline: const SizedBox(),
+                            items: kAppFontOptions.map((option) {
+                              return DropdownMenuItem<String>(
+                                value: option.value,
+                                child: Text(
+                                  option.label,
+                                  style: TextStyle(
+                                    fontFamily: option.value.isEmpty
+                                        ? null
+                                        : option.value,
+                                  ),
+                                ),
+                              );
+                            }).toList(),
+                            onChanged: (val) {
+                              if (val != null) {
+                                settingsNotifier.setAppFont(val);
+                              }
+                            },
+                          ),
+                        ),
+                        Divider(color: context.appBorder, height: 1),
                         ListTile(
                           leading: const Icon(Icons.access_time_filled,
                               color: AppColors.warning),

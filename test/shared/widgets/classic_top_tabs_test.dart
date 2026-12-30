@@ -2,6 +2,7 @@ import 'package:desky/core/localization/app_translation.dart';
 import 'package:desky/data/models/user_model.dart';
 import 'package:desky/data/repositories/auth_repository.dart';
 import 'package:desky/features/auth/auth_notifier.dart';
+import 'package:desky/shared/widgets/app_title_bar.dart';
 import 'package:desky/shared/widgets/classic_top_tabs.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -70,6 +71,9 @@ void main() {
       expect(find.byKey(ValueKey('classic-top-tab-${item.route}')), findsOneWidget);
     }
     expect(find.text('page /home'), findsOneWidget);
+    expect(find.byType(AppTitleBar), findsOneWidget);
+    expect(tester.getSize(find.byType(AppTitleBar)).height, ClassicTopTabs.height);
+    expect(find.byIcon(Icons.close), findsOneWidget);
     expect(find.byIcon(Icons.logout_rounded), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('classic-top-tab-/groups')));

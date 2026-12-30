@@ -111,17 +111,6 @@ class TimerScreen extends ConsumerWidget {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              // Focus Mode Distraction-Free Toggle
-                              IconButton(
-                                tooltip: t.tr('focus',
-                                    fallback: 'Modo Foco Sem Distrações'),
-                                icon: Icon(Icons.fullscreen_rounded,
-                                    color: palette.textSecondary),
-                                onPressed: () => ref
-                                    .read(focusModeProvider.notifier)
-                                    .toggleStrictFocus(),
-                              ),
-
                               // Mini-Player Floating Window Toggle
                               IconButton(
                                 tooltip: t.tr('mini_player',
@@ -301,11 +290,14 @@ class TimerScreen extends ConsumerWidget {
                       Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          TimerDisplay(
-                            elapsedMs: timerState.isPaused
-                                ? timerState.sessionRestMs
-                                : timerState.sessionElapsedMs,
-                            fontSize: 64,
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: TimerDisplay(
+                              elapsedMs: timerState.isPaused
+                                  ? timerState.sessionRestMs
+                                  : timerState.sessionElapsedMs,
+                              fontSize: 64,
+                            ),
                           ),
                           // Fixed-height slot: the paused chip and the subject
                           // name have different heights, and without a reserved

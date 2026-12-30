@@ -52,5 +52,29 @@ void main() {
       await tester.pump();
       expect(find.byType(AppTitleBar), findsOneWidget);
     });
+
+    testWidgets('AppTitleBar renders optional leading widget at custom height', (tester) async {
+      await tester.pumpWidget(
+        const ProviderScope(
+          child: MaterialApp(
+            home: Scaffold(
+              body: Column(
+                children: [
+                  AppTitleBar(
+                    height: 44,
+                    leading: Text('Tabs Area'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(tester.getSize(find.byType(AppTitleBar)).height, 44);
+      expect(find.text('Tabs Area'), findsOneWidget);
+      expect(find.byIcon(Icons.close), findsOneWidget);
+    });
   });
 }

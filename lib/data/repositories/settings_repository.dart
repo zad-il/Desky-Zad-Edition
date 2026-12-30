@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/api/api_client.dart';
 import '../../core/constants/api_constants.dart';
+import '../../core/theme/app_text_styles.dart';
 import '../models/category_model.dart';
 import '../models/country_model.dart';
 
@@ -24,6 +25,7 @@ class SettingsRepository {
   static const String keyStartTime = 'selected_start_time';
   static const String keyDayResetHour = 'day_reset_hour';
   static const String keyShowRestTime = 'show_rest_time';
+  static const String keyAppFont = 'app_font_family';
   static const String keyThemePreset = 'selected_theme_preset';
   static const String keyDarkThemePreset = 'selected_dark_theme_preset';
   static const String keyLightThemePreset = 'selected_light_theme_preset';
@@ -680,6 +682,30 @@ class SettingsRepository {
     try {
       final prefs = _prefs ?? await SharedPreferences.getInstance();
       await prefs.setBool(keyShowRestTime, value);
+    } catch (_) {}
+  }
+
+  String getInitialAppFont() {
+    try {
+      return normalizeAppFont(_prefs?.getString(keyAppFont));
+    } catch (_) {
+      return '';
+    }
+  }
+
+  Future<String> getAppFont() async {
+    try {
+      final prefs = _prefs ?? await SharedPreferences.getInstance();
+      return normalizeAppFont(prefs.getString(keyAppFont));
+    } catch (_) {
+      return '';
+    }
+  }
+
+  Future<void> saveAppFont(String value) async {
+    try {
+      final prefs = _prefs ?? await SharedPreferences.getInstance();
+      await prefs.setString(keyAppFont, normalizeAppFont(value));
     } catch (_) {}
   }
 

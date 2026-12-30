@@ -12,6 +12,7 @@ import 'package:desky/features/timer/timer_screen.dart';
 import 'package:desky/features/timer/widgets/timer_display.dart';
 import 'package:desky/shared/widgets/app_shell.dart';
 import 'package:desky/shared/widgets/app_title_bar.dart';
+import 'package:desky/shared/widgets/classic_top_tabs.dart';
 
 class _OfflineTimerNotifier extends TimerNotifier {
   _OfflineTimerNotifier()
@@ -114,16 +115,9 @@ void main() {
         ],
         child: const MaterialApp(
           home: Material(
-            child: Column(
-              children: [
-                AppTitleBar(title: 'Desky'),
-                Expanded(
-                  child: AppShell(
-                    currentRoute: '/home',
-                    child: TimerScreen(),
-                  ),
-                ),
-              ],
+            child: AppShell(
+              currentRoute: '/home',
+              child: TimerScreen(),
             ),
           ),
         ),
@@ -156,17 +150,17 @@ void main() {
     // Only the viewport changes: the same ProviderContainer, AppShell and
     // TimerNotifier stay mounted throughout the sequence.
     for (final size in const [
-      Size(1280, 800),
-      Size(960, 540),
+      Size(820, 560),
       Size(640, 480),
-      Size(1280, 800),
+      Size(440, 460),
+      Size(820, 560),
     ]) {
       tester.view.physicalSize = size;
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
       expect(tester.takeException(), isNull, reason: 'layout failed at $size');
-      expect(tester.getSize(find.byType(AppTitleBar)).height, 32);
+      expect(tester.getSize(find.byType(AppTitleBar)).height, ClassicTopTabs.height);
       expectInsideViewport(find.byType(AppTitleBar), 'title bar', size);
       expectInsideViewport(find.byIcon(Icons.close), 'close button', size);
       expectInsideViewport(

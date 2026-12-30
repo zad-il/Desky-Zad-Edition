@@ -8,6 +8,7 @@ import '../../core/localization/app_translation.dart';
 import '../../core/oauth/oauth_user_info.dart';
 import '../../data/models/category_model.dart';
 import '../../data/models/country_model.dart';
+import '../../shared/widgets/app_title_bar.dart';
 import '../settings/settings_notifier.dart';
 import 'auth_notifier.dart';
 
@@ -266,8 +267,12 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     final t = ref.watch(appTranslationProvider);
 
     return Scaffold(
-      body: Row(
+      body: Column(
         children: [
+          const AppTitleBar(title: 'Desky'),
+          Expanded(
+            child: Row(
+              children: [
           // Left Decorative Panel
           Expanded(
             flex: 5,
@@ -684,6 +689,9 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                   ),
                 ),
               ),
+            ),
+          ),
+              ],
             ),
           ),
         ],

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../data/models/country_model.dart';
 import '../../data/repositories/settings_repository.dart';
+import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/study_day_helper.dart';
 import 'settings_state.dart';
 
@@ -25,8 +26,10 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
   bool _countryTouched = false;
   bool _dayResetTouched = false;
   bool _showRestTouched = false;
+  bool _appFontTouched = false;
 
-  SettingsNotifier(this._repository) : super(const SettingsState()) {
+  SettingsNotifier(this._repository)
+      : super(SettingsState(appFont: _repository.getInitialAppFont())) {
     init();
   }
 
@@ -35,6 +38,7 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
       final country = await _repository.getSavedCountry();
       final manualResetHour = await _repository.getDayResetHour();
       final showRestTime = await _repository.getShowRestTime();
+      final appFont = await _repository.getAppFont();
 
       if (!mounted) return;
       final resolvedCountry = _countryTouched ? state.selectedCountry : country;
@@ -44,6 +48,7 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
             ? state.dayResetHour
             : StudyDayHelper.resetHourFor(resolvedCountry, manualResetHour),
         showRestTime: _showRestTouched ? state.showRestTime : showRestTime,
+        appFont: _appFontTouched ? state.appFont : appFont,
         countryCategories: SettingsRepository.defaultFallbackCategories,
         availableCountries: SettingsRepository.defaultFallbackCountries,
       );
@@ -151,5 +156,12 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
     _showRestTouched = true;
     state = state.copyWith(showRestTime: value);
     await _repository.saveShowRestTime(value);
+  }
+
+  Future<void> setAppFont(String value) async {
+    final normalized = normalizeAppFont(value);
+    _appFontTouched = true;
+    state = state.copyWith(appFont: normalized);
+    await _repository.saveAppFont(normalized);
   }
 }

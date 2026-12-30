@@ -7,10 +7,14 @@ import '../../core/theme/theme_palette.dart';
 
 class AppTitleBar extends ConsumerStatefulWidget {
   final String title;
+  final Widget? leading;
+  final double height;
 
   const AppTitleBar({
     super.key,
     this.title = 'Desky',
+    this.leading,
+    this.height = 32,
   });
 
   @override
@@ -97,7 +101,7 @@ class _AppTitleBarState extends ConsumerState<AppTitleBar> with WindowListener {
     final palette = context.palette;
 
     return Container(
-      height: 32,
+      height: widget.height,
       decoration: BoxDecoration(
         color: palette.surface,
         border: Border(
@@ -107,23 +111,38 @@ class _AppTitleBarState extends ConsumerState<AppTitleBar> with WindowListener {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
+          // Drag area fills all free space behind/beside the optional leading
+          // tabs so narrow windows scroll cleanly without losing dragging.
           Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.translucent,
-              onPanStart: (_) => windowManager.startDragging(),
-              onDoubleTap: _toggleMaximize,
-              child: const SizedBox(
-                height: 32,
-              ),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onPanStart: (_) => windowManager.startDragging(),
+                  onDoubleTap: _toggleMaximize,
+                  child: const SizedBox.expand(),
+                ),
+                if (widget.leading != null)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: widget.leading!,
+                    ),
+                  ),
+              ],
             ),
           ),
           if (!Platform.isMacOS) ...[
             _TitleBarButton(
+              height: widget.height,
               tooltip: t.tr('minimize', fallback: 'Minimize'),
               onTap: () => windowManager.minimize(),
               child: _MinimizeIcon(color: palette.textSecondary),
             ),
             _TitleBarButton(
+              height: widget.height,
               tooltip: _isMaximized
                   ? t.tr('restore', fallback: 'Restaurar')
                   : t.tr('maximize', fallback: 'Maximizar'),
@@ -134,6 +153,7 @@ class _AppTitleBarState extends ConsumerState<AppTitleBar> with WindowListener {
               ),
             ),
             _TitleBarButton(
+              height: widget.height,
               tooltip: t.tr('close', fallback: 'Fechar'),
               hoverColor: const Color(0xFFE81123),
               onTap: () => windowManager.close(),
@@ -152,12 +172,14 @@ class _TitleBarButton extends StatefulWidget {
   final VoidCallback onTap;
   final String tooltip;
   final Color? hoverColor;
+  final double height;
 
   const _TitleBarButton({
     required this.child,
     required this.onTap,
     required this.tooltip,
     this.hoverColor,
+    required this.height,
   });
 
   @override
@@ -180,7 +202,7 @@ class _TitleBarButtonState extends State<_TitleBarButton> {
         behavior: HitTestBehavior.opaque,
         child: Container(
           width: 46,
-          height: 32,
+          height: widget.height,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: _isHovered ? effectiveHoverColor : Colors.transparent,

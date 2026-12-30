@@ -26,7 +26,8 @@ void main() {
         visibleArea: const Size(1920, 1080),
       );
 
-      expect(kDefaultMinimumWindowSize, equals(const Size(640, 480)));
+      expect(kDefaultMinimumWindowSize, equals(const Size(440, 460)));
+      expect(kDefaultWindowSize, equals(const Size(820, 560)));
       expect(result.size, equals(const Size(960, 540)));
       expect(result.minimumSize.width, lessThanOrEqualTo(960));
       expect(result.minimumSize.height, lessThanOrEqualTo(540));

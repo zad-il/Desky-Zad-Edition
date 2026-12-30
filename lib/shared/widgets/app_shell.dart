@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/theme_palette.dart';
-import '../../core/localization/app_translation.dart';
 import '../../features/timer/focus_mode_notifier.dart';
+import 'app_title_bar.dart';
 import 'classic_top_tabs.dart';
 
 class AppShell extends ConsumerWidget {
@@ -17,56 +17,19 @@ class AppShell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final focusState = ref.watch(focusModeProvider);
-    final isFocusActive = focusState.isStrictFocus || focusState.isMiniPlayer;
-    final t = ref.watch(appTranslationProvider);
+    final isMiniPlayer =
+        ref.watch(focusModeProvider.select((s) => s.isMiniPlayer));
     final palette = context.palette;
 
     return Scaffold(
       backgroundColor: palette.background,
-      body: Stack(
+      body: Column(
         children: [
-          Column(
-            children: [
-              if (!isFocusActive) ClassicTopTabs(currentRoute: currentRoute),
-              Expanded(
-                child: child,
-              ),
-            ],
-          ),
-
-          // Floating Exit Focus Button when in Focus Mode
-          if (isFocusActive)
-            Positioned(
-              top: 16,
-              left: 16,
-              child: Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: () => ref.read(focusModeProvider.notifier).exitFocusModes(),
-                  borderRadius: BorderRadius.circular(20),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: palette.surface.withValues(alpha: 0.85),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: palette.border),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.close_fullscreen_rounded, size: 16, color: palette.textSecondary),
-                        const SizedBox(width: 8),
-                        Text(
-                          t.tr('exit_focus', fallback: 'Sair do Foco'),
-                          style: TextStyle(color: palette.textPrimary, fontSize: 12, fontWeight: FontWeight.w600),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
+          if (isMiniPlayer)
+            const AppTitleBar(title: 'Desky')
+          else
+            ClassicTopTabs(currentRoute: currentRoute),
+          Expanded(child: child),
         ],
       ),
     );

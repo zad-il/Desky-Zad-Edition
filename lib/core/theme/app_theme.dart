@@ -7,18 +7,21 @@ class AppTheme {
 
   static ThemeData get darkTheme => buildTheme(DeskyThemePalette.amoledLilac);
 
-  static ThemeData buildTheme(DeskyThemePalette palette) {
+  static ThemeData buildTheme(DeskyThemePalette palette, {String? fontFamily}) {
     return ThemeData(
       useMaterial3: true,
       brightness: palette.brightness,
+      fontFamily: fontFamily,
       textTheme: _resolvedTextTheme(
         (palette.isLight ? ThemeData.light() : ThemeData.dark()).textTheme,
         palette: palette,
+        fontFamily: fontFamily,
       ),
       primaryTextTheme: _resolvedTextTheme(
         (palette.isLight ? ThemeData.light() : ThemeData.dark())
             .primaryTextTheme,
         palette: palette,
+        fontFamily: fontFamily,
       ),
       scaffoldBackgroundColor: palette.background,
       colorScheme: (palette.isLight
@@ -167,8 +170,10 @@ class AppTheme {
   static TextTheme _resolvedTextTheme(
     TextTheme base, {
     required DeskyThemePalette palette,
+    String? fontFamily,
   }) {
     return base.apply(
+      fontFamily: fontFamily,
       bodyColor: palette.textPrimary,
       displayColor: palette.textPrimary,
     );

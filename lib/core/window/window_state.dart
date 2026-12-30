@@ -1,15 +1,14 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-/// Tamanho usado quando nao ha estado salvo (ou o salvo e invalido).
-const Size kDefaultWindowSize = Size(1280, 800);
+/// Default startup window size when no valid saved state exists.
+const Size kDefaultWindowSize = Size(820, 560);
 
-/// Tamanho minimo desejado da janela.
-const Size kDefaultMinimumWindowSize = Size(640, 480);
+/// Comfortable minimum window size.
+const Size kDefaultMinimumWindowSize = Size(440, 460);
 
-/// Menor tamanho aceitavel como "estado salvo": abaixo disso consideramos o
-/// valor corrompido e voltamos ao padrao.
-const Size kMinimumUsableWindowSize = Size(640, 480);
+/// Smallest accepted saved size; smaller values are treated as corrupt.
+const Size kMinimumUsableWindowSize = Size(440, 460);
 
 /// Estado de janela pronto para ser aplicado na abertura.
 class WindowStateSnapshot {

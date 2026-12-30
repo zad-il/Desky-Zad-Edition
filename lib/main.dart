@@ -14,6 +14,7 @@ import 'core/window/window_state.dart';
 import 'core/window/window_state_store.dart';
 import 'core/storage/secure_storage.dart';
 import 'core/theme/app_colors.dart';
+import 'core/theme/app_text_styles.dart';
 import 'core/theme/app_theme.dart';
 import 'core/router/app_router.dart';
 import 'features/auth/auth_notifier.dart';
@@ -21,7 +22,6 @@ import 'features/settings/settings_notifier.dart';
 import 'features/settings/theme_notifier.dart';
 import 'features/timer/focus_mode_notifier.dart';
 import 'features/timer/timer_notifier.dart';
-import 'shared/widgets/app_title_bar.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -305,11 +305,15 @@ class _DeskyAppState extends ConsumerState<DeskyApp>
   Widget build(BuildContext context) {
     final router = ref.watch(routerProvider);
     final currentPalette = ref.watch(themeNotifierProvider);
+    final appFont = ref.watch(settingsNotifierProvider.select((s) => s.appFont));
 
     return MaterialApp.router(
       title: 'Desky',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.buildTheme(currentPalette),
+      theme: AppTheme.buildTheme(
+        currentPalette,
+        fontFamily: effectiveAppFontFamily(appFont),
+      ),
       locale: const Locale('en'),
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
@@ -331,12 +335,7 @@ class _DeskyAppState extends ConsumerState<DeskyApp>
               child: Overlay(
                 initialEntries: [
                   OverlayEntry(
-                    builder: (context) => Column(
-                      children: [
-                        const AppTitleBar(title: 'Desky'),
-                        Expanded(child: child ?? const SizedBox.shrink()),
-                      ],
-                    ),
+                    builder: (context) => child ?? const SizedBox.shrink(),
                   ),
                 ],
               ),

@@ -3,8 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/localization/app_translation.dart';
-import '../../core/cdn/cdn_resolver.dart';
 import '../../core/oauth/oauth_user_info.dart';
+import '../../shared/widgets/app_title_bar.dart';
 import 'auth_notifier.dart';
 import 'signup_screen.dart';
 
@@ -382,83 +382,23 @@ class LoginScreenState extends ConsumerState<LoginScreen> {
     final fieldFillColor = context.appSurface;
 
     return Scaffold(
-      body: Row(
+      backgroundColor: context.appBackground,
+      body: Column(
         children: [
-          // Left Panel - Decorative Branding & Mascot
+          const AppTitleBar(title: 'Desky'),
           Expanded(
-            flex: 5,
-            child: Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    Colors.black,
-                    context.appSurface,
-                    context.appSurfaceLight,
-                  ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-              ),
-              child: Stack(
-                children: [
-                  Center(
+            child: Center(
+              child: SingleChildScrollView(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  child: Form(
+                    key: _formKey,
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Image.network(
-                          CdnResolver.studiconUrl(377, StudiconPose.normal1),
-                          width: 180,
-                          height: 180,
-                          errorBuilder: (_, __, ___) => Image.asset(
-                            'assets/icons/icon.png',
-                            width: 140,
-                            height: 140,
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-                        Text(
-                          'Desky',
-                          style: TextStyle(
-                            fontSize: 36,
-                            fontWeight: FontWeight.w800,
-                            color: context.appTextPrimary,
-                            letterSpacing: 1.2,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          t.tr('login_slogan',
-                              fallback:
-                                  'Foco, Disciplina & Comunidade no seu Desktop'),
-                          style: AppTextStyles.bodyMedium
-                              .copyWith(color: context.appTextSecondary),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          // Right Panel - Login Form
-          Expanded(
-            flex: 6,
-            child: Container(
-              color: context.appBackground,
-              padding: const EdgeInsets.symmetric(horizontal: 64, vertical: 32),
-              child: Stack(
-                children: [
-                  Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 420),
-                      child: SingleChildScrollView(
-                        child: Form(
-                          key: _formKey,
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
                               Text(
                                 t.tr('login_title',
                                     fallback: 'Entrar na sua conta'),
@@ -765,13 +705,10 @@ class LoginScreenState extends ConsumerState<LoginScreen> {
                                 ),
                                 textAlign: TextAlign.center,
                               ),
-                            ],
-                          ),
-                        ),
-                      ),
+                      ],
                     ),
                   ),
-                ],
+                ),
               ),
             ),
           ),

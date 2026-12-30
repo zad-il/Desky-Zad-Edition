@@ -4,6 +4,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/localization/app_translation.dart';
 import '../../core/theme/theme_palette.dart';
+import 'app_title_bar.dart';
 
 class ClassicNavItemData {
   final String keyName;
@@ -59,7 +60,7 @@ class ClassicTopTabs extends ConsumerWidget {
 
   final String currentRoute;
 
-  static const double height = 50;
+  static const double height = 44;
 
   /// The tab that owns [route]; detail pages such as `/groups/12` light up
   /// their parent tab.
@@ -75,38 +76,25 @@ class ClassicTopTabs extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(appTranslationProvider);
-    final palette = context.palette;
     final active = activeRouteFor(currentRoute);
 
-    return Container(
+    return AppTitleBar(
       height: height,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      decoration: BoxDecoration(
-        color: palette.surface,
-        border: Border(bottom: BorderSide(color: palette.border)),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            // Scrolls sideways when the window is too narrow for every tab.
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  for (final item in items)
-                    _TopTab(
-                      key: ValueKey('classic-top-tab-${item.route}'),
-                      item: item,
-                      label:
-                          t.tr(item.keyName, fallback: item.defaultTitle),
-                      selected: item.route == active,
-                      onTap: () => context.go(item.route),
-                    ),
-                ],
+      leading: Padding(
+        padding: const EdgeInsets.only(left: 8),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final item in items)
+              _TopTab(
+                key: ValueKey('classic-top-tab-${item.route}'),
+                item: item,
+                label: t.tr(item.keyName, fallback: item.defaultTitle),
+                selected: item.route == active,
+                onTap: () => context.go(item.route),
               ),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
