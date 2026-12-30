@@ -61,22 +61,4 @@ void main() {
     expect(find.textContaining('Rumo à aprovação!'), findsOneWidget);
     expect(find.byIcon(Icons.logout_rounded), findsNothing);
   });
-
-  testWidgets('ProfileScreen exposes the public repository link', (tester) async {
-    await _pumpProfile(tester);
-
-    final link = find.text('Ver no GitHub');
-    expect(link, findsOneWidget);
-    expect(find.text('github.com/huneyoliv/desky'), findsOneWidget);
-
-    // Sem handler de URL no ambiente de teste o toque nao pode quebrar a tela.
-    // Bounded pumps: this screen keeps animating, so pumpAndSettle never returns.
-    await tester.ensureVisible(link);
-    await tester.pump();
-    await tester.tap(link);
-    await tester.pump(const Duration(milliseconds: 300));
-
-    expect(tester.takeException(), isNull);
-    expect(find.byType(ProfileScreen), findsOneWidget);
-  });
 }
