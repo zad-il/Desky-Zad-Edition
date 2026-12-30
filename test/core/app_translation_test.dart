@@ -4,6 +4,7 @@ import 'package:desky/core/localization/app_translation.dart';
 void main() {
   group('AppTranslation Comprehensive Tests', () {
     test('Translates Focus Mode keys across languages', () {
+      final en = const AppTranslation(languageCode: 'en');
       expect(en.tr('exit_focus'), 'Exit Focus');
       expect(en.tr('focus_mode'), 'Focus Mode & Blocker');
     });
