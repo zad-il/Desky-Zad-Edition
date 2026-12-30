@@ -7,7 +7,6 @@ import '../../../core/theme/resolved_surface.dart';
 import '../../../core/theme/theme_component_ids.dart';
 import '../../../core/theme/theme_spec.dart';
 import '../../../core/localization/app_translation.dart';
-import '../../../shared/widgets/sidebar_nav.dart';
 import '../../../shared/widgets/classic_top_tabs.dart';
 import '../theme_studio_controller.dart';
 import 'studio_screen_previews.dart';
@@ -293,10 +292,6 @@ class ThemeStudioPreview extends ConsumerWidget {
     final t = ref.watch(appTranslationProvider);
     // Per-screen overrides win over the global surface inside the preview,
     // exactly like they will in the shell.
-    final navSurface = draft.surfaceFor(
-      ThemeSurfaceIds.navigationBar,
-      screenId: screenId,
-    );
     final topSurface = draft.surfaceFor(
       ThemeSurfaceIds.topBar,
       screenId: screenId,
@@ -332,22 +327,21 @@ class ThemeStudioPreview extends ConsumerWidget {
               ),
             ),
           ),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          Column(
             children: [
               SelectableRegion(
-                componentId: ThemeComponentIds.sidebarContainer,
+                componentId: ThemeComponentIds.topTabsContainer,
                 child: AbsorbPointer(
                   // Real shell widgets are visual specimens only. Their
-                  // navigation, logout and notification callbacks must never
-                  // run while selecting a Studio component.
+                  // navigation and logout callbacks must never run while
+                  // selecting a Studio component.
                   child: ResolvedSurface.glassSurface(
-                    surface: navSurface ??
+                    surface: topSurface ??
                         const ThemeSurface(style: SurfaceStyle.solid),
                     fallbackColor: fallbackSurface,
                     child: const SizedBox(
-                      width: 200,
-                      child: SidebarNav(
+                      height: ClassicTopTabs.height,
+                      child: ClassicTopTabs(
                         currentRoute: '/home',
                         previewMode: true,
                       ),
@@ -355,34 +349,11 @@ class ThemeStudioPreview extends ConsumerWidget {
                   ),
                 ),
               ),
+              // The body follows the screen chosen in "Tela da prévia";
+              // it used to be the timer panel for every screen, which
+              // made per-screen wallpapers/overrides impossible to judge.
               Expanded(
-                child: Column(
-                  children: [
-                    SelectableRegion(
-                      componentId: ThemeComponentIds.topTabsContainer,
-                      child: AbsorbPointer(
-                        child: ResolvedSurface.glassSurface(
-                          surface: topSurface ??
-                              const ThemeSurface(style: SurfaceStyle.solid),
-                          fallbackColor: fallbackSurface,
-                          child: const SizedBox(
-                            height: ClassicTopTabs.height,
-                            child: ClassicTopTabs(
-                              currentRoute: '/home',
-                              previewMode: true,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    // The body follows the screen chosen in "Tela da prévia";
-                    // it used to be the timer panel for every screen, which
-                    // made per-screen wallpapers/overrides impossible to judge.
-                    Expanded(
-                      child: StudioScreenPreviewBody(screenId: screenId),
-                    ),
-                  ],
-                ),
+                child: StudioScreenPreviewBody(screenId: screenId),
               ),
             ],
           ),

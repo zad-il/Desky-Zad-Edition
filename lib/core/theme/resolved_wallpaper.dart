@@ -188,7 +188,6 @@ String themeScreenIdForRoute(String location) {
     '/groups': ThemeComponentIds.screenGroups,
     '/ranks': ThemeComponentIds.screenRanks,
     '/profile': ThemeComponentIds.screenProfile,
-    '/notifications': ThemeComponentIds.screenNotifications,
   };
   for (final entry in routes.entries) {
     if (path == entry.key || path.startsWith('${entry.key}/')) {

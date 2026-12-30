@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:desky/core/localization/app_translation.dart';
 import 'package:desky/data/models/subject_model.dart';
-import 'package:desky/data/repositories/notification_repository.dart';
 import 'package:desky/data/repositories/subject_repository.dart';
 import 'package:desky/data/repositories/timer_repository.dart';
 import 'package:desky/features/settings/settings_notifier.dart';
@@ -108,7 +107,6 @@ void main() {
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
           timerNotifierProvider.overrideWith((ref) => notifier),
-          unreadNotificationCountProvider.overrideWith((ref) => 0),
           appTranslationProvider.overrideWith(
             (ref) => AppTranslationNotifier(ref)
               ..state = const AppTranslation(languageCode: 'pt'),
@@ -118,7 +116,7 @@ void main() {
           home: Material(
             child: Column(
               children: [
-                AppTitleBar(title: 'Desky', showUpdateButton: false),
+                AppTitleBar(title: 'Desky'),
                 Expanded(
                   child: AppShell(
                     currentRoute: '/home',

@@ -8,7 +8,6 @@ import 'package:desky/core/theme/theme_palette.dart';
 import 'package:desky/core/theme/theme_spec.dart';
 import 'package:desky/data/models/user_model.dart';
 import 'package:desky/data/repositories/auth_repository.dart';
-import 'package:desky/data/repositories/notification_repository.dart';
 import 'package:desky/data/repositories/subject_repository.dart';
 import 'package:desky/data/repositories/timer_repository.dart';
 import 'package:desky/features/auth/auth_notifier.dart';
@@ -17,7 +16,6 @@ import 'package:desky/features/settings/theme_studio_controller.dart';
 import 'package:desky/features/settings/widgets/theme_studio_screen.dart';
 import 'package:desky/features/timer/timer_notifier.dart';
 import 'package:desky/shared/widgets/classic_top_tabs.dart';
-import 'package:desky/shared/widgets/sidebar_nav.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -67,7 +65,6 @@ void main() {
             (ref) => AppTranslationNotifier(ref)
               ..state = const AppTranslation(languageCode: 'pt'),
           ),
-          unreadNotificationCountProvider.overrideWith((ref) => 0),
           timerNotifierProvider.overrideWith(
             (ref) => _FakeTimerNotifier(const TimerState(isRunning: false)),
           ),
@@ -79,9 +76,7 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.byType(SidebarNav), findsOneWidget);
-    expect(
-        tester.widget<SidebarNav>(find.byType(SidebarNav)).previewMode, isTrue);
+    expect(find.byType(ClassicTopTabs), findsOneWidget);
     expect(
       tester.widget<ClassicTopTabs>(find.byType(ClassicTopTabs)).previewMode,
       isTrue,
@@ -102,13 +97,13 @@ void main() {
     // covered by the panel's own scrollable.
     await tester.tap(
       find.descendant(
-        of: find.byType(SidebarNav),
+        of: find.byType(ClassicTopTabs),
         matching: find.text('Cronômetro'),
       ),
       warnIfMissed: false,
     );
     await tester.pump();
-    expect(find.text('Barra lateral'), findsOneWidget);
+    expect(find.text('Barra superior'), findsOneWidget);
 
     // The palette editor is the entry point that was missing entirely: it must
     // expose all 18 tokens and a reset to the base preset.

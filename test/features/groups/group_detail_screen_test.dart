@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:desky/core/localization/app_translation.dart';
 import 'package:desky/data/models/group_model.dart';
 import 'package:desky/data/models/group_member_model.dart';
-import 'package:desky/data/models/chat_message_model.dart';
 import 'package:desky/data/models/user_model.dart';
 import 'package:desky/data/repositories/auth_repository.dart';
 import 'package:desky/data/repositories/group_repository.dart';
@@ -13,11 +12,9 @@ import 'package:desky/features/groups/group_detail_screen.dart';
 
 class FakeGroupDetailRepository extends GroupRepository {
   final List<GroupMemberModel> mockMembers;
-  final List<ChatMessageModel> mockMessages;
 
   FakeGroupDetailRepository({
     this.mockMembers = const [],
-    this.mockMessages = const [],
   });
 
   @override
@@ -37,69 +34,10 @@ class FakeGroupDetailRepository extends GroupRepository {
     DateTime? referenceDate,
   }) async =>
       mockMembers;
-
-  @override
-  Future<List<ChatMessageModel>> fetchChatMessages(int groupId) async =>
-      mockMessages;
-}
-
-const _chatGroup = GroupModel(
-  id: 101,
-  name: 'Grupo de Estudos 101',
-  category: 'Exatas',
-  dailyGoalHours: 8,
-  membersCount: 2,
-  maxCapacity: 20,
-  isPrivate: false,
-  leaderName: 'Líder',
-  leaderUserId: 1,
-);
-
-const _chatUser = UserModel(
-  id: 1,
-  name: 'Líder do Grupo',
-  email: 'lider@example.com',
-  studiconId: 5,
-  jwtToken: 'dummy_token',
-);
-
-Future<void> _pumpChatDays(
-  WidgetTester tester,
-  List<ChatMessageModel> messages,
-) async {
-  tester.view.physicalSize = const Size(1280, 900);
-  tester.view.devicePixelRatio = 1.0;
-  addTearDown(() {
-    tester.view.resetPhysicalSize();
-    tester.view.resetDevicePixelRatio();
-  });
-  await tester.pumpWidget(
-    ProviderScope(
-      overrides: [
-        groupRepositoryProvider.overrideWithValue(
-          FakeGroupDetailRepository(mockMessages: messages),
-        ),
-        appTranslationProvider.overrideWith(
-          (ref) => AppTranslationNotifier(ref)
-            ..state = const AppTranslation(languageCode: 'pt'),
-        ),
-        authStateProvider.overrideWith(
-          (ref) => AuthNotifier(AuthRepository())
-            ..state = const AuthState(user: _chatUser),
-        ),
-      ],
-      child: const MaterialApp(home: GroupDetailScreen(group: _chatGroup)),
-    ),
-  );
-  await tester.pump();
-  await tester.pump(const Duration(milliseconds: 400));
-  await tester.tap(find.byType(Tab).at(1));
-  await tester.pump();
-  await tester.pump(const Duration(milliseconds: 300));
 }
 
 void main() {
-  testWidgets('GroupDetailScreen renders member list and chat tab',
+  testWidgets('GroupDetailScreen renders member list',
       (tester) async {
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1.0;
@@ -139,20 +77,8 @@ void main() {
       ),
     ];
 
-    final messages = [
-      ChatMessageModel(
-        id: 1,
-        senderId: 1,
-        senderName: 'Líder do Grupo',
-        studiconId: 5,
-        message: 'Bem-vindos a todos!',
-        sentAt: DateTime.now(),
-      ),
-    ];
-
     final fakeRepo = FakeGroupDetailRepository(
       mockMembers: members,
-      mockMessages: messages,
     );
 
     final mockUser = const UserModel(
@@ -292,30 +218,5 @@ void main() {
     expect(find.textContaining('0 Estudando Agora'), findsOneWidget);
     expect(find.textContaining('1 Estudando Agora'), findsNothing);
     expect(find.text('Eu Mesmo'), findsWidgets);
-  });
-
-  testWidgets('chat shows full date and time for messages on different days',
-      (tester) async {
-    await _pumpChatDays(tester, [
-      ChatMessageModel(
-        id: 2,
-        senderId: 2,
-        senderName: 'Membro',
-        studiconId: 10,
-        message: 'Hoje',
-        sentAt: DateTime(2026, 11, 23, 9, 15),
-      ),
-      ChatMessageModel(
-        id: 1,
-        senderId: 1,
-        senderName: 'Líder do Grupo',
-        studiconId: 5,
-        message: 'Ontem',
-        sentAt: DateTime(2026, 11, 22, 23, 58),
-      ),
-    ]);
-
-    expect(find.text('23/11/2026 09:15'), findsOneWidget);
-    expect(find.text('22/11/2026 23:58'), findsOneWidget);
   });
 }

@@ -91,42 +91,6 @@ void main() {
       expect(mockApiClient.lastPostData, {'groupID': 100, 'from': 'Me'});
     });
 
-    test('fetchChatMessages parses messages list', () async {
-      mockApiClient.getResponse = {
-        's': true,
-        'm': [
-          {
-            'idx': 1,
-            'uid': 55,
-            'nn': 'Pedro',
-            'msg': 'Oi pessoal!',
-          }
-        ]
-      };
-
-      final messages = await repository.fetchChatMessages(100);
-      expect(messages.length, equals(1));
-      expect(messages.first.message, equals('Oi pessoal!'));
-    });
-
-    test('sendMessage posts message and returns ChatMessageModel', () async {
-      mockApiClient.postResponse = {
-        's': true,
-        'idx': 99,
-        'uid': 55,
-        'nn': 'Pedro',
-        'msg': 'Mensagem de teste',
-      };
-
-      final msg = await repository.sendMessage(
-        groupId: 100,
-        message: 'Mensagem de teste',
-      );
-
-      expect(msg.id, equals(99));
-      expect(msg.message, equals('Mensagem de teste'));
-    });
-
     test('joinGroup sends join request', () async {
       mockApiClient.postResponse = {'s': true};
       final result = await repository.joinGroup(100, nickname: 'Pedro');

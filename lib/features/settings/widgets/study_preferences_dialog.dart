@@ -6,7 +6,6 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/timer_appearance.dart';
 import '../../../core/theme/timer_media_store.dart';
 import '../../../core/localization/app_translation.dart';
-import '../../../core/utils/package_helper.dart';
 import '../../../core/window/overlay_window_channel.dart';
 import '../settings_notifier.dart';
 
@@ -226,41 +225,6 @@ class StudyPreferencesDialog extends ConsumerWidget {
                     ),
                     Divider(color: context.appBorder, height: 16),
 
-                    // Optional Classic top tabs: same destinations as the sidebar.
-                    SwitchListTile(
-                      key: const ValueKey('classic-top-tabs-switch'),
-                      contentPadding: EdgeInsets.zero,
-                      activeColor: context.appPrimary,
-                      title: Text(
-                        t.tr('classic_top_tabs', fallback: 'Top tabs (Classic layout)'),
-                        style: TextStyle(color: context.appTextPrimary, fontSize: 14, fontWeight: FontWeight.w600),
-                      ),
-                      subtitle: Text(
-                        t.tr('classic_top_tabs_desc', fallback: 'Shows the sidebar items as tabs along the top of the window'),
-                        style: TextStyle(color: context.appTextSecondary, fontSize: 12),
-                      ),
-                      value: settings.classicTopTabs,
-                      onChanged: (val) => notifier.toggleClassicTopTabs(val),
-                    ),
-                    Divider(color: context.appBorder, height: 16),
-
-                    // Nudge / Wake Notifications Toggle
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      activeColor: context.appPrimary,
-                      title: Text(
-                        t.tr('drawer_settings_menu_wake_notification', fallback: 'Nudge notifications'),
-                        style: TextStyle(color: context.appTextPrimary, fontSize: 14, fontWeight: FontWeight.w600),
-                      ),
-                      subtitle: Text(
-                        t.tr('wake_notif_desc', fallback: 'Receber alertas quando membros do grupo te cutucarem'),
-                        style: TextStyle(color: context.appTextSecondary, fontSize: 12),
-                      ),
-                      value: settings.wakeNotifications,
-                      onChanged: (val) => notifier.toggleWakeNotifications(val),
-                    ),
-                    Divider(color: context.appBorder, height: 16),
-
                     // Sound Effects Toggle
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
@@ -421,28 +385,6 @@ class StudyPreferencesDialog extends ConsumerWidget {
                         },
                       ),
                     ),
-
-                    // Beta updates. Hidden in the Store/MSIX build: the packaged
-                    // app is updated by the Store, and offering a downloaded
-                    // installer there would bypass managed updates.
-                    if (!PackageHelper.isStoreOrMsix) ...[
-                      Divider(color: context.appBorder, height: 16),
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        activeColor: context.appPrimary,
-                        title: Text(
-                          t.tr('beta_updates_title', fallback: 'Participar do beta'),
-                          style: TextStyle(color: context.appTextPrimary, fontSize: 14, fontWeight: FontWeight.w600),
-                        ),
-                        subtitle: Text(
-                          t.tr('beta_updates_desc',
-                              fallback: 'Receber também versões de teste (pré-lançamento) antes do lançamento estável'),
-                          style: TextStyle(color: context.appTextSecondary, fontSize: 12),
-                        ),
-                        value: settings.betaChannel,
-                        onChanged: (val) => notifier.toggleBetaChannel(val),
-                      ),
-                    ],
                   ],
                 ),
               ),

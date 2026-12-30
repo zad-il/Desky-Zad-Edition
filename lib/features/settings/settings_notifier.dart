@@ -37,11 +37,8 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
       final language = await _repository.getSavedLanguage();
       final manualResetHour = await _repository.getDayResetHour();
       final showRestTime = await _repository.getShowRestTime();
-      final wakeNotifications = await _repository.getWakeNotifications();
       final soundEffects = await _repository.getSoundEffects();
-      final blockedUsers = await _repository.getBlockedUsers();
       final discordRpc = await _repository.getDiscordRpcEnabled();
-      final betaChannel = await _repository.getBetaChannel();
       final timerBackground = await _repository.getTimerBackground();
       final timerAppearance = await Future.wait<Object?>([
         _repository.getTimerBackgroundImagePath(),
@@ -60,7 +57,6 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
       );
       final obsOverlayMode = await _repository.getObsOverlayMode();
       final classicYptLook = await _repository.getClassicYptLook();
-      final classicTopTabs = await _repository.getClassicTopTabs();
       final classicUiScale = await _repository.getClassicUiScale();
 
       if (!mounted) return;
@@ -69,16 +65,11 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
         selectedLanguage: language,
         dayResetHour: StudyDayHelper.resetHourFor(country, manualResetHour),
         showRestTime: showRestTime,
-        wakeNotifications: wakeNotifications,
         soundEffects: soundEffects,
-        blockedUsers:
-            blockedUsers.isNotEmpty ? blockedUsers : state.blockedUsers,
         discordRpcEnabled: discordRpc,
         obsOverlayMode: obsOverlayMode,
         classicYptLook: classicYptLook,
-        classicTopTabs: classicTopTabs,
         classicUiScale: classicUiScale,
-        betaChannel: betaChannel,
         timerBackground: timerBackground,
         timerBackgroundImagePath: timerBackgroundImagePath,
         timerBackgroundVideoPath: timerBackgroundVideoPath,
@@ -200,11 +191,6 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
     await _repository.saveShowRestTime(value);
   }
 
-  Future<void> toggleWakeNotifications(bool value) async {
-    state = state.copyWith(wakeNotifications: value);
-    await _repository.saveWakeNotifications(value);
-  }
-
   Future<void> toggleSoundEffects(bool value) async {
     state = state.copyWith(soundEffects: value);
     await _repository.saveSoundEffects(value);
@@ -255,12 +241,6 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
     await _repository.saveObsOverlayMode(value);
   }
 
-  /// Shows the sidebar destinations as top tabs (Classic YPT layout).
-  Future<void> toggleClassicTopTabs(bool value) async {
-    state = state.copyWith(classicTopTabs: value);
-    await _repository.saveClassicTopTabs(value);
-  }
-
   Future<void> toggleClassicYptLook(bool value) async {
     state = state.copyWith(classicYptLook: value);
     await _repository.saveClassicYptLook(value);
@@ -274,27 +254,5 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
     if (clamped == state.classicUiScale) return;
     state = state.copyWith(classicUiScale: clamped);
     await _repository.saveClassicUiScale(clamped);
-  }
-
-  /// Opts in or out of pre-release update checks.
-  Future<void> toggleBetaChannel(bool value) async {
-    state = state.copyWith(betaChannel: value);
-    await _repository.saveBetaChannel(value);
-  }
-
-  Future<void> blockUser(String nickname) async {
-    if (nickname.trim().isEmpty ||
-        state.blockedUsers.contains(nickname.trim())) {
-      return;
-    }
-    final updated = [...state.blockedUsers, nickname.trim()];
-    state = state.copyWith(blockedUsers: updated);
-    await _repository.saveBlockedUsers(updated);
-  }
-
-  Future<void> unblockUser(String nickname) async {
-    final updated = state.blockedUsers.where((u) => u != nickname).toList();
-    state = state.copyWith(blockedUsers: updated);
-    await _repository.saveBlockedUsers(updated);
   }
 }

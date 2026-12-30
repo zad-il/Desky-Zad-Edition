@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/localization/app_translation.dart';
@@ -15,13 +14,9 @@ import '../settings/settings_notifier.dart';
 import '../settings/widgets/select_country_dialog.dart';
 import '../settings/widgets/select_language_dialog.dart';
 import '../timer/timer_notifier.dart';
-import '../settings/widgets/privacy_policy_dialog.dart';
-import '../settings/widgets/terms_of_service_dialog.dart';
-import '../settings/widgets/faq_help_dialog.dart';
 import '../settings/widgets/change_password_dialog.dart';
 import '../settings/widgets/study_preferences_dialog.dart';
 import '../settings/widgets/theme_selection_dialog.dart';
-import '../settings/widgets/blocked_users_dialog.dart';
 import '../settings/theme_notifier.dart';
 import 'widgets/delete_account_dialog.dart';
 
@@ -46,20 +41,6 @@ class ProfileScreen extends ConsumerWidget {
       return Icons.desktop_windows;
     }
     return Icons.computer;
-  }
-
-  static const String _repositoryUrl =
-      'https://github.com/${AppConstants.githubRepo}';
-
-  Future<void> _openRepository() async {
-    try {
-      final uri = Uri.parse(_repositoryUrl);
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-      }
-    } catch (_) {
-      // A missing system URL handler must not break the settings screen.
-    }
   }
 
   String _formatHours(int ms) {
@@ -815,161 +796,6 @@ class ProfileScreen extends ConsumerWidget {
                     trailing:
                         Icon(Icons.chevron_right, color: context.appTextMuted),
                     onTap: () => ChangePasswordDialog.show(context),
-                  ),
-                  Divider(color: context.appBorder, height: 1),
-                  ListTile(
-                    leading:
-                        const Icon(Icons.block_rounded, color: AppColors.error),
-                    title: Text(
-                        t.tr('drawer_settings_block_user_title',
-                            fallback: 'Blocked users'),
-                        style: TextStyle(color: context.appTextPrimary)),
-                    subtitle: Text(
-                      t.tr('blocked_users_subtitle',
-                          fallback: 'Gerenciar lista de usuários bloqueados'),
-                      style: TextStyle(
-                          color: context.appTextSecondary, fontSize: 12),
-                    ),
-                    trailing:
-                        Icon(Icons.chevron_right, color: context.appTextMuted),
-                    onTap: () => BlockedUsersDialog.show(context),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 32),
-
-            // Legal & Support Section
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                '${t.tr('drawer_helps_title', fallback: 'Help')} & ${t.tr('legal', fallback: 'Legal')}',
-                style: AppTextStyles.titleMedium
-                    .copyWith(color: context.appTextPrimary),
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            Material(
-              color: context.appCard,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: BorderSide(color: context.appBorder),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Column(
-                children: [
-                  ListTile(
-                    leading: Icon(Icons.privacy_tip_outlined,
-                        color: context.appPrimary),
-                    title: Text(
-                        t.tr('drawer_settings_pallo_privacy_title',
-                            fallback: 'Política de Privacidade'),
-                        style: TextStyle(color: context.appTextPrimary)),
-                    subtitle: Text(
-                      t.tr('privacy_subtitle',
-                          fallback:
-                              'Como protegemos seus dados e logs de estudo'),
-                      style: TextStyle(
-                          color: context.appTextSecondary, fontSize: 12),
-                    ),
-                    trailing:
-                        Icon(Icons.chevron_right, color: context.appTextMuted),
-                    onTap: () => PrivacyPolicyDialog.show(context),
-                  ),
-                  Divider(color: context.appBorder, height: 1),
-                  ListTile(
-                    leading: Icon(Icons.description_outlined,
-                        color: context.appPrimary),
-                    title: Text(
-                        t.tr('drawer_settings_pallo_terms_title',
-                            fallback: 'Termos de Uso'),
-                        style: TextStyle(color: context.appTextPrimary)),
-                    subtitle: Text(
-                      t.tr('terms_subtitle',
-                          fallback:
-                              'Condições de serviço e regras da comunidade'),
-                      style: TextStyle(
-                          color: context.appTextSecondary, fontSize: 12),
-                    ),
-                    trailing:
-                        Icon(Icons.chevron_right, color: context.appTextMuted),
-                    onTap: () => TermsOfServiceDialog.show(context),
-                  ),
-                  Divider(color: context.appBorder, height: 1),
-                  ListTile(
-                    leading: Icon(Icons.help_outline_rounded,
-                        color: context.appPrimary),
-                    title: Text(
-                        '${t.tr('drawer_helps_title', fallback: 'Help')} & FAQ',
-                        style: TextStyle(color: context.appTextPrimary)),
-                    subtitle: Text(
-                      t.tr('faq_subtitle',
-                          fallback:
-                              'Dúvidas frequentes e canais de atendimento'),
-                      style: TextStyle(
-                          color: context.appTextSecondary, fontSize: 12),
-                    ),
-                    trailing:
-                        Icon(Icons.chevron_right, color: context.appTextMuted),
-                    onTap: () => FaqHelpDialog.show(context),
-                  ),
-                  Divider(color: context.appBorder, height: 1),
-                  ListTile(
-                    leading: Icon(Icons.open_in_new_rounded,
-                        color: context.appPrimary),
-                    title: Text(
-                        t.tr('view_on_github', fallback: 'Ver no GitHub'),
-                        style: TextStyle(color: context.appTextPrimary)),
-                    subtitle: Text(
-                      _repositoryUrl.replaceFirst('https://', ''),
-                      style: TextStyle(
-                          color: context.appTextSecondary, fontSize: 12),
-                    ),
-                    trailing:
-                        Icon(Icons.chevron_right, color: context.appTextMuted),
-                    onTap: _openRepository,
-                  ),
-                  Divider(color: context.appBorder, height: 1),
-                  ListTile(
-                    leading: Icon(Icons.info_outline_rounded,
-                        color: context.appPrimary),
-                    title: Text(
-                        t.tr('drawer_settings_pallo_app_version',
-                            fallback: 'App version'),
-                        style: TextStyle(color: context.appTextPrimary)),
-                    subtitle: Text(
-                      'Desky ${AppConstants.appVersion} • Build ${AppConstants.buildNumber}',
-                      style: TextStyle(
-                          color: context.appTextSecondary, fontSize: 12),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            // About Desky & Legal Disclaimer
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: context.appSurface,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: context.appBorder),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    t.tr('legal_disclaimer',
-                        fallback:
-                            'O Desky é um cliente de terceiros independente e de código aberto, não sendo afiliado, endossado, patrocinado ou associado à Pallo Inc. ou ao Yeolpumta (YPT). Todas as marcas registradas pertencem aos seus respectivos proprietários.'),
-                    style: TextStyle(
-                      color: context.appTextMuted,
-                      fontSize: 11,
-                      height: 1.4,
-                    ),
                   ),
                 ],
               ),

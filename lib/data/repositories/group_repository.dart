@@ -3,7 +3,6 @@ import '../../core/constants/api_constants.dart';
 import '../../core/utils/study_date_helper.dart';
 import '../models/group_model.dart';
 import '../models/group_member_model.dart';
-import '../models/chat_message_model.dart';
 import '../../core/localization/app_translation.dart';
 
 class GroupRepository {
@@ -139,88 +138,6 @@ class GroupRepository {
     return false;
   }
 
-  Future<List<ChatMessageModel>> fetchChatMessages(int groupId) async {
-    try {
-      final response = await _apiClient.get(
-        '/chat/group/messages?group_id=$groupId&include_meta=true',
-      );
-
-      final data = response.data;
-      if (data is Map) {
-        final list = data['m'] ?? data['messages'];
-        if (list is List) {
-          return list
-              .whereType<Map>()
-              .map((m) =>
-                  ChatMessageModel.fromJson(Map<String, dynamic>.from(m)))
-              .toList();
-        }
-      }
-    } catch (_) {}
-    return [];
-  }
-
-  /// The live API takes `{group_id, message}` and derives the sender from the
-  /// token, so nickname/userID/createdAt are not sent at all.
-  Future<ChatMessageModel> sendMessage({
-    required int groupId,
-    String message = '',
-    String? stickerUrl,
-    String? imageUrl,
-    String? thumbUrl,
-  }) async {
-    final payload = <String, dynamic>{
-      'group_id': groupId,
-      'message':
-          message.isNotEmpty ? message : (imageUrl != null ? 'Photo' : ''),
-    };
-    // shortcut: only the text payload is confirmed against the live API; the
-    // sticker and image keys still need verification before they are trusted.
-    if (stickerUrl != null) payload['stickerUrl'] = stickerUrl;
-    if (imageUrl != null) {
-      payload['img'] = imageUrl;
-      payload['imageUrl'] = imageUrl;
-    }
-    if (thumbUrl != null) {
-      payload['th'] = thumbUrl;
-    }
-
-    final response = await _apiClient.post(
-      '/chat/group/message',
-      data: payload,
-    );
-
-    final data = response.data;
-    if (data is! Map || (data['s'] != true && data['idx'] == null)) {
-      throw Exception(data is Map
-          ? data['m']
-          : trMsg('group_send_message_failed',
-              fallback: 'Falha ao enviar mensagem'));
-    }
-
-    return ChatMessageModel.fromJson(Map<String, dynamic>.from(data));
-  }
-
-  Future<bool> sendReaction({
-    required int groupId,
-    required int messageId,
-    required String emoji,
-  }) async {
-    try {
-      final response = await _apiClient.post(
-        '/chat/group/reaction',
-        data: {
-          'group_id': groupId,
-          'idx': messageId,
-          'reaction': emoji,
-        },
-      );
-      final data = response.data;
-      return data is Map && data['s'] == true;
-    } catch (_) {}
-    return false;
-  }
-
   Future<List<GroupModel>> fetchExploreGroups({
     int categoryId = 0,
     String orderType = 'promotedAt',
@@ -276,22 +193,6 @@ class GroupRepository {
       }
     } catch (_) {}
     return null;
-  }
-
-  Future<bool> updateGroupNotice(
-      {required int groupId, required String notice}) async {
-    try {
-      final response = await _apiClient.post(
-        '/group/notice',
-        data: {
-          'groupID': groupId,
-          'notice': notice,
-        },
-      );
-      final data = response.data;
-      return data is Map && data['s'] == true;
-    } catch (_) {}
-    return false;
   }
 
   Future<bool> joinGroup(

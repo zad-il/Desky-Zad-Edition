@@ -6,13 +6,6 @@ class AppConstants {
   static const int buildNumber = 26;
   static const String githubRepo = 'huneyoliv/desky';
 
-  /// When compiled with `--dart-define=ENABLE_IN_APP_UPDATER=false` (e.g. for Microsoft Store / MSIX),
-  /// the in-app updater is entirely disabled at compile time.
-  static const bool enableInAppUpdater = bool.fromEnvironment(
-    'ENABLE_IN_APP_UPDATER',
-    defaultValue: true,
-  );
-
   /// Public PNG icon URL for Discord RPC small image and external services.
   static const String deskyIconUrl =
       'https://raw.githubusercontent.com/huneyoliv/desky/main/assets/icons/icon.png';

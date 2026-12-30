@@ -7,7 +7,6 @@ import 'package:desky/core/theme/custom_theme_store.dart';
 import 'package:desky/core/theme/theme_palette.dart';
 import 'package:desky/data/models/user_model.dart';
 import 'package:desky/data/repositories/auth_repository.dart';
-import 'package:desky/data/repositories/notification_repository.dart';
 import 'package:desky/data/repositories/settings_repository.dart';
 import 'package:desky/data/repositories/subject_repository.dart';
 import 'package:desky/data/repositories/timer_repository.dart';
@@ -178,7 +177,6 @@ void main() {
                       jwtToken: 't')),
           ),
           appTranslationProvider.overrideWith((ref) => _FakeAppTranslationNotifier(ref)..state = const AppTranslation(languageCode: 'pt')),
-          unreadNotificationCountProvider.overrideWith((ref) => 0),
           timerNotifierProvider.overrideWith(
             (ref) => _FakeTimerNotifier(const TimerState(isRunning: false)),
           ),

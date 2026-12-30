@@ -1,20 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:desky/core/theme/app_colors.dart';
 import 'package:desky/core/theme/app_theme.dart';
 import 'package:desky/shared/widgets/subject_chip.dart';
 import 'package:desky/data/models/subject_model.dart';
-import 'package:desky/features/notifications/widgets/notification_bell.dart';
-import 'package:desky/data/repositories/notification_repository.dart';
-
-class _FakeNotificationRepository implements NotificationRepository {
-  @override
-  Future<int> fetchUnreadCount() async => 0;
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
 
 void main() {
   group('Theme Propagation Completeness Tests', () {
@@ -110,25 +99,6 @@ void main() {
 
       expect(find.text('Matemática'), findsOneWidget);
       expect(find.text('1h 0m'), findsOneWidget);
-    });
-
-    testWidgets('NotificationBell renders with dynamic context colors without error', (tester) async {
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            notificationRepositoryProvider.overrideWithValue(_FakeNotificationRepository()),
-          ],
-          child: MaterialApp(
-            theme: AppTheme.buildTheme(DeskyThemePalette.sunsetAmber),
-            home: const Scaffold(
-              body: NotificationBell(),
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.byType(NotificationBell), findsOneWidget);
     });
   });
 }

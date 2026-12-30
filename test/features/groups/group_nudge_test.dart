@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:desky/core/localization/app_translation.dart';
-import 'package:desky/data/models/chat_message_model.dart';
 import 'package:desky/data/models/group_member_model.dart';
 import 'package:desky/data/models/group_model.dart';
 import 'package:desky/data/models/user_model.dart';
@@ -36,9 +35,6 @@ class _NudgeRepository extends GroupRepository {
     int categoryId = 0,
     DateTime? referenceDate,
   }) async => _members;
-
-  @override
-  Future<List<ChatMessageModel>> fetchChatMessages(int groupId) async => [];
 
   @override
   Future<bool> shakeMember({required int groupId, required int targetUserId, String from = ''}) async {

@@ -3,8 +3,6 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/api/api_client.dart';
 import '../../core/constants/api_constants.dart';
-import '../../core/constants/app_constants.dart';
-import '../../features/updates/update_channel.dart';
 import '../../core/theme/timer_appearance.dart';
 import '../models/category_model.dart';
 import '../models/country_model.dart';
@@ -28,18 +26,14 @@ class SettingsRepository {
   static const String keyLanguage = 'selected_language';
   static const String keyDayResetHour = 'day_reset_hour';
   static const String keyShowRestTime = 'show_rest_time';
-  static const String keyWakeNotifications = 'wake_notifications';
   static const String keySoundEffects = 'sound_effects';
-  static const String keyBlockedUsers = 'blocked_users_list';
   static const String keyDiscordRpc = 'discord_rpc_enabled';
   static const String keyObsOverlayMode = 'obs_overlay_mode';
   static const String keyClassicYptLook = 'classic_ypt_look';
-  static const String keyClassicTopTabs = 'classic_top_tabs';
   static const String keyClassicUiScale = 'classic_ui_scale';
   static const String keyThemePreset = 'selected_theme_preset';
   static const String keyDarkThemePreset = 'selected_dark_theme_preset';
   static const String keyLightThemePreset = 'selected_light_theme_preset';
-  static const String keyBetaChannel = 'beta_update_channel';
   static const String keyTimerBackground = 'timer_background_style';
   static const String keyTimerBackgroundImagePath =
       'timer_background_image_path';
@@ -734,22 +728,6 @@ class SettingsRepository {
     } catch (_) {}
   }
 
-  Future<bool> getWakeNotifications() async {
-    try {
-      final prefs = _prefs ?? await SharedPreferences.getInstance();
-      return prefs.getBool(keyWakeNotifications) ?? true;
-    } catch (_) {
-      return true;
-    }
-  }
-
-  Future<void> saveWakeNotifications(bool value) async {
-    try {
-      final prefs = _prefs ?? await SharedPreferences.getInstance();
-      await prefs.setBool(keyWakeNotifications, value);
-    } catch (_) {}
-  }
-
   Future<bool> getSoundEffects() async {
     try {
       final prefs = _prefs ?? await SharedPreferences.getInstance();
@@ -763,43 +741,6 @@ class SettingsRepository {
     try {
       final prefs = _prefs ?? await SharedPreferences.getInstance();
       await prefs.setBool(keySoundEffects, value);
-    } catch (_) {}
-  }
-
-  /// Whether update checks should include pre-releases.
-  ///
-  /// When the user never touched the toggle, the default follows the running
-  /// build: a pre-release build keeps the beta channel, a stable build does not.
-  Future<bool> getBetaChannel() async {
-    try {
-      final prefs = _prefs ?? await SharedPreferences.getInstance();
-      return prefs.getBool(keyBetaChannel) ??
-          UpdateChannel.defaultEnabledFor(AppConstants.appVersion);
-    } catch (_) {
-      return UpdateChannel.defaultEnabledFor(AppConstants.appVersion);
-    }
-  }
-
-  Future<void> saveBetaChannel(bool value) async {
-    try {
-      final prefs = _prefs ?? await SharedPreferences.getInstance();
-      await prefs.setBool(keyBetaChannel, value);
-    } catch (_) {}
-  }
-
-  Future<List<String>> getBlockedUsers() async {
-    try {
-      final prefs = _prefs ?? await SharedPreferences.getInstance();
-      return prefs.getStringList(keyBlockedUsers) ?? [];
-    } catch (_) {
-      return [];
-    }
-  }
-
-  Future<void> saveBlockedUsers(List<String> users) async {
-    try {
-      final prefs = _prefs ?? await SharedPreferences.getInstance();
-      await prefs.setStringList(keyBlockedUsers, users);
     } catch (_) {}
   }
 
@@ -923,22 +864,6 @@ class SettingsRepository {
     try {
       final prefs = _prefs ?? await SharedPreferences.getInstance();
       await prefs.setBool(keyClassicYptLook, value);
-    } catch (_) {}
-  }
-
-  Future<bool> getClassicTopTabs() async {
-    try {
-      final prefs = _prefs ?? await SharedPreferences.getInstance();
-      return prefs.getBool(keyClassicTopTabs) ?? false;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  Future<void> saveClassicTopTabs(bool value) async {
-    try {
-      final prefs = _prefs ?? await SharedPreferences.getInstance();
-      await prefs.setBool(keyClassicTopTabs, value);
     } catch (_) {}
   }
 

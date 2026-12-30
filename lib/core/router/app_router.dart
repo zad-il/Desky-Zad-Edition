@@ -7,7 +7,6 @@ import '../../features/timer/timer_screen.dart';
 import '../../features/groups/groups_screen.dart';
 import '../../features/ranks/ranks_screen.dart';
 import '../../features/profile/profile_screen.dart';
-import '../../features/notifications/notifications_screen.dart';
 import '../../shared/widgets/app_shell.dart';
 
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
@@ -25,7 +24,6 @@ class _RouterNotifier extends ChangeNotifier {
     '/groups',
     '/ranks',
     '/profile',
-    '/notifications',
   };
 
   String? redirect(_, GoRouterState state) {
@@ -79,10 +77,6 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/profile',
             builder: (context, state) => const ProfileScreen(),
-          ),
-          GoRoute(
-            path: '/notifications',
-            builder: (context, state) => const NotificationsScreen(),
           ),
         ],
       ),

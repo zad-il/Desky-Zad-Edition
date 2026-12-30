@@ -22,10 +22,7 @@ import 'package:desky/data/repositories/auth_repository.dart';
 import 'package:desky/data/repositories/settings_repository.dart';
 import 'package:desky/data/models/group_model.dart';
 import 'package:desky/data/models/group_member_model.dart';
-import 'package:desky/data/models/chat_message_model.dart';
-import 'package:desky/data/repositories/group_admin_repository.dart';
 import 'package:desky/features/groups/group_detail_screen.dart';
-import 'package:desky/features/groups/group_leader_panel.dart';
 import 'package:desky/features/profile/profile_screen.dart';
 import 'light_theme_contrast_helper.dart';
 
@@ -83,11 +80,9 @@ class _OfflineTimerNotifier extends TimerNotifier {
 class _FakeGroupRepository extends GroupRepository {
   _FakeGroupRepository({
     this.members = const [],
-    this.messages = const [],
   });
 
   final List<GroupMemberModel> members;
-  final List<ChatMessageModel> messages;
 
   @override
   Future<List<GroupMemberModel>> fetchMembers(
@@ -106,10 +101,6 @@ class _FakeGroupRepository extends GroupRepository {
     DateTime? referenceDate,
   }) async =>
       members;
-
-  @override
-  Future<List<ChatMessageModel>> fetchChatMessages(int groupId) async =>
-      messages;
 
   @override
   Future<List<GroupModel>> fetchExploreGroups({
@@ -158,14 +149,6 @@ class _FakeAuthNotifier extends AuthNotifier {
   Future<void> checkAuthStatus() async {}
   @override
   Future<void> refreshUserGroups() async {}
-}
-
-class _FakeAdminRepository extends GroupAdminRepository {
-  @override
-  Future<List<Map<String, dynamic>>> fetchBannedList(int groupId) async => [];
-
-  @override
-  Future<List<Map<String, dynamic>>> fetchJoinRequests(int groupId) async => [];
 }
 
 Future<void> _pump(
@@ -257,25 +240,6 @@ void main() {
       leaderName: 'Líder',
       leaderUserId: 1,
     );
-    final messages = [
-      ChatMessageModel(
-        id: 1,
-        senderId: 1,
-        senderName: 'Líder',
-        studiconId: 5,
-        message: 'Mensagem própria',
-        sentAt: DateTime(2026, 11, 23, 12),
-      ),
-      ChatMessageModel(
-        id: 2,
-        senderId: 2,
-        senderName: 'Membro',
-        studiconId: 10,
-        message: 'Mensagem recebida',
-        sentAt: DateTime(2026, 11, 23, 12, 1),
-      ),
-    ];
-
     for (final palette in [
       DeskyThemePalette.daylightLilac,
       DeskyThemePalette.porcelainSky,
@@ -289,26 +253,11 @@ void main() {
         palette,
         extraOverrides: [
           groupRepositoryProvider.overrideWithValue(
-            _FakeGroupRepository(members: const [], messages: messages),
+            _FakeGroupRepository(members: const []),
           ),
         ],
       );
-      await tester.tap(find.byType(Tab).at(1));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('Mensagem própria'), findsOneWidget);
-      expect(find.text('Mensagem recebida'), findsOneWidget);
-      expectRenderedTextContrast(tester, palette, 'group chat');
-
-      await _pump(
-        tester,
-        const GroupLeaderPanel(group: group, members: []),
-        palette,
-        extraOverrides: [
-          groupAdminRepoProvider.overrideWithValue(_FakeAdminRepository()),
-        ],
-      );
-      expectRenderedTextContrast(tester, palette, 'group leader panel');
+      expectRenderedTextContrast(tester, palette, 'group detail');
     }
     await tester.pumpWidget(const SizedBox.shrink());
   });

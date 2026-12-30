@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:io';
 
 import 'package:desky/core/localization/app_translation.dart';
@@ -8,7 +7,6 @@ import 'package:desky/core/theme/custom_theme_store.dart';
 import 'package:desky/core/theme/theme_palette.dart';
 import 'package:desky/data/models/user_model.dart';
 import 'package:desky/data/repositories/auth_repository.dart';
-import 'package:desky/data/repositories/notification_repository.dart';
 import 'package:desky/data/repositories/subject_repository.dart';
 import 'package:desky/data/repositories/timer_repository.dart';
 import 'package:desky/features/auth/auth_notifier.dart';
@@ -17,7 +15,6 @@ import 'package:desky/features/timer/timer_notifier.dart';
 import 'package:desky/shared/widgets/classic_top_tabs.dart';
 import 'package:desky/shared/widgets/global_theme_background.dart';
 import 'package:desky/features/timer/widgets/timer_video_background.dart';
-import 'package:desky/shared/widgets/sidebar_nav.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -77,7 +74,6 @@ List<Override> _navOverrides(Future<CustomTheme?> Function() active) => [
         (ref) => AppTranslationNotifier(ref)
           ..state = const AppTranslation(languageCode: 'pt'),
       ),
-      unreadNotificationCountProvider.overrideWith((ref) => 0),
       timerNotifierProvider.overrideWith(
         (ref) => _FakeTimerNotifier(const TimerState(isRunning: false)),
       ),
@@ -490,104 +486,6 @@ void main() {
   });
 
   group('navegacao transparente vs solida', () {
-    testWidgets('SidebarNav pinta transparente com navigation.transparent',
-        (tester) async {
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: _navOverrides(
-            () async =>
-                _customTheme(navigation: CustomThemeNavigation.transparent),
-          ),
-          child: const MaterialApp(
-            home: Scaffold(body: SidebarNav(currentRoute: '/home')),
-          ),
-        ),
-      );
-      await tester.pump(const Duration(milliseconds: 300));
-
-      final container = tester.widget<Container>(
-        find
-            .descendant(
-              of: find.byType(SidebarNav),
-              matching: find.byType(Container),
-            )
-            .first,
-      );
-      expect(container.color, Colors.transparent);
-    });
-
-    testWidgets('SidebarNav mantem a cor solida sem custom', (tester) async {
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: _navOverrides(() async => null),
-          child: const MaterialApp(
-            home: Scaffold(body: SidebarNav(currentRoute: '/home')),
-          ),
-        ),
-      );
-      await tester.pump(const Duration(milliseconds: 300));
-
-      final container = tester.widget<Container>(
-        find
-            .descendant(
-              of: find.byType(SidebarNav),
-              matching: find.byType(Container),
-            )
-            .first,
-      );
-      expect(container.color, _currentSurface);
-    });
-
-    testWidgets('SidebarNav mantem solido com custom navigation.solid',
-        (tester) async {
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: _navOverrides(
-            () async => _customTheme(navigation: CustomThemeNavigation.solid),
-          ),
-          child: const MaterialApp(
-            home: Scaffold(body: SidebarNav(currentRoute: '/home')),
-          ),
-        ),
-      );
-      await tester.pump(const Duration(milliseconds: 300));
-
-      final container = tester.widget<Container>(
-        find
-            .descendant(
-              of: find.byType(SidebarNav),
-              matching: find.byType(Container),
-            )
-            .first,
-      );
-      expect(container.color, _currentSurface);
-    });
-
-    testWidgets('SidebarNav mantem solido enquanto o tema carrega',
-        (tester) async {
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: _navOverrides(
-            () => Completer<CustomTheme?>().future,
-          ),
-          child: const MaterialApp(
-            home: Scaffold(body: SidebarNav(currentRoute: '/home')),
-          ),
-        ),
-      );
-      await tester.pump(const Duration(milliseconds: 100));
-
-      final container = tester.widget<Container>(
-        find
-            .descendant(
-              of: find.byType(SidebarNav),
-              matching: find.byType(Container),
-            )
-            .first,
-      );
-      expect(container.color, _currentSurface);
-    });
-
     testWidgets('ClassicTopTabs pinta transparente com navigation.transparent',
         (tester) async {
       await tester.pumpWidget(

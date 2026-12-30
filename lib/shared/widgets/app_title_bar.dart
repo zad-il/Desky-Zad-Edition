@@ -6,17 +6,13 @@ import '../../core/localization/app_translation.dart';
 import '../../core/theme/theme_palette.dart';
 import '../../core/window/overlay_window_channel.dart';
 import '../../features/settings/settings_notifier.dart';
-import '../../core/utils/package_helper.dart';
-import '../../features/updates/widgets/update_button.dart';
 
 class AppTitleBar extends ConsumerStatefulWidget {
   final String title;
-  final bool showUpdateButton;
 
   const AppTitleBar({
     super.key,
     this.title = 'Desky',
-    this.showUpdateButton = true,
   });
 
   @override
@@ -123,11 +119,6 @@ class _AppTitleBarState extends ConsumerState<AppTitleBar> with WindowListener {
               ),
             ),
           ),
-          if (widget.showUpdateButton && !PackageHelper.isStoreOrMsix)
-            const UpdateButton(
-              height: 22,
-              padding: EdgeInsets.only(right: 8),
-            ),
           if (!Platform.isMacOS) ...[
             _TitleBarButton(
               // In OBS overlay mode a minimize request is turned into

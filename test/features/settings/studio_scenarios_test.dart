@@ -3,7 +3,7 @@ import 'package:desky/core/theme/theme_palette.dart';
 import 'package:desky/core/theme/theme_spec.dart';
 import 'package:desky/features/settings/theme_studio_controller.dart';
 import 'package:desky/features/settings/widgets/theme_studio_preview.dart';
-import 'package:desky/shared/widgets/sidebar_nav.dart';
+import 'package:desky/shared/widgets/classic_top_tabs.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -91,7 +91,7 @@ void main() {
         dim: 0.2,
       ),
       surfaces: const {
-        ThemeSurfaceIds.navigationBar: ThemeSurface(
+        ThemeSurfaceIds.topBar: ThemeSurface(
           style: SurfaceStyle.frosted,
           fillColor: '#000000',
           fillOpacity: 0.3,
@@ -117,8 +117,8 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 300));
 
-    // Glass sidebar over the wallpaper + shadow on the digits.
-    expect(find.byType(SidebarNav), findsOneWidget);
+    // Glass top tabs over the wallpaper + shadow on the digits.
+    expect(find.byType(ClassicTopTabs), findsOneWidget);
     final digits = tester.widget<Text>(find.text('25:00'));
     expect(digits.style!.shadows, isNotEmpty);
   });

@@ -6,25 +6,62 @@ import '../../core/localization/app_translation.dart';
 import '../../core/theme/theme_palette.dart';
 import '../../core/theme/resolved_wallpaper.dart';
 import '../../features/auth/auth_notifier.dart';
-import '../../features/notifications/widgets/notification_bell.dart';
 import 'global_theme_background.dart';
 import '../../core/theme/resolved_surface.dart';
 import '../../core/theme/theme_spec.dart';
-import 'sidebar_nav.dart';
 
-/// Optional Classic YPT layout: the sidebar's destinations as tabs along the
-/// top of the window.
-///
-/// It adds no screens or routes of its own: the tabs are [SidebarNav.items]
-/// (same routes, labels and icons), and the right side holds the sidebar
-/// footer's notification bell and logout button. Adding a destination to the
-/// sidebar adds it here too.
+class ClassicNavItemData {
+  final String keyName;
+  final String defaultTitle;
+  final String route;
+  final IconData fallbackIcon;
+  final String? svgAsset;
+
+  const ClassicNavItemData({
+    required this.keyName,
+    required this.defaultTitle,
+    required this.route,
+    required this.fallbackIcon,
+    this.svgAsset,
+  });
+}
+
+/// Top navigation tabs for the desktop shell.
 class ClassicTopTabs extends ConsumerWidget {
   const ClassicTopTabs({
     super.key,
     required this.currentRoute,
     this.previewMode = false,
   });
+
+  static const List<ClassicNavItemData> items = [
+    ClassicNavItemData(
+      keyName: 'bottom_home',
+      defaultTitle: 'Cronômetro',
+      route: '/home',
+      fallbackIcon: Icons.timer,
+      svgAsset: 'assets/icons/bottom_home_fill.svg',
+    ),
+    ClassicNavItemData(
+      keyName: 'bottom_group',
+      defaultTitle: 'Grupos',
+      route: '/groups',
+      fallbackIcon: Icons.group,
+      svgAsset: 'assets/icons/bottom_group_fill.svg',
+    ),
+    ClassicNavItemData(
+      keyName: 'ranking',
+      defaultTitle: 'Rankings',
+      route: '/ranks',
+      fallbackIcon: Icons.leaderboard,
+    ),
+    ClassicNavItemData(
+      keyName: 'profile',
+      defaultTitle: 'Perfil',
+      route: '/profile',
+      fallbackIcon: Icons.person_outline,
+    ),
+  ];
 
   final String currentRoute;
 
@@ -36,7 +73,7 @@ class ClassicTopTabs extends ConsumerWidget {
   /// The tab that owns [route]; detail pages such as `/groups/12` light up
   /// their parent tab.
   static String? activeRouteFor(String route) {
-    for (final item in SidebarNav.items) {
+    for (final item in items) {
       if (route == item.route || route.startsWith('${item.route}/')) {
         return item.route;
       }
@@ -83,7 +120,7 @@ class ClassicTopTabs extends ConsumerWidget {
                   scrollDirection: Axis.horizontal,
                   child: Row(
                     children: [
-                      for (final item in SidebarNav.items)
+                      for (final item in items)
                         _TopTab(
                           key: ValueKey('classic-top-tab-${item.route}'),
                           item: item,
@@ -97,7 +134,6 @@ class ClassicTopTabs extends ConsumerWidget {
                 ),
               ),
               const SizedBox(width: 4),
-              const NotificationBell(),
               IconButton(
                 icon: Icon(Icons.logout_rounded,
                     color: palette.textMuted, size: 20),
@@ -136,7 +172,7 @@ class _TopTab extends StatelessWidget {
     required this.onTap,
   });
 
-  final SidebarNavItemData item;
+  final ClassicNavItemData item;
   final String label;
   final bool selected;
   final VoidCallback onTap;

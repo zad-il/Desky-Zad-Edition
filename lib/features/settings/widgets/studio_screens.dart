@@ -10,7 +10,6 @@ const List<String> studioScreenIds = <String>[
   ThemeComponentIds.screenTimer,
   ThemeComponentIds.screenGroups,
   ThemeComponentIds.screenRanks,
-  ThemeComponentIds.screenNotifications,
   ThemeComponentIds.screenProfile,
   ThemeComponentIds.screenLogin,
 ];
@@ -20,7 +19,6 @@ const Map<String, String> _studioScreenKeys = <String, String>{
   ThemeComponentIds.screenTimer: 'studio_screen_timer',
   ThemeComponentIds.screenGroups: 'studio_screen_groups',
   ThemeComponentIds.screenRanks: 'studio_screen_ranks',
-  ThemeComponentIds.screenNotifications: 'studio_screen_notifications',
   ThemeComponentIds.screenProfile: 'studio_screen_profile',
   ThemeComponentIds.screenLogin: 'studio_screen_login',
 };
@@ -30,7 +28,6 @@ const Map<String, String> _studioScreenLabels = <String, String>{
   ThemeComponentIds.screenTimer: 'Cronômetro',
   ThemeComponentIds.screenGroups: 'Grupos',
   ThemeComponentIds.screenRanks: 'Ranking',
-  ThemeComponentIds.screenNotifications: 'Notificações',
   ThemeComponentIds.screenProfile: 'Perfil',
   ThemeComponentIds.screenLogin: 'Login',
 };

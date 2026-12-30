@@ -1,21 +1,16 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/localization/app_translation.dart';
 import '../../data/models/group_model.dart';
 import '../../data/models/group_member_model.dart';
-import '../../data/models/chat_message_model.dart';
 import '../../data/repositories/group_repository.dart';
-import 'group_leader_panel.dart';
 import 'lifecycle_poll_coordinator.dart';
-import 'widgets/sticker_picker_panel.dart';
 import 'widgets/group_studicon_picker_dialog.dart';
 import 'widgets/member_live_timer.dart';
 import 'widgets/member_sheet.dart';
-import '../../data/models/sticker_model.dart';
 import '../../shared/widgets/studicon_avatar.dart';
 import '../../core/cdn/cdn_resolver.dart';
 import '../auth/auth_notifier.dart';
@@ -45,65 +40,8 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
 
   List<GroupMemberModel> _members = [];
   List<GroupMemberModel> _groupRanks = [];
-  List<ChatMessageModel> _chatMessages = [];
   bool _isLoadingMembers = true;
-  bool _showStickerPicker = false;
   String _selectedGroupRankPeriod = 'week';
-
-  final _chatInputController = TextEditingController();
-
-  Future<void> _sendSticker(Sticker sticker) async {
-    setState(() => _showStickerPicker = false);
-    final user = ref.read(authStateProvider).user;
-    final t = ref.read(appTranslationProvider);
-    final newMsg = ChatMessageModel(
-      id: DateTime.now().millisecondsSinceEpoch,
-      senderId: user?.id ?? 1,
-      senderName: user?.name ??
-          t.tr('you', fallback: trMsg('common_you', fallback: 'Você')),
-      studiconId: user?.studiconId ?? -1,
-      message: '',
-      stickerUrl: sticker.url,
-      type: 'sticker',
-      sentAt: DateTime.now(),
-    );
-
-    setState(() {
-      _chatMessages = [newMsg, ..._chatMessages];
-    });
-
-    await _sendWithRollback(
-      newMsg,
-      (repo) =>
-          repo.sendMessage(groupId: widget.group.id, stickerUrl: sticker.url),
-    );
-  }
-
-  /// Sends an already displayed message and removes it again when the API
-  /// rejects it, so a failed send is never shown as delivered.
-  Future<void> _sendWithRollback(
-    ChatMessageModel optimistic,
-    Future<ChatMessageModel> Function(GroupRepository repo) send,
-  ) async {
-    final t = ref.read(appTranslationProvider);
-    try {
-      await send(ref.read(groupRepositoryProvider));
-      _loadChatSilently();
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _chatMessages =
-            _chatMessages.where((m) => m.id != optimistic.id).toList();
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(t.tr('group_send_message_failed',
-              fallback: 'Falha ao enviar mensagem')),
-          backgroundColor: AppColors.error,
-        ),
-      );
-    }
-  }
 
   Future<void> _joinGroup() async {
     final t = ref.read(appTranslationProvider);
@@ -180,40 +118,30 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
     }
   }
 
-  Timer? _chatTimer;
-
-  /// Starts both poll timers (members every 30 s, chat every 3 s), replacing
-  /// any previous pair so a resume cannot stack timers.
+  /// Starts the member poll timer (every 30 s), replacing any previous timer
+  /// so a resume cannot stack timers.
   void _startPollTimers() {
     _refreshTimer?.cancel();
-    _chatTimer?.cancel();
     // Auto refresh active members every 30 seconds
     _refreshTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       _loadMembersSilently();
     });
-    // Auto refresh live chat messages every 3 seconds
-    _chatTimer = Timer.periodic(const Duration(seconds: 3), (_) {
-      _loadChatSilently();
-    });
   }
 
-  /// Stops both poll timers without touching the local per-row counters.
+  /// Stops the poll timer without touching the local per-row counters.
   void _stopPollTimers() {
     _refreshTimer?.cancel();
     _refreshTimer = null;
-    _chatTimer?.cancel();
-    _chatTimer = null;
   }
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 2, vsync: this);
     _pollCoordinator = LifecyclePollCoordinator(
       onResume: () {
         // Immediate refresh on return, then the normal cadence.
         _loadMembersSilently();
-        _loadChatSilently();
         _startPollTimers();
       },
       onBackground: _stopPollTimers,
@@ -227,21 +155,19 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
     _pollCoordinator.detach();
     _stopPollTimers();
     _tabController.dispose();
-    _chatInputController.dispose();
     super.dispose();
   }
 
   Future<void> _loadGroupData() async {
     setState(() => _isLoadingMembers = true);
-    // The member grid is the landing tab. It must not wait for the ranking and
-    // chat requests, which can take seconds on their own: those tabs keep their
-    // own loading state.
+    // The member grid is the landing tab. It must not wait for the ranking
+    // request, which can take seconds on its own: that tab keeps its own
+    // loading state.
     await Future.wait([
       _loadMembersSilently().whenComplete(() {
         if (mounted) setState(() => _isLoadingMembers = false);
       }),
       _loadGroupRanksSilently(),
-      _loadChatSilently(),
     ]);
   }
 
@@ -274,16 +200,6 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
     } catch (_) {}
   }
 
-  Future<void> _loadChatSilently() async {
-    try {
-      final repo = ref.read(groupRepositoryProvider);
-      final messages = await repo.fetchChatMessages(widget.group.id);
-      if (mounted) {
-        setState(() => _chatMessages = messages);
-      }
-    } catch (_) {}
-  }
-
   Future<void> _shakeUser(GroupMemberModel member) async {
     final t = ref.read(appTranslationProvider);
     final repo = ref.read(groupRepositoryProvider);
@@ -304,176 +220,6 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
         backgroundColor: sent ? context.appPrimary : AppColors.error,
       ),
     );
-  }
-
-  Future<void> _sendMessage() async {
-    final text = _chatInputController.text.trim();
-    if (text.isEmpty) return;
-
-    final user = ref.read(authStateProvider).user;
-    final t = ref.read(appTranslationProvider);
-    _chatInputController.clear();
-    final newMsg = ChatMessageModel(
-      id: DateTime.now().millisecondsSinceEpoch,
-      senderId: user?.id ?? 1,
-      senderName: user?.name ??
-          t.tr('you', fallback: trMsg('common_you', fallback: 'Você')),
-      studiconId: user?.studiconId ?? -1,
-      message: text,
-      sentAt: DateTime.now(),
-    );
-
-    setState(() {
-      _chatMessages = [newMsg, ..._chatMessages];
-    });
-
-    await _sendWithRollback(
-      newMsg,
-      (repo) => repo.sendMessage(groupId: widget.group.id, message: text),
-    );
-  }
-
-  Future<void> _toggleReaction(ChatMessageModel msg, String emoji) async {
-    final user = ref.read(authStateProvider).user;
-    final myId = user?.id ?? 1;
-
-    final existingReactions = Map<String, List<int>>.from(msg.reactions);
-    final usersForEmoji = List<int>.from(existingReactions[emoji] ?? []);
-
-    if (usersForEmoji.contains(myId)) {
-      usersForEmoji.remove(myId);
-      if (usersForEmoji.isEmpty) {
-        existingReactions.remove(emoji);
-      } else {
-        existingReactions[emoji] = usersForEmoji;
-      }
-    } else {
-      usersForEmoji.add(myId);
-      existingReactions[emoji] = usersForEmoji;
-    }
-
-    final updatedMsg = msg.copyWith(reactions: existingReactions);
-    setState(() {
-      _chatMessages =
-          _chatMessages.map((m) => m.id == msg.id ? updatedMsg : m).toList();
-    });
-
-    try {
-      final repo = ref.read(groupRepositoryProvider);
-      await repo.sendReaction(
-        groupId: widget.group.id,
-        messageId: msg.id,
-        emoji: emoji,
-      );
-    } catch (_) {}
-  }
-
-  void _showReactionPicker(ChatMessageModel msg) {
-    const emojis = ['👍', '❤️', '🔥', '😂', '😮', '😢', '😡'];
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: context.appCard,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (context) {
-        return Padding(
-          padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: emojis.map((emoji) {
-              return InkWell(
-                onTap: () {
-                  Navigator.pop(context);
-                  _toggleReaction(msg, emoji);
-                },
-                borderRadius: BorderRadius.circular(24),
-                child: Padding(
-                  padding: const EdgeInsets.all(8.0),
-                  child: Text(emoji, style: TextStyle(fontSize: 28)),
-                ),
-              );
-            }).toList(),
-          ),
-        );
-      },
-    );
-  }
-
-  Future<void> _attachMedia() async {
-    final t = ref.read(appTranslationProvider);
-    final controller = TextEditingController();
-    final url = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: context.appCard,
-        title: Text(
-            t.tr('attach_image_chat', fallback: 'Anexar Imagem ao Chat'),
-            style: TextStyle(color: context.appTextPrimary)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              t.tr('attach_image_desc',
-                  fallback: 'Insira a URL da imagem ou captura de estudo:'),
-              style: TextStyle(color: context.appTextSecondary, fontSize: 13),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: controller,
-              style: TextStyle(color: context.appTextPrimary),
-              decoration: InputDecoration(
-                hintText: t.tr('image_url_hint',
-                    fallback: 'https://exemplo.com/estudo.jpg'),
-                hintStyle: TextStyle(color: context.appTextMuted),
-                filled: true,
-                fillColor: context.appSurface,
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(t.tr('cancel', fallback: 'Cancelar'),
-                style: TextStyle(color: context.appTextMuted)),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context, controller.text.trim()),
-            style:
-                ElevatedButton.styleFrom(backgroundColor: context.appPrimary),
-            child: Text(t.tr('send_photo', fallback: 'Enviar Foto'),
-                style:
-                    TextStyle(color: Theme.of(context).colorScheme.onPrimary)),
-          ),
-        ],
-      ),
-    );
-
-    if (url != null && url.isNotEmpty) {
-      final user = ref.read(authStateProvider).user;
-      final newMsg = ChatMessageModel(
-        id: DateTime.now().millisecondsSinceEpoch,
-        senderId: user?.id ?? 1,
-        senderName: user?.name ??
-            t.tr('you', fallback: trMsg('common_you', fallback: 'Você')),
-        studiconId: user?.studiconId ?? -1,
-        message: t.tr('photo', fallback: 'Foto'),
-        imageUrl: url,
-        type: 'image',
-        sentAt: DateTime.now(),
-      );
-
-      setState(() {
-        _chatMessages = [newMsg, ..._chatMessages];
-      });
-
-      await _sendWithRollback(
-        newMsg,
-        (repo) => repo.sendMessage(groupId: widget.group.id, imageUrl: url),
-      );
-    }
   }
 
   String _formatMs(int ms) {
@@ -562,22 +308,7 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
                 }
               },
             ),
-          if (isLeader)
-            IconButton(
-              icon: Icon(Icons.admin_panel_settings, color: context.appPrimary),
-              tooltip: t.tr('leader_menu', fallback: 'Menu do Líder'),
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (context) => GroupLeaderPanel(
-                      group: widget.group,
-                      members: _members,
-                    ),
-                  ),
-                );
-              },
-            )
-          else if (isMember)
+          if (isMember)
             IconButton(
               icon: const Icon(Icons.exit_to_app, color: AppColors.error),
               tooltip: t.tr('leave_group', fallback: 'Sair do Grupo'),
@@ -600,7 +331,6 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
           unselectedLabelColor: palette.textSecondary,
           tabs: [
             Tab(text: t.tr('studying_now', fallback: 'Estudando Agora')),
-            Tab(text: t.tr('group_chat', fallback: 'Chat do Grupo')),
             Tab(text: t.tr('group_ranking', fallback: 'Ranking do Grupo')),
           ],
         ),
@@ -613,221 +343,7 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
               ? const Center(child: CircularProgressIndicator())
               : _buildMembersGridTab(t),
 
-          // Tab 2: Group Chat
-          Column(
-            children: [
-              Expanded(
-                child: ListView.builder(
-                  padding: const EdgeInsets.all(20),
-                  reverse: true,
-                  itemCount: _chatMessages.length,
-                  itemBuilder: (context, index) {
-                    final msg = _chatMessages[index];
-                    final activeUser = ref.read(authStateProvider).user;
-                    final isMe =
-                        (activeUser != null && msg.senderId == activeUser.id) ||
-                            (activeUser != null &&
-                                msg.senderName == activeUser.name) ||
-                            (msg.senderName ==
-                                t.tr('you',
-                                    fallback:
-                                        trMsg('common_you', fallback: 'Você')));
-
-                    return Align(
-                      alignment:
-                          isMe ? Alignment.centerRight : Alignment.centerLeft,
-                      child: Column(
-                        crossAxisAlignment: isMe
-                            ? CrossAxisAlignment.end
-                            : CrossAxisAlignment.start,
-                        children: [
-                          GestureDetector(
-                            onSecondaryTap: () => _showReactionPicker(msg),
-                            onLongPress: () => _showReactionPicker(msg),
-                            child: Container(
-                              margin: const EdgeInsets.only(bottom: 4),
-                              padding: const EdgeInsets.all(12),
-                              constraints: const BoxConstraints(maxWidth: 400),
-                              decoration: BoxDecoration(
-                                color: isMe
-                                    ? context.appPrimary
-                                    : context.appSurface,
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  if (!isMe)
-                                    Text(
-                                      msg.senderName,
-                                      style: TextStyle(
-                                        color: context.appPrimary,
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                  if (msg.stickerUrl != null)
-                                    Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                          vertical: 4),
-                                      child: Image.network(
-                                        msg.stickerUrl!,
-                                        height: 100,
-                                        width: 100,
-                                        cacheWidth: 200,
-                                        fit: BoxFit.contain,
-                                        errorBuilder: (_, __, ___) =>
-                                            const Icon(Icons.extension,
-                                                color: Colors.white70),
-                                      ),
-                                    )
-                                  else if (msg.imageUrl != null)
-                                    Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                          vertical: 4),
-                                      child: ClipRRect(
-                                        borderRadius: BorderRadius.circular(8),
-                                        child: Image.network(
-                                          msg.imageUrl!,
-                                          height: 180,
-                                          cacheHeight: 360,
-                                          fit: BoxFit.cover,
-                                          errorBuilder: (_, __, ___) =>
-                                              const Icon(Icons.broken_image,
-                                                  color: Colors.white70),
-                                        ),
-                                      ),
-                                    )
-                                  else
-                                    Text(
-                                      msg.message,
-                                      style: TextStyle(
-                                          color: isMe
-                                              ? Theme.of(context)
-                                                  .colorScheme
-                                                  .onPrimary
-                                              : context.appTextPrimary),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ),
-
-                          // Timestamp straight from the API, previously dropped.
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: Text(
-                              DateFormat('dd/MM/yyyy HH:mm').format(msg.sentAt),
-                              style: TextStyle(
-                                  color: context.appTextMuted, fontSize: 10),
-                            ),
-                          ),
-
-                          // Reactions pill row
-                          if (msg.reactions.isNotEmpty)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 8),
-                              child: Wrap(
-                                spacing: 4,
-                                children: msg.reactions.entries.map((entry) {
-                                  final emoji = entry.key;
-                                  final count = entry.value.length;
-                                  final hasMine = activeUser != null &&
-                                      entry.value.contains(activeUser.id);
-                                  return InkWell(
-                                    onTap: () => _toggleReaction(msg, emoji),
-                                    borderRadius: BorderRadius.circular(12),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 6, vertical: 2),
-                                      decoration: BoxDecoration(
-                                        color: hasMine
-                                            ? context.appPrimary
-                                                .withValues(alpha: 0.3)
-                                            : context.appCard,
-                                        borderRadius: BorderRadius.circular(12),
-                                        border: Border.all(
-                                          color: hasMine
-                                              ? context.appPrimary
-                                              : context.appBorder,
-                                        ),
-                                      ),
-                                      child: Text(
-                                        '$emoji $count',
-                                        style: TextStyle(
-                                            fontSize: 11,
-                                            color: context.appTextPrimary),
-                                      ),
-                                    ),
-                                  );
-                                }).toList(),
-                              ),
-                            ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              ),
-              if (_showStickerPicker)
-                StickerPickerPanel(
-                  onStickerSelected: _sendSticker,
-                ),
-              Container(
-                padding: const EdgeInsets.all(16),
-                color: palette.surface,
-                child: Row(
-                  children: [
-                    IconButton(
-                      icon: Icon(Icons.attach_file_rounded,
-                          color: context.appTextSecondary),
-                      tooltip: t.tr('attach_image', fallback: 'Anexar Imagem'),
-                      onPressed: _attachMedia,
-                    ),
-                    IconButton(
-                      icon: Icon(
-                        Icons.emoji_emotions_outlined,
-                        color: _showStickerPicker
-                            ? context.appPrimary
-                            : context.appTextSecondary,
-                      ),
-                      tooltip: t.tr('stickers', fallback: 'Figurinhas'),
-                      onPressed: () {
-                        setState(
-                            () => _showStickerPicker = !_showStickerPicker);
-                      },
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextField(
-                        controller: _chatInputController,
-                        style: TextStyle(color: context.appTextPrimary),
-                        decoration: InputDecoration(
-                          hintText: t.tr('type_message',
-                              fallback: 'Digite sua mensagem...'),
-                          hintStyle: TextStyle(color: context.appTextMuted),
-                          filled: true,
-                          fillColor: palette.card,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(20),
-                            borderSide: BorderSide.none,
-                          ),
-                        ),
-                        onSubmitted: (_) => _sendMessage(),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton(
-                      icon: Icon(Icons.send_rounded, color: context.appPrimary),
-                      onPressed: _sendMessage,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-
-          // Tab 3: Group Rankings
+          // Tab 2: Group Rankings
           (() {
             final List<GroupMemberModel> rawFallback;
             if (_selectedGroupRankPeriod == 'day') {

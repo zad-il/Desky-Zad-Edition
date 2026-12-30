@@ -6,7 +6,6 @@ import '../../features/timer/focus_mode_notifier.dart';
 import '../../features/settings/settings_notifier.dart';
 import 'classic_top_tabs.dart';
 import 'classic_zoom.dart';
-import 'sidebar_nav.dart';
 
 class AppShell extends ConsumerWidget {
   final Widget child;
@@ -23,7 +22,6 @@ class AppShell extends ConsumerWidget {
     final focusState = ref.watch(focusModeProvider);
     final isFocusActive = focusState.isStrictFocus || focusState.isMiniPlayer;
     final classicZoom = ref.watch(settingsNotifierProvider.select((s) => s.classicYptLook));
-    final topTabs = ref.watch(settingsNotifierProvider.select((s) => s.classicTopTabs));
     final t = ref.watch(appTranslationProvider);
     final palette = context.palette;
 
@@ -31,30 +29,14 @@ class AppShell extends ConsumerWidget {
       backgroundColor: palette.background,
       body: Stack(
         children: [
-          if (topTabs)
-            Column(
-              children: [
-                if (!isFocusActive) ClassicTopTabs(currentRoute: currentRoute),
-                Expanded(
-                  child: classicZoom ? ClassicZoom(child: child) : child,
-                ),
-              ],
-            )
-          else
-            Row(
-              children: [
-                if (!isFocusActive) ...[
-                  SidebarNav(currentRoute: currentRoute),
-                  Container(
-                    width: 1,
-                    color: palette.border,
-                  ),
-                ],
-                Expanded(
-                  child: classicZoom ? ClassicZoom(child: child) : child,
-                ),
-              ],
-            ),
+          Column(
+            children: [
+              if (!isFocusActive) ClassicTopTabs(currentRoute: currentRoute),
+              Expanded(
+                child: classicZoom ? ClassicZoom(child: child) : child,
+              ),
+            ],
+          ),
 
           // Floating Exit Focus Button when in Focus Mode
           if (isFocusActive)

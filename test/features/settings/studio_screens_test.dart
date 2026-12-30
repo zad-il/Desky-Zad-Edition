@@ -9,7 +9,6 @@ void main() {
       '/': ThemeComponentIds.screenTimer,
       '/groups': ThemeComponentIds.screenGroups,
       '/ranks': ThemeComponentIds.screenRanks,
-      '/notifications': ThemeComponentIds.screenNotifications,
       '/profile': ThemeComponentIds.screenProfile,
       '/login': ThemeComponentIds.screenLogin,
     };

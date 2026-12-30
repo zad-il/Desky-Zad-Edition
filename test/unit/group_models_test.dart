@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:desky/data/models/group_model.dart';
 import 'package:desky/data/models/group_member_model.dart';
-import 'package:desky/data/models/chat_message_model.dart';
 
 void main() {
   group('Group Models Tests', () {
@@ -122,30 +121,6 @@ void main() {
       expect(member.sessionStartedAt, isNotNull);
       expect(member.sessionStartedAt!.toUtc(),
           equals(DateTime.utc(2026, 11, 18, 8, 0)));
-    });
-
-    test('ChatMessageModel parses message and reaction maps', () {
-      final json = {
-        'idx': 9001,
-        'uid': 101,
-        'nn': 'Lucas',
-        'st': 377,
-        'msg': 'Bora bater a meta de 6 horas hoje!',
-        'type': 'text',
-        'ca': 1700000000000,
-        'reactions': {
-          '🔥': [101, 102, 103],
-          '👏': [104],
-        },
-      };
-
-      final msg = ChatMessageModel.fromJson(json);
-      expect(msg.id, equals(9001));
-      expect(msg.senderId, equals(101));
-      expect(msg.senderName, equals('Lucas'));
-      expect(msg.message, equals('Bora bater a meta de 6 horas hoje!'));
-      expect(msg.reactions['🔥'], equals([101, 102, 103]));
-      expect(msg.reactions['👏'], equals([104]));
     });
   });
 }

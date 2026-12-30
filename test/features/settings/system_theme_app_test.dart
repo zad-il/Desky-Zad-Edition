@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:desky/core/localization/app_translation.dart';
 import 'package:desky/core/services/discord_rpc_service.dart';
-import 'package:desky/core/services/update_service.dart';
 import 'package:desky/core/theme/theme_palette.dart';
 import 'package:desky/data/repositories/auth_repository.dart';
 import 'package:desky/data/repositories/settings_repository.dart';
@@ -12,9 +11,7 @@ import 'package:desky/features/auth/auth_notifier.dart';
 import 'package:desky/features/settings/settings_notifier.dart';
 import 'package:desky/features/settings/theme_notifier.dart';
 import 'package:desky/features/timer/timer_notifier.dart';
-import 'package:desky/features/updates/models/update_model.dart';
 import 'package:desky/main.dart';
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -52,19 +49,6 @@ class _OfflineTimerNotifier extends TimerNotifier {
   }
 }
 
-class _OfflineUpdateService extends UpdateService {
-  @override
-  Future<AppRelease?> fetchLatestRelease({CancelToken? cancelToken}) async =>
-      null;
-
-  @override
-  Future<AppRelease?> fetchReleaseForChannel({
-    required bool betaChannel,
-    CancelToken? cancelToken,
-  }) async =>
-      null;
-}
-
 List<Override> _offlineOverrides(SharedPreferences prefs) {
   return [
     sharedPreferencesProvider.overrideWithValue(prefs),
@@ -74,7 +58,6 @@ List<Override> _offlineOverrides(SharedPreferences prefs) {
       (ref) => AppTranslationNotifier(ref)
         ..state = const AppTranslation(languageCode: 'pt'),
     ),
-    updateServiceProvider.overrideWithValue(_OfflineUpdateService()),
     discordRpcServiceProvider.overrideWith((ref) {
       // An empty client id is the service's existing no-op/offline path.
       final service = DiscordRpcService(clientId: '');

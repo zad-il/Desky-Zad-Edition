@@ -202,15 +202,6 @@ _PreviewContent _contentFor(String screenId) {
           _PreviewRow('3º • Carla', '14h 40m'),
         ],
       );
-    case ThemeComponentIds.screenNotifications:
-      return const _PreviewContent(
-        'Notificações',
-        subtitle: '2 não lidas',
-        rows: [
-          _PreviewRow('Nova conquista desbloqueada', 'agora'),
-          _PreviewRow('Seu grupo publicou um material', '2h'),
-        ],
-      );
     case ThemeComponentIds.screenProfile:
       return const _PreviewContent(
         'Perfil',
