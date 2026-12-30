@@ -668,13 +668,14 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                         ],
 
                         const SizedBox(height: 24),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            Text(t.tr('already_have_account', fallback: 'Já possui uma conta?'), style: TextStyle(color: context.appTextSecondary)),
+                            Text(t.tr('already_have_account', fallback: 'Already have an account?'), style: TextStyle(color: context.appTextSecondary)),
                             TextButton(
                               onPressed: () => Navigator.of(context).pop(),
-                              child: Text(t.tr('login', fallback: 'Entrar'), style: TextStyle(color: context.appPrimary, fontWeight: FontWeight.bold)),
+                              child: Text(t.tr('login', fallback: 'Log in'), style: TextStyle(color: context.appPrimary, fontWeight: FontWeight.bold)),
                             ),
                           ],
                         ),
