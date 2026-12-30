@@ -158,11 +158,11 @@ class _SubjectManagementDialogState
     ];
 
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxHeight: 160),
+      constraints: const BoxConstraints(maxHeight: 165),
       child: SingleChildScrollView(
         child: Wrap(
-          spacing: 8,
-          runSpacing: 8,
+          spacing: 7,
+          runSpacing: 7,
           children: paletteColors.map((c) {
             final color = ColorUtils.fromArgbInt(c);
             final isSel = selectedColor == c;
@@ -174,8 +174,8 @@ class _SubjectManagementDialogState
               onTap: () => onColorSelected(c),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 150),
-                width: 30,
-                height: 30,
+                width: 26,
+                height: 26,
                 decoration: BoxDecoration(
                   color: color,
                   shape: BoxShape.circle,
@@ -185,7 +185,7 @@ class _SubjectManagementDialogState
                   ),
                 ),
                 child: isSel
-                    ? Icon(Icons.check_rounded, color: checkColor, size: 16)
+                    ? Icon(Icons.check_rounded, color: checkColor, size: 14)
                     : null,
               ),
             );

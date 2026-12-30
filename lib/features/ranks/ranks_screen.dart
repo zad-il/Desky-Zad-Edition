@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_text_styles.dart';
-import '../../core/localization/app_translation.dart';
 import '../../data/repositories/rank_repository.dart';
 import '../auth/auth_notifier.dart';
 import 'widgets/study_calendar.dart';
@@ -64,20 +62,12 @@ class _RanksScreenState extends ConsumerState<RanksScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final t = ref.watch(appTranslationProvider);
     final palette = context.palette;
 
     return Scaffold(
       backgroundColor: palette.background,
-      appBar: AppBar(
-        title: Text(
-          t.tr('planner_calendar_tab', fallback: 'Calendar'),
-          style:
-              AppTextStyles.titleLarge.copyWith(color: context.appTextPrimary),
-        ),
-      ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(32),
+        padding: const EdgeInsets.all(24),
         child: Container(
           decoration: BoxDecoration(
             color: context.appSurface,

@@ -8,8 +8,21 @@ import 'package:desky/data/repositories/auth_repository.dart';
 import 'package:desky/features/auth/auth_notifier.dart';
 import 'package:desky/features/groups/groups_screen.dart';
 
+class _TrackingAuthNotifier extends AuthNotifier {
+  int refreshCalls = 0;
+
+  _TrackingAuthNotifier(UserModel user) : super(AuthRepository()) {
+    state = AuthState(user: user);
+  }
+
+  @override
+  Future<void> refreshUserGroups() async {
+    refreshCalls++;
+  }
+}
+
 void main() {
-  testWidgets('GroupsScreen renders only joined groups without Explore tab bar', (tester) async {
+  testWidgets('GroupsScreen renders joined groups without AppBar or manual refresh and auto-refreshes', (tester) async {
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() {
@@ -37,15 +50,15 @@ void main() {
       ],
     );
 
+    final authNotifier = _TrackingAuthNotifier(mockUser);
+
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           appTranslationProvider.overrideWith(
             (ref) => AppTranslationNotifier(ref)..state = const AppTranslation(languageCode: 'en'),
           ),
-          authStateProvider.overrideWith(
-            (ref) => AuthNotifier(AuthRepository())..state = const AuthState(user: mockUser),
-          ),
+          authStateProvider.overrideWith((ref) => authNotifier),
         ],
         child: MaterialApp(
           theme: ThemeData(splashFactory: InkRipple.splashFactory),
@@ -57,11 +70,12 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
-    expect(find.text('My Groups'), findsOneWidget);
+    expect(find.byType(AppBar), findsNothing);
     expect(find.byType(TabBar), findsNothing);
+    expect(find.byIcon(Icons.refresh), findsNothing);
     expect(find.text('Explore Groups'), findsNothing);
     expect(find.text('Meu Grupo Atual'), findsOneWidget);
     expect(find.text('Open'), findsOneWidget);
-    expect(find.byIcon(Icons.refresh), findsOneWidget);
+    expect(authNotifier.refreshCalls, equals(1));
   });
 }

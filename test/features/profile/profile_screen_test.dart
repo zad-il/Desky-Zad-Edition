@@ -88,5 +88,21 @@ void main() {
     expect(find.byType(DropdownButton<String>), findsOneWidget);
     expect(find.byType(DropdownButton<int>), findsOneWidget);
     expect(find.byType(SwitchListTile), findsOneWidget);
+
+    final fontDropdown = tester.widget<DropdownButton<String>>(
+      find.byType(DropdownButton<String>),
+    );
+    expect(fontDropdown.items?.length, equals(12));
+    expect(fontDropdown.menuMaxHeight, equals(320));
+    expect(fontDropdown.focusColor, equals(Colors.transparent));
+    expect(fontDropdown.focusNode?.canRequestFocus, isFalse);
+
+    await tester.tap(find.byType(DropdownButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Candara').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Candara'), findsWidgets);
+    expect(FocusManager.instance.primaryFocus?.hasPrimaryFocus ?? false, isFalse);
   });
 }

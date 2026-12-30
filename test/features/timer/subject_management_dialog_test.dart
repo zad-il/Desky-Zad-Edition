@@ -219,15 +219,15 @@ void main() {
     expect(find.text('2h 1m'), findsOneWidget);
   });
 
-  testWidgets('expanded color palette has >= 24 unique opaque colors and fits cleanly at 440x460', (tester) async {
+  testWidgets('expanded color palette has 48 unique opaque colors and fits cleanly at 440x460', (tester) async {
     final colors = ColorUtils.defaultSubjectColors;
-    expect(colors.length, greaterThanOrEqualTo(24));
+    expect(colors.length, equals(48));
     expect(colors.toSet().length, equals(colors.length));
     for (final c in colors) {
       expect((c >> 24) & 0xFF, equals(0xFF));
       final lum = ColorUtils.fromArgbInt(c).computeLuminance();
-      expect(lum, greaterThan(0.02));
-      expect(lum, lessThan(0.90));
+      expect(lum, greaterThan(0.03));
+      expect(lum, lessThan(0.85));
     }
 
     SubjectModel? updatedSubject;

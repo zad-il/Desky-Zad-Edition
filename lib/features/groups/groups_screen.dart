@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_text_styles.dart';
 import '../../core/localization/app_translation.dart';
 import '../../data/models/group_model.dart';
 import '../auth/auth_notifier.dart';
@@ -127,23 +126,6 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
 
     return Scaffold(
       backgroundColor: palette.background,
-      appBar: AppBar(
-        title: Text(
-          t.tr('my_groups', fallback: 'My Groups'),
-          style:
-              AppTextStyles.titleLarge.copyWith(color: context.appTextPrimary),
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            tooltip: t.tr('refresh', fallback: 'Refresh'),
-            onPressed: () {
-              ref.read(authStateProvider.notifier).refreshUserGroups();
-            },
-          ),
-          const SizedBox(width: 8),
-        ],
-      ),
       body: myGroups.isEmpty
           ? Center(
               child: Padding(
@@ -165,47 +147,40 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
                 ),
               ),
             )
-          : RefreshIndicator(
-              onRefresh: () async {
-                await ref.read(authStateProvider.notifier).refreshUserGroups();
-              },
-              // Drag a group to rearrange the list (saved on this device;
-              // the timer's group panel follows the same order).
-              child: ReorderableListView.builder(
-                key: const ValueKey('my-groups-list'),
-                padding: const EdgeInsets.all(24),
-                itemCount: myGroups.length,
-                buildDefaultDragHandles: false,
-                proxyDecorator: (child, _, __) => Material(
-                    color: Colors.transparent, elevation: 8, child: child),
-                onReorder: (from, to) => ref
-                    .read(groupOrderProvider.notifier)
-                    .move(myGroups, from, to),
-                itemBuilder: (context, index) {
-                  final group = myGroups[index];
-                  return ReorderableDelayedDragStartListener(
-                    key: ValueKey('my-group-${group.id}'),
-                    index: index,
-                    child: Row(
-                      children: [
-                        ReorderableDragStartListener(
-                          index: index,
-                          child: MouseRegion(
-                            cursor: SystemMouseCursors.grab,
-                            child: Padding(
-                              padding:
-                                  const EdgeInsets.only(right: 8, bottom: 12),
-                              child: Icon(Icons.drag_indicator_rounded,
-                                  color: palette.textMuted),
-                            ),
+          : ReorderableListView.builder(
+              key: const ValueKey('my-groups-list'),
+              padding: const EdgeInsets.all(24),
+              itemCount: myGroups.length,
+              buildDefaultDragHandles: false,
+              proxyDecorator: (child, _, __) => Material(
+                  color: Colors.transparent, elevation: 8, child: child),
+              onReorder: (from, to) => ref
+                  .read(groupOrderProvider.notifier)
+                  .move(myGroups, from, to),
+              itemBuilder: (context, index) {
+                final group = myGroups[index];
+                return ReorderableDelayedDragStartListener(
+                  key: ValueKey('my-group-${group.id}'),
+                  index: index,
+                  child: Row(
+                    children: [
+                      ReorderableDragStartListener(
+                        index: index,
+                        child: MouseRegion(
+                          cursor: SystemMouseCursors.grab,
+                          child: Padding(
+                            padding:
+                                const EdgeInsets.only(right: 8, bottom: 12),
+                            child: Icon(Icons.drag_indicator_rounded,
+                                color: palette.textMuted),
                           ),
                         ),
-                        Expanded(child: _buildGroupCard(group, t)),
-                      ],
-                    ),
-                  );
-                },
-              ),
+                      ),
+                      Expanded(child: _buildGroupCard(group, t)),
+                    ],
+                  ),
+                );
+              },
             ),
     );
   }

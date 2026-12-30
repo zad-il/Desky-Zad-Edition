@@ -647,30 +647,10 @@ class ProfileScreen extends ConsumerWidget {
                             style: TextStyle(
                                 color: context.appTextSecondary, fontSize: 12),
                           ),
-                          trailing: DropdownButton<String>(
+                          trailing: _FontPickerDropdown(
                             value: normalizeAppFont(appFont),
-                            dropdownColor: context.appSurface,
-                            style: TextStyle(
-                                color: context.appTextPrimary, fontSize: 14),
-                            underline: const SizedBox(),
-                            items: kAppFontOptions.map((option) {
-                              return DropdownMenuItem<String>(
-                                value: option.value,
-                                child: Text(
-                                  option.label,
-                                  style: TextStyle(
-                                    fontFamily: option.value.isEmpty
-                                        ? null
-                                        : option.value,
-                                  ),
-                                ),
-                              );
-                            }).toList(),
-                            onChanged: (val) {
-                              if (val != null) {
-                                settingsNotifier.setAppFont(val);
-                              }
-                            },
+                            onChanged: (val) =>
+                                settingsNotifier.setAppFont(val),
                           ),
                         ),
                         Divider(color: context.appBorder, height: 1),
@@ -953,6 +933,91 @@ class _ProfileTextDialogState extends State<_ProfileTextDialog> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _FontPickerDropdown extends StatefulWidget {
+  final String value;
+  final ValueChanged<String> onChanged;
+
+  const _FontPickerDropdown({
+    required this.value,
+    required this.onChanged,
+  });
+
+  @override
+  State<_FontPickerDropdown> createState() => _FontPickerDropdownState();
+}
+
+class _FontPickerDropdownState extends State<_FontPickerDropdown> {
+  final FocusNode _focusNode = FocusNode(canRequestFocus: false);
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final normalized = normalizeAppFont(widget.value);
+    return Container(
+      decoration: BoxDecoration(
+        color: context.appSurface,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: context.appBorder),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<String>(
+          value: normalized,
+          focusNode: _focusNode,
+          focusColor: Colors.transparent,
+          dropdownColor: context.appSurface,
+          borderRadius: BorderRadius.circular(12),
+          menuMaxHeight: 320,
+          itemHeight: 48,
+          iconEnabledColor: context.appTextSecondary,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+          style: TextStyle(color: context.appTextPrimary, fontSize: 14),
+          selectedItemBuilder: (context) => kAppFontOptions.map((option) {
+            return Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                option.label,
+                style: TextStyle(
+                  color: context.appTextPrimary,
+                  fontSize: 14,
+                  fontFamily: option.value.isEmpty ? null : option.value,
+                ),
+              ),
+            );
+          }).toList(),
+          items: kAppFontOptions.map((option) {
+            return DropdownMenuItem<String>(
+              value: option.value,
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                child: Text(
+                  option.label,
+                  style: TextStyle(
+                    color: context.appTextPrimary,
+                    fontSize: 14,
+                    fontFamily: option.value.isEmpty ? null : option.value,
+                  ),
+                ),
+              ),
+            );
+          }).toList(),
+          onChanged: (val) {
+            if (val != null) {
+              widget.onChanged(val);
+            }
+            FocusManager.instance.primaryFocus?.unfocus();
+          },
+        ),
+      ),
     );
   }
 }

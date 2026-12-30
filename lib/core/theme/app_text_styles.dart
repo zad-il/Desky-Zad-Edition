@@ -3,21 +3,36 @@ import 'app_colors.dart';
 
 /// Curated pre-installed Windows 10/11 fonts (zero bundled font files).
 const List<({String label, String value})> kAppFontOptions = [
+  // Sans-serif
   (label: 'System Default', value: ''),
   (label: 'Bahnschrift', value: 'Bahnschrift'),
   (label: 'Calibri', value: 'Calibri'),
+  (label: 'Candara', value: 'Candara'),
+  (label: 'Trebuchet MS', value: 'Trebuchet MS'),
+  (label: 'Tahoma', value: 'Tahoma'),
   (label: 'Verdana', value: 'Verdana'),
+  // Monospace
   (label: 'Consolas', value: 'Consolas'),
+  (label: 'Courier New', value: 'Courier New'),
+  // Serif
   (label: 'Georgia', value: 'Georgia'),
+  (label: 'Cambria', value: 'Cambria'),
+  (label: 'Palatino Linotype', value: 'Palatino Linotype'),
 ];
 
 const Set<String> _validAppFonts = {
   '',
   'Bahnschrift',
   'Calibri',
+  'Candara',
+  'Trebuchet MS',
+  'Tahoma',
   'Verdana',
   'Consolas',
+  'Courier New',
   'Georgia',
+  'Cambria',
+  'Palatino Linotype',
 };
 
 String normalizeAppFont(String? value) {

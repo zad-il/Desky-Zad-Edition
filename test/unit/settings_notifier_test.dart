@@ -1,4 +1,5 @@
 ﻿import 'package:flutter_test/flutter_test.dart';
+import 'package:desky/core/theme/app_text_styles.dart';
 import 'package:desky/data/models/country_model.dart';
 import 'package:desky/data/models/category_model.dart';
 import 'package:desky/data/repositories/settings_repository.dart';
@@ -95,9 +96,23 @@ void main() {
       await notifier.toggleShowRestTime(false);
       expect(notifier.state.showRestTime, isFalse);
 
+      expect(kAppFontOptions.length, equals(12));
+
       await notifier.setAppFont('Consolas');
       expect(notifier.state.appFont, 'Consolas');
       expect(mockRepo.savedAppFont, 'Consolas');
+
+      await notifier.setAppFont('Candara');
+      expect(notifier.state.appFont, 'Candara');
+      expect(mockRepo.savedAppFont, 'Candara');
+
+      await notifier.setAppFont('Courier New');
+      expect(notifier.state.appFont, 'Courier New');
+      expect(mockRepo.savedAppFont, 'Courier New');
+
+      await notifier.setAppFont('Palatino Linotype');
+      expect(notifier.state.appFont, 'Palatino Linotype');
+      expect(mockRepo.savedAppFont, 'Palatino Linotype');
 
       await notifier.setAppFont('InvalidFont');
       expect(notifier.state.appFont, '');

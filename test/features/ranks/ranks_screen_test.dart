@@ -79,7 +79,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
-    expect(find.text('Calendar'), findsOneWidget);
+    expect(find.byType(AppBar), findsNothing);
     expect(find.byType(TabBar), findsNothing);
     expect(find.byType(StudyCalendar), findsOneWidget);
     expect(find.text('2h 0m'), findsOneWidget);
