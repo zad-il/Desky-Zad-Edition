@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/localization/app_translation.dart';
 import '../../core/theme/theme_palette.dart';
@@ -11,14 +10,14 @@ class ClassicNavItemData {
   final String defaultTitle;
   final String route;
   final IconData fallbackIcon;
-  final String? svgAsset;
+  final IconData selectedIcon;
 
   const ClassicNavItemData({
     required this.keyName,
     required this.defaultTitle,
     required this.route,
     required this.fallbackIcon,
-    this.svgAsset,
+    required this.selectedIcon,
   });
 }
 
@@ -32,29 +31,31 @@ class ClassicTopTabs extends ConsumerWidget {
   static const List<ClassicNavItemData> items = [
     ClassicNavItemData(
       keyName: 'bottom_home',
-      defaultTitle: 'Cronômetro',
+      defaultTitle: 'Timer',
       route: '/home',
-      fallbackIcon: Icons.timer,
-      svgAsset: 'assets/icons/bottom_home_fill.svg',
+      fallbackIcon: Icons.timer_outlined,
+      selectedIcon: Icons.timer_rounded,
     ),
     ClassicNavItemData(
       keyName: 'bottom_group',
-      defaultTitle: 'Grupos',
+      defaultTitle: 'My groups',
       route: '/groups',
-      fallbackIcon: Icons.group,
-      svgAsset: 'assets/icons/bottom_group_fill.svg',
+      fallbackIcon: Icons.groups_outlined,
+      selectedIcon: Icons.groups_rounded,
     ),
     ClassicNavItemData(
       keyName: 'planner_calendar_tab',
       defaultTitle: 'Calendar',
       route: '/ranks',
       fallbackIcon: Icons.calendar_month_rounded,
+      selectedIcon: Icons.calendar_month_rounded,
     ),
     ClassicNavItemData(
       keyName: 'profile',
-      defaultTitle: 'Perfil',
+      defaultTitle: 'Profile',
       route: '/profile',
       fallbackIcon: Icons.person_outline,
+      selectedIcon: Icons.person_rounded,
     ),
   ];
 
@@ -133,15 +134,11 @@ class _TopTab extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (item.svgAsset != null)
-                  SvgPicture.asset(
-                    item.svgAsset!,
-                    width: 18,
-                    height: 18,
-                    colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
-                  )
-                else
-                  Icon(item.fallbackIcon, size: 18, color: color),
+                Icon(
+                  selected ? item.selectedIcon : item.fallbackIcon,
+                  size: 18,
+                  color: color,
+                ),
                 const SizedBox(width: 6),
                 Text(
                   label,

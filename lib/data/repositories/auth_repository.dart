@@ -22,7 +22,7 @@ class AuthRepository {
   AuthRepository({
     ApiClient? apiClient,
     FlutterSecureStorage? storage,
-  })  : _apiClient = apiClient ?? ApiClient(),
+  })  : _apiClient = apiClient ?? ApiClient.shared,
         _storage = storage ?? appSecureStorage;
 
   Future<SharedPreferences?> _preferencesOrNull() async {

@@ -6,6 +6,10 @@ import 'auth_interceptor.dart';
 import '../storage/secure_storage.dart';
 
 class ApiClient {
+  /// Shared default client reusing a single [Dio] connection pool and
+  /// interceptor chain across repositories.
+  static final ApiClient shared = ApiClient();
+
   final Dio dio;
 
   ApiClient({Dio? customDio, FlutterSecureStorage? storage})

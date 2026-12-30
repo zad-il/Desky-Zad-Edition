@@ -8,7 +8,7 @@ class GroupRepository {
   final ApiClient _apiClient;
 
   GroupRepository({ApiClient? apiClient})
-      : _apiClient = apiClient ?? ApiClient();
+      : _apiClient = apiClient ?? ApiClient.shared;
 
   /// Member list out of either response shape the group endpoints return.
   List<GroupMemberModel> _membersFrom(Object? data) {

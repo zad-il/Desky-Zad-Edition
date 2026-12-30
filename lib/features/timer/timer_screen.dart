@@ -31,13 +31,19 @@ class TimerScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final timerState = ref.watch(timerNotifierProvider);
+    final isRunning =
+        ref.watch(timerNotifierProvider.select((s) => s.isRunning));
+    final isPaused =
+        ref.watch(timerNotifierProvider.select((s) => s.isPaused));
+    final currentSubject =
+        ref.watch(timerNotifierProvider.select((s) => s.currentSubject));
+    final subjects =
+        ref.watch(timerNotifierProvider.select((s) => s.subjects));
     final notifier = ref.read(timerNotifierProvider.notifier);
     final t = ref.watch(appTranslationProvider);
     final palette = context.palette;
 
-    final currentSubjectColor =
-        timerState.currentSubject?.color ?? palette.primary;
+    final currentSubjectColor = currentSubject?.color ?? palette.primary;
 
     return Scaffold(
       backgroundColor: palette.background,
@@ -80,19 +86,27 @@ class TimerScreen extends ConsumerWidget {
                                 const SizedBox(height: 2),
                                 SizedBox(
                                   width: 120,
-                                  child: Text(
-                                    _formatTotalTime(timerState.todayTotalMs),
-                                    maxLines: 1,
-                                    softWrap: false,
-                                    overflow: TextOverflow.visible,
-                                    style: TextStyle(
-                                      fontSize: 20,
-                                      fontWeight: FontWeight.w800,
-                                      color: palette.textPrimary,
-                                      fontFeatures: const [
-                                        FontFeature.tabularFigures()
-                                      ],
-                                    ),
+                                  child: Consumer(
+                                    builder: (context, ref, _) {
+                                      final todaySeconds = ref.watch(
+                                        timerNotifierProvider.select(
+                                            (s) => s.todayTotalMs ~/ 1000),
+                                      );
+                                      return Text(
+                                        _formatTotalTime(todaySeconds * 1000),
+                                        maxLines: 1,
+                                        softWrap: false,
+                                        overflow: TextOverflow.visible,
+                                        style: TextStyle(
+                                          fontSize: 20,
+                                          fontWeight: FontWeight.w800,
+                                          color: palette.textPrimary,
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures()
+                                          ],
+                                        ),
+                                      );
+                                    },
                                   ),
                                 ),
                               ],
@@ -113,17 +127,19 @@ class TimerScreen extends ConsumerWidget {
                             // Subject Selector Badge
                             InkWell(
                               onTap: () {
+                                final liveState =
+                                    ref.read(timerNotifierProvider);
                                 final activeElapsed =
-                                    timerState.sessionElapsedMs -
-                                        timerState.lastSyncedSessionElapsedMs;
+                                    liveState.sessionElapsedMs -
+                                        liveState.lastSyncedSessionElapsedMs;
                                 SubjectManagementDialog.show(
                                   context,
-                                  subjects: timerState.subjects,
-                                  selectedSubject: timerState.currentSubject,
+                                  subjects: subjects,
+                                  selectedSubject: currentSubject,
                                   activeSubjectId:
-                                      (timerState.isRunning ||
-                                              timerState.isPaused)
-                                          ? timerState.currentSubject?.id
+                                      (liveState.isRunning ||
+                                              liveState.isPaused)
+                                          ? liveState.currentSubject?.id
                                           : null,
                                   activeElapsedMs:
                                       activeElapsed > 0 ? activeElapsed : 0,
@@ -168,7 +184,7 @@ class TimerScreen extends ConsumerWidget {
                                       constraints:
                                           const BoxConstraints(maxWidth: 220),
                                       child: Text(
-                                        timerState.currentSubject?.title ??
+                                        currentSubject?.title ??
                                             t.tr('timer_study_subject',
                                                 fallback: 'Select Subject'),
                                         maxLines: 1,
@@ -293,11 +309,18 @@ class TimerScreen extends ConsumerWidget {
                       children: [
                         FittedBox(
                           fit: BoxFit.scaleDown,
-                          child: TimerDisplay(
-                            elapsedMs: timerState.isPaused
-                                ? timerState.sessionRestMs
-                                : timerState.sessionElapsedMs,
-                            fontSize: 64,
+                          child: Consumer(
+                            builder: (context, ref, _) {
+                              final elapsedMs = ref.watch(
+                                timerNotifierProvider.select((s) => s.isPaused
+                                    ? s.sessionRestMs
+                                    : s.sessionElapsedMs),
+                              );
+                              return TimerDisplay(
+                                elapsedMs: elapsedMs,
+                                fontSize: 64,
+                              );
+                            },
                           ),
                         ),
                         // Fixed-height slot: the paused chip and the subject
@@ -306,7 +329,7 @@ class TimerScreen extends ConsumerWidget {
                         SizedBox(
                           height: 44,
                           child: Center(
-                            child: timerState.isPaused
+                            child: isPaused
                                 ? Container(
                                     padding: const EdgeInsets.symmetric(
                                         horizontal: 16, vertical: 6),
@@ -336,14 +359,14 @@ class TimerScreen extends ConsumerWidget {
                                       ],
                                     ),
                                   )
-                                : timerState.currentSubject != null
+                                : currentSubject != null
                                     // Bounded so a long name cannot push the
                                     // timer block wider than the window.
                                     ? ConstrainedBox(
                                         constraints:
                                             const BoxConstraints(maxWidth: 320),
                                         child: Text(
-                                          timerState.currentSubject!.title,
+                                          currentSubject.title,
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: TextStyle(
@@ -372,10 +395,9 @@ class TimerScreen extends ConsumerWidget {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            if (!timerState.isRunning &&
-                                !timerState.isPaused) ...[
+                            if (!isRunning && !isPaused) ...[
                               ElevatedButton.icon(
-                                onPressed: timerState.currentSubject == null
+                                onPressed: currentSubject == null
                                     ? null
                                     : () => notifier.startStudy(),
                                 style: ElevatedButton.styleFrom(
@@ -392,7 +414,7 @@ class TimerScreen extends ConsumerWidget {
                                 ),
                                 icon: Icon(
                                   Icons.play_arrow_rounded,
-                                  color: timerState.currentSubject == null
+                                  color: currentSubject == null
                                       ? context.appTextMuted
                                       : Theme.of(context).colorScheme.onPrimary,
                                   size: 28,
@@ -404,7 +426,7 @@ class TimerScreen extends ConsumerWidget {
                                   style: TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w800,
-                                    color: timerState.currentSubject == null
+                                    color: currentSubject == null
                                         ? context.appTextMuted
                                         : Theme.of(context)
                                             .colorScheme
@@ -413,7 +435,7 @@ class TimerScreen extends ConsumerWidget {
                                 ),
                               ),
                             ],
-                            if (timerState.isRunning) ...[
+                            if (isRunning) ...[
                               ElevatedButton.icon(
                                 onPressed: () => notifier.pauseStudy(),
                                 style: ElevatedButton.styleFrom(
@@ -454,7 +476,7 @@ class TimerScreen extends ConsumerWidget {
                                         fontWeight: FontWeight.w700)),
                               ),
                             ],
-                            if (timerState.isPaused) ...[
+                            if (isPaused) ...[
                               ElevatedButton.icon(
                                 onPressed: () => notifier.startStudy(),
                                 style: ElevatedButton.styleFrom(

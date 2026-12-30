@@ -14,7 +14,7 @@ class SettingsRepository {
   SettingsRepository({
     ApiClient? apiClient,
     SharedPreferences? prefs,
-  })  : _apiClient = apiClient ?? ApiClient(),
+  })  : _apiClient = apiClient ?? ApiClient.shared,
         _prefs = prefs;
 
   static const String keyCountryId = 'selected_country_id';

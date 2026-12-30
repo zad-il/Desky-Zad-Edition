@@ -4,7 +4,7 @@ class RankRepository {
   final ApiClient _apiClient;
 
   RankRepository({ApiClient? apiClient})
-      : _apiClient = apiClient ?? ApiClient();
+      : _apiClient = apiClient ?? ApiClient.shared;
 
   /// Study milliseconds per day ('yyyy-MM-dd') for any date range.
   Future<Map<String, int>> fetchDailyStudyMs({

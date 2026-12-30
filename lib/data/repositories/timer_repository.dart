@@ -7,7 +7,7 @@ class TimerRepository {
   final ApiClient _apiClient;
 
   TimerRepository({ApiClient? apiClient})
-      : _apiClient = apiClient ?? ApiClient();
+      : _apiClient = apiClient ?? ApiClient.shared;
 
   Future<bool> startStudy({
     required String subjectTitle,

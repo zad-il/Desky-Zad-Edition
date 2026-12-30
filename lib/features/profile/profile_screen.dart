@@ -99,7 +99,6 @@ class ProfileScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final authState = ref.watch(authStateProvider);
-    final timerState = ref.watch(timerNotifierProvider);
     final t = ref.watch(appTranslationProvider);
     final user = authState.user;
     final activeTheme = ref.watch(themeNotifierProvider);
@@ -432,12 +431,20 @@ class ProfileScreen extends ConsumerWidget {
                       children: [
                         Icon(Icons.timer, color: activeTheme.primary, size: 28),
                         const SizedBox(height: 8),
-                        Text(
-                          _formatHours(timerState.todayTotalMs),
-                          style: TextStyle(
-                              color: context.appTextPrimary,
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold),
+                        Consumer(
+                          builder: (context, ref, _) {
+                            final todayMinutes = ref.watch(
+                              timerNotifierProvider
+                                  .select((s) => s.todayTotalMs ~/ 60000),
+                            );
+                            return Text(
+                              _formatHours(todayMinutes * 60000),
+                              style: TextStyle(
+                                  color: context.appTextPrimary,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.bold),
+                            );
+                          },
                         ),
                         const SizedBox(height: 4),
                         Text(
@@ -463,12 +470,20 @@ class ProfileScreen extends ConsumerWidget {
                         const Icon(Icons.book_rounded,
                             color: AppColors.success, size: 28),
                         const SizedBox(height: 8),
-                        Text(
-                          '${timerState.subjects.length}',
-                          style: TextStyle(
-                              color: context.appTextPrimary,
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold),
+                        Consumer(
+                          builder: (context, ref, _) {
+                            final subjectCount = ref.watch(
+                              timerNotifierProvider
+                                  .select((s) => s.subjects.length),
+                            );
+                            return Text(
+                              '$subjectCount',
+                              style: TextStyle(
+                                  color: context.appTextPrimary,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.bold),
+                            );
+                          },
                         ),
                         const SizedBox(height: 4),
                         Text(t.tr('subjects', fallback: 'Matérias'),

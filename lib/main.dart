@@ -24,9 +24,9 @@ import 'features/timer/timer_notifier.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // Keep decoded images bounded (default is 100 MB): the app shows many small
-  // avatars, so a smaller cache keeps the desktop footprint low.
-  PaintingBinding.instance.imageCache.maximumSizeBytes = 48 << 20;
+  // Keep decoded images tightly bounded (default is 100 MB / 1000 images).
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 16 << 20;
+  PaintingBinding.instance.imageCache.maximumSize = 80;
   // Uncaught errors go, redacted and size-bounded, to crash.log in the app
   // support folder.
   await CrashLog.install();
@@ -276,9 +276,22 @@ class _DeskyAppState extends ConsumerState<DeskyApp>
     await _handleAppExit();
   }
 
+  void _trimImageCache() {
+    PaintingBinding.instance.imageCache.clear();
+    PaintingBinding.instance.imageCache.clearLiveImages();
+  }
+
+  @override
+  void onWindowMinimize() {
+    _trimImageCache();
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
+    if (state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused) {
+      _trimImageCache();
+    } else if (state == AppLifecycleState.resumed) {
       try {
         ref.read(timerNotifierProvider.notifier).reconcileWithServer();
       } catch (_) {}

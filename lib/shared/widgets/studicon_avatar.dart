@@ -18,18 +18,20 @@ class StudiconAvatar extends StatelessWidget {
     this.customAvatarUrl,
   });
 
-  Widget _buildFallbackAsset(String fallbackAsset) {
+  Widget _buildFallbackAsset(String fallbackAsset, int cachePx) {
     return Image.asset(
       fallbackAsset,
       width: size,
       height: size,
+      cacheWidth: cachePx,
+      cacheHeight: cachePx,
       fit: BoxFit.contain,
     );
   }
 
   Widget _buildStudiconOrDefault(int cachePx, String fallbackAsset) {
     if (studiconId <= 0 || studiconId == -1) {
-      return _buildFallbackAsset(fallbackAsset);
+      return _buildFallbackAsset(fallbackAsset, cachePx);
     }
 
     final primaryUrl = CdnResolver.studiconUrl(studiconId, pose);
@@ -39,6 +41,7 @@ class StudiconAvatar extends StatelessWidget {
         key: ValueKey(primaryUrl),
         imageUrl: primaryUrl,
         memCacheWidth: cachePx,
+        memCacheHeight: cachePx,
         width: size,
         height: size,
         fit: BoxFit.contain,
@@ -54,17 +57,17 @@ class StudiconAvatar extends StatelessWidget {
           ),
         ),
         errorWidget: (context, url, error) =>
-            _buildFallbackAsset(fallbackAsset),
+            _buildFallbackAsset(fallbackAsset, cachePx),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    // Decode at the size it is drawn, not the CDN's full resolution: group
-    // grids show dozens of these and full-size bitmaps add up quickly.
+    // Decode at the size it is drawn (capped at 192px): group grids show
+    // dozens of avatars and full-size bitmaps add up quickly.
     final cachePx =
-        (size * MediaQuery.devicePixelRatioOf(context)).round().clamp(1, 1024);
+        (size * MediaQuery.devicePixelRatioOf(context)).round().clamp(1, 192);
     final fallbackAsset = CdnResolver.defaultStudiconAsset(
       pose,
       isStudying: isStudying,
@@ -77,6 +80,7 @@ class StudiconAvatar extends StatelessWidget {
           key: ValueKey(customUrl),
           imageUrl: customUrl,
           memCacheWidth: cachePx,
+          memCacheHeight: cachePx,
           width: size,
           height: size,
           fit: BoxFit.cover,

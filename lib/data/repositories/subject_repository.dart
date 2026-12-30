@@ -27,7 +27,7 @@ class SubjectRepository {
   static const String keyCachedSubjects = 'cached_subjects_data';
 
   SubjectRepository({ApiClient? apiClient})
-      : _apiClient = apiClient ?? ApiClient();
+      : _apiClient = apiClient ?? ApiClient.shared;
 
   Future<void> cacheSubjects(List<SubjectModel> subjects) async {
     try {
