@@ -25,7 +25,7 @@ class AuthInterceptor extends Interceptor {
     if (token != null && token.isNotEmpty) {
       options.headers['Authorization'] = '${ApiConstants.jwtPrefix}$token';
     } else {
-      options.headers['Authorization'] = 'JWT';
+      options.headers.remove('Authorization');
     }
 
     return handler.next(options);

@@ -18,7 +18,7 @@ void main() {
       ProviderScope(
         overrides: [
           appTranslationProvider.overrideWith(
-            (ref) => AppTranslationNotifier(ref)..state = const AppTranslation(languageCode: 'pt'),
+            (ref) => AppTranslationNotifier(ref)..state = const AppTranslation(languageCode: 'en'),
           ),
           focusModeProvider.overrideWith((ref) => FocusModeNotifier()),
         ],
@@ -35,7 +35,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Timer Screen Body'), findsOneWidget);
-    expect(find.text('Sair do Foco'), findsNothing);
+    expect(find.text('Exit Focus'), findsNothing);
   });
 
   testWidgets('AppShell hides sidebar and shows exit button in strict focus mode', (tester) async {
@@ -53,7 +53,7 @@ void main() {
       ProviderScope(
         overrides: [
           appTranslationProvider.overrideWith(
-            (ref) => AppTranslationNotifier(ref)..state = const AppTranslation(languageCode: 'pt'),
+            (ref) => AppTranslationNotifier(ref)..state = const AppTranslation(languageCode: 'en'),
           ),
           focusModeProvider.overrideWith((ref) => focusNotifier),
         ],
@@ -70,6 +70,6 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Timer Screen Body'), findsOneWidget);
-    expect(find.text('Sair do Foco'), findsOneWidget);
+    expect(find.text('Exit Focus'), findsOneWidget);
   });
 }

@@ -52,7 +52,6 @@ Map<String, int> _filter(
 class _FakeSettingsNotifier extends SettingsNotifier {
   _FakeSettingsNotifier() : super(SettingsRepository()) {
     state = const SettingsState(
-      selectedLanguage: 'pt',
       selectedCountry: _country,
     );
   }
@@ -167,7 +166,7 @@ Future<void> _pumpStatsTab(
         ),
         appTranslationProvider.overrideWith(
           (ref) => AppTranslationNotifier(ref)
-            ..state = const AppTranslation(languageCode: 'pt'),
+            ..state = const AppTranslation(languageCode: 'en'),
         ),
         authStateProvider.overrideWith(
           (ref) => AuthNotifier(AuthRepository())
@@ -207,7 +206,7 @@ void main() {
     expect(find.textContaining('2h'), findsWidgets);
 
     final derivedBefore = repo.dailyRanges.length;
-    await tester.tap(find.text('Mês passado'));
+    await tester.tap(find.text('Last month'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
@@ -261,7 +260,7 @@ void main() {
       find.byKey(const ValueKey('stats-month-loading')),
       findsOneWidget,
     );
-    expect(find.text('Nenhum dia com estudo neste trimestre.'), findsNothing);
+    expect(find.text('No study days this quarter.'), findsNothing);
 
     repo.completer!.complete(const {});
     await tester.pump();

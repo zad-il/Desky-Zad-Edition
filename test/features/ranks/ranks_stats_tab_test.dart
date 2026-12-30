@@ -45,7 +45,7 @@ class _FakeRankRepository extends RankRepository {
 
 class _FakeSettingsNotifier extends SettingsNotifier {
   _FakeSettingsNotifier(CountryModel country) : super(SettingsRepository()) {
-    state = SettingsState(selectedLanguage: 'pt', selectedCountry: country);
+    state = SettingsState(selectedCountry: country);
   }
 
   @override
@@ -83,7 +83,7 @@ Future<void> _pumpScreen(WidgetTester tester, _FakeRankRepository repository) as
     ProviderScope(
       overrides: [
         appTranslationProvider.overrideWith(
-          (ref) => AppTranslationNotifier(ref)..state = const AppTranslation(languageCode: 'pt'),
+          (ref) => AppTranslationNotifier(ref)..state = const AppTranslation(languageCode: 'en'),
         ),
         rankRepositoryProvider.overrideWithValue(repository),
         settingsNotifierProvider.overrideWith((ref) => _FakeSettingsNotifier(_country)),

@@ -79,10 +79,9 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   Future<void> _loadCategories(int countryId) async {
     setState(() => _isLoadingCategories = true);
     final settingsRepo = ref.read(settingsRepositoryProvider);
-    final lang = ref.read(settingsNotifierProvider).selectedLanguage;
     final categories = await settingsRepo.fetchCategoriesByCountry(
       countryId: countryId,
-      language: lang.isNotEmpty ? lang : 'pt',
+      language: 'en',
     );
     if (mounted) {
       setState(() {
@@ -304,8 +303,6 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                           ? t.tr('complete_profile', fallback: 'Complete seu Perfil')
                           : t.tr('sign_up_title', fallback: 'Crie sua Conta'),
                       style: TextStyle(
-                        fontFamily: AppTextStyles.fontDisplay,
-                        fontFamilyFallback: AppTextStyles.fontFallbacks,
                         fontSize: 34,
                         fontWeight: FontWeight.w800,
                         color: context.appTextPrimary,

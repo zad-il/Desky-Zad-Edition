@@ -96,78 +96,32 @@ void main() {
     });
   });
 
-  group('AppTranslation Fallbacks & 5 Items Validation', () {
-    test('Item 1: profile translation returns only Perfil/Profile and never Perfil do grupo', () {
-      const translationPt = AppTranslation(languageCode: 'pt', translations: {});
+  group('AppTranslation Fallbacks & English-Only Validation', () {
+    test('Item 1: profile translation returns Profile', () {
       const translationEn = AppTranslation(languageCode: 'en', translations: {});
-      const translationKo = AppTranslation(languageCode: 'ko', translations: {});
-
-      expect(translationPt.tr('profile'), equals('Perfil'));
       expect(translationEn.tr('profile'), equals('Profile'));
-      expect(translationKo.tr('profile'), equals('프로필'));
-      expect(translationPt.tr('profile'), isNot(contains('grupo')));
     });
 
-    test('Item 2: Planner, Timetable and Days of Week translate across locales', () {
-      const translationPt = AppTranslation(languageCode: 'pt', translations: {});
+    test('Item 2: Planner, Timetable and Days of Week resolve in English', () {
       const translationEn = AppTranslation(languageCode: 'en', translations: {});
-      const translationEs = AppTranslation(languageCode: 'es', translations: {});
-
-      expect(translationPt.tr('planner'), equals('Planner'));
       expect(translationEn.tr('planner'), equals('Planner'));
-      expect(translationPt.tr('timetable'), equals('Grade Horária'));
       expect(translationEn.tr('timetable'), equals('Timetable'));
-      expect(translationEs.tr('timetable'), equals('Horario'));
-
-      // A aba do Planner deixou de se chamar "Grade Horária": "Planejamento"
-      // seria redundante dentro do proprio Planner, entao a aba e o calendario.
-      // O titulo interno da grade continua usando 'timetable'.
-      expect(translationPt.tr('planner_calendar_tab'), equals('Calendário'));
       expect(translationEn.tr('planner_calendar_tab'), equals('Calendar'));
-      expect(translationEs.tr('planner_calendar_tab'), equals('Calendario'));
-      expect(
-        const AppTranslation(languageCode: 'fr', translations: {})
-            .tr('planner_calendar_tab'),
-        equals('Calendrier'),
-      );
-      expect(
-        const AppTranslation(languageCode: 'ja', translations: {})
-            .tr('planner_calendar_tab'),
-        equals('カレンダー'),
-      );
-
-      expect(translationPt.tr('monday'), equals('Segunda-feira'));
       expect(translationEn.tr('monday'), equals('Monday'));
-      expect(translationEs.tr('monday'), equals('Lunes'));
     });
 
-    test('Item 3: Groups, Explore and Members translate across locales', () {
-      const translationPt = AppTranslation(languageCode: 'pt', translations: {});
+    test('Item 3: Groups, Explore and Members resolve in English', () {
       const translationEn = AppTranslation(languageCode: 'en', translations: {});
-
-      expect(translationPt.tr('my_groups'), equals('Meus Grupos'));
       expect(translationEn.tr('my_groups'), equals('My Groups'));
-      expect(translationPt.tr('explore'), equals('Explorar Grupos'));
       expect(translationEn.tr('explore'), equals('Explore Groups'));
-      expect(translationPt.tr('members'), equals('membros'));
       expect(translationEn.tr('members'), equals('members'));
     });
 
-    test('Item 4: Timer, Today Total and Pomodoro phases translate across locales', () {
-      const translationPt = AppTranslation(languageCode: 'pt', translations: {});
+    test('Item 4: Timer, Today Total and Focus keys resolve in English', () {
       const translationEn = AppTranslation(languageCode: 'en', translations: {});
-      const translationKo = AppTranslation(languageCode: 'ko', translations: {});
-
-      expect(translationPt.tr('timer'), equals('Cronômetro'));
       expect(translationEn.tr('timer'), equals('Timer'));
-      expect(translationKo.tr('timer'), equals('타이머'));
-
-      expect(translationPt.tr('today_total_study_time'), equals('Tempo Total de Hoje'));
       expect(translationEn.tr('today_total_study_time'), equals('Total Time Today'));
-
-      expect(translationPt.tr('focus'), equals('Foco'));
       expect(translationEn.tr('focus'), equals('Focus'));
-      expect(translationPt.tr('short_break'), equals('Pausa Curta'));
       expect(translationEn.tr('short_break'), equals('Short Break'));
     });
   });

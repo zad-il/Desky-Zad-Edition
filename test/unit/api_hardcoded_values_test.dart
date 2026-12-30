@@ -5,7 +5,6 @@ import 'package:desky/core/api/api_client.dart';
 import 'package:desky/core/constants/api_constants.dart';
 import 'package:desky/data/repositories/group_repository.dart';
 import 'package:desky/data/repositories/rank_repository.dart';
-import 'package:desky/data/repositories/timer_repository.dart';
 import 'package:desky/data/repositories/subject_repository.dart';
 import 'package:desky/data/repositories/auth_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -114,41 +113,6 @@ void main() {
       expect(requestedUri, contains('categoryID=7'));
       expect(requestedUri, contains('type=week'));
       expect(requestedUri, contains('page=2'));
-    });
-
-    test(
-        'TimerRepository.logManualStudy sends dynamic language and deviceModel',
-        () async {
-      Map<String, dynamic>? postedData;
-      final dio = Dio();
-      dio.httpClientAdapter = MockAdapter((options) {
-        postedData = options.data is Map<String, dynamic>
-            ? options.data as Map<String, dynamic>
-            : jsonDecode(options.data.toString()) as Map<String, dynamic>;
-        return {
-          'status': 200,
-          'data': {'s': true}
-        };
-      });
-
-      final apiClient = ApiClient(customDio: dio);
-      final repo = TimerRepository(apiClient: apiClient);
-      final start = DateTime(2026, 8, 16, 10, 0);
-      final stop = DateTime(2026, 8, 16, 11, 0);
-
-      await repo.logManualStudy(
-        subjectId: 101,
-        subjectTitle: 'Cálculo',
-        startAt: start,
-        stopAt: stop,
-        language: 'en',
-        deviceModel: 'MacBook',
-      );
-
-      expect(postedData?['language'], equals('en'));
-      expect(postedData?['deviceModel'], equals('MacBook'));
-      expect(postedData?['subject_id'], equals(101));
-      expect(postedData?['study_ms'], equals(3600000));
     });
 
     test(

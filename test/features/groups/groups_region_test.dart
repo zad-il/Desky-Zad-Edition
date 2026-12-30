@@ -44,7 +44,7 @@ class _FakeGroupRepository extends GroupRepository {
 
 class _FakeSettingsNotifier extends SettingsNotifier {
   _FakeSettingsNotifier(CountryModel country) : super(SettingsRepository()) {
-    state = SettingsState(selectedLanguage: 'pt', selectedCountry: country);
+    state = SettingsState(selectedCountry: country);
   }
 
   @override
@@ -81,7 +81,7 @@ Future<void> _pumpGroups(WidgetTester tester, _FakeGroupRepository repository) a
         groupRepoProvider.overrideWithValue(repository),
         settingsNotifierProvider.overrideWith((ref) => _FakeSettingsNotifier(_country)),
         appTranslationProvider.overrideWith(
-          (ref) => AppTranslationNotifier(ref)..state = const AppTranslation(languageCode: 'pt'),
+          (ref) => AppTranslationNotifier(ref)..state = const AppTranslation(languageCode: 'en'),
         ),
         authStateProvider.overrideWith(
           (ref) => AuthNotifier(AuthRepository())..state = const AuthState(user: _user),
@@ -97,7 +97,7 @@ Future<void> _pumpGroups(WidgetTester tester, _FakeGroupRepository repository) a
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 400));
 
-  await tester.tap(find.text('Explorar Grupos'));
+  await tester.tap(find.text('Explore Groups'));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 400));
 }
@@ -116,7 +116,7 @@ void main() {
     await _pumpGroups(tester, repository);
 
     await tester.enterText(find.byType(TextField), 'physics');
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Buscar'));
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Search'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
@@ -130,6 +130,6 @@ void main() {
     // No silent fallback: the user is told which region was searched and gets
     // an explicit action instead of the app quietly widening the search.
     expect(find.textContaining(_country.formattedName), findsWidgets);
-    expect(find.text('Ver grupos de outra região'), findsOneWidget);
+    expect(find.text('See groups from another region'), findsOneWidget);
   });
 }

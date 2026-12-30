@@ -56,7 +56,7 @@ void main() {
 
   Override mockTranslationOverride() {
     return appTranslationProvider.overrideWith(
-      (ref) => AppTranslationNotifier(ref)..state = const AppTranslation(languageCode: 'pt'),
+      (ref) => AppTranslationNotifier(ref)..state = const AppTranslation(languageCode: 'en'),
     );
   }
 
@@ -287,25 +287,25 @@ void main() {
       await tester.pump();
 
       // TimerScreen is visible and running
-      expect(find.text('PAUSAR'), findsOneWidget);
-      expect(find.text('PARAR'), findsOneWidget);
-      expect(find.text('INICIAR'), findsNothing);
+      expect(find.text('PAUSE'), findsOneWidget);
+      expect(find.text('STOP'), findsOneWidget);
+      expect(find.text('START'), findsNothing);
 
       // Switch to Groups tab
       await tester.tap(find.text('Groups Tab'));
       await tester.pumpAndSettle();
 
       expect(find.text('Groups Screen'), findsOneWidget);
-      expect(find.text('PAUSAR'), findsNothing);
+      expect(find.text('PAUSE'), findsNothing);
 
       // Switch back to Home tab
       await tester.tap(find.text('Home Tab'));
       await tester.pumpAndSettle();
 
       // Verify TimerScreen is back and still running!
-      expect(find.text('PAUSAR'), findsOneWidget);
-      expect(find.text('PARAR'), findsOneWidget);
-      expect(find.text('INICIAR'), findsNothing);
+      expect(find.text('PAUSE'), findsOneWidget);
+      expect(find.text('STOP'), findsOneWidget);
+      expect(find.text('START'), findsNothing);
       expect(container.read(timerNotifierProvider).isRunning, isTrue);
 
       // Stop study, unmount widgets, and dispose container cleanly so no periodic timers remain pending

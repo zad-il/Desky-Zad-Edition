@@ -12,16 +12,11 @@ class MockSettingsRepository extends SettingsRepository {
     timezone: 'America/Sao_Paulo',
     continent: 'South America',
   );
-  String savedLanguage = 'pt';
   int savedDayResetHour = 5;
   bool savedShowRestTime = true;
-  bool savedSoundEffects = true;
 
   @override
   Future<CountryModel> getSavedCountry() async => savedCountry;
-
-  @override
-  Future<String> getSavedLanguage() async => savedLanguage;
 
   @override
   Future<int> getDayResetHour() async => savedDayResetHour;
@@ -30,22 +25,13 @@ class MockSettingsRepository extends SettingsRepository {
   Future<bool> getShowRestTime() async => savedShowRestTime;
 
   @override
-  Future<bool> getSoundEffects() async => savedSoundEffects;
-
-  @override
   Future<void> saveCountry(CountryModel country) async => savedCountry = country;
-
-  @override
-  Future<void> saveLanguage(String languageCode) async => savedLanguage = languageCode;
 
   @override
   Future<void> saveDayResetHour(int hour) async => savedDayResetHour = hour;
 
   @override
   Future<void> saveShowRestTime(bool value) async => savedShowRestTime = value;
-
-  @override
-  Future<void> saveSoundEffects(bool value) async => savedSoundEffects = value;
 
   @override
   Future<List<CountryModel>> fetchCountries() async => [
@@ -93,13 +79,6 @@ void main() {
 
       expect(notifier.state.selectedCountry.id, equals(231));
       expect(mockRepo.savedCountry.id, equals(231));
-    });
-
-    test('selectLanguage saves language and updates state', () async {
-      await notifier.selectLanguage('en');
-
-      expect(notifier.state.selectedLanguage, equals('en'));
-      expect(mockRepo.savedLanguage, equals('en'));
     });
 
     test('setDayResetHour and toggle preferences', () async {

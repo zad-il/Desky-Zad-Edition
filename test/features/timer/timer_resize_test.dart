@@ -51,7 +51,7 @@ void main() {
             timerNotifierProvider.overrideWith((ref) => notifier),
             appTranslationProvider.overrideWith(
               (ref) => AppTranslationNotifier(ref)
-                ..state = const AppTranslation(languageCode: 'pt'),
+                ..state = const AppTranslation(languageCode: 'en'),
             ),
           ],
           child: const MaterialApp(home: TimerScreen()),
@@ -109,7 +109,7 @@ void main() {
           timerNotifierProvider.overrideWith((ref) => notifier),
           appTranslationProvider.overrideWith(
             (ref) => AppTranslationNotifier(ref)
-              ..state = const AppTranslation(languageCode: 'pt'),
+              ..state = const AppTranslation(languageCode: 'en'),
           ),
         ],
         child: const MaterialApp(

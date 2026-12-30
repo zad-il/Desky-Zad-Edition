@@ -73,7 +73,7 @@ void main() {
         overrides: [
           groupRepoProvider.overrideWithValue(fakeRepo),
           appTranslationProvider.overrideWith(
-            (ref) => AppTranslationNotifier(ref)..state = const AppTranslation(languageCode: 'pt'),
+            (ref) => AppTranslationNotifier(ref)..state = const AppTranslation(languageCode: 'en'),
           ),
           authStateProvider.overrideWith(
             (ref) => AuthNotifier(AuthRepository())..state = AuthState(user: mockUser),
@@ -92,7 +92,7 @@ void main() {
     expect(find.text('Meu Grupo Atual'), findsOneWidget);
 
     // Tap on Explore tab
-    await tester.tap(find.text('Explorar Grupos'));
+    await tester.tap(find.text('Explore Groups'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 

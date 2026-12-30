@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../features/settings/settings_notifier.dart';
 
 class AppTranslation {
   /// Last translation loaded by the app.
@@ -8424,70 +8423,45 @@ class AppTranslation {
     return val!;
   }
 
-  /// Resolves a fallback entry, never returning Portuguese to a locale that is
-  /// not Portuguese. English is the neutral fallback used by YPT dictionaries.
+  /// Resolves a fallback entry strictly in English.
   String? _fallbackFor(String key) {
     final fallbackMap = _coreFallbackTranslations[key.toLowerCase()];
     if (fallbackMap == null) return null;
-
-    final lang = languageCode.toLowerCase();
-    if (lang == 'pt' || lang.startsWith('pt-')) {
-      return fallbackMap[lang] ?? fallbackMap['pt'] ?? fallbackMap['en'];
-    }
-    return fallbackMap[lang] ?? fallbackMap['en'];
+    return fallbackMap['en'];
   }
 
-  static String normalizeCode(String code) {
-    final lower = code.toLowerCase().replaceAll('_', '-');
-    if (lower == 'zh-hans' || lower == 'zh-cn' || lower == 'zh') return 'zh-CN';
-    if (lower == 'zh-hant' || lower == 'zh-tw' || lower == 'zh-hk') return 'zh-TW';
-    return lower;
-  }
+  static String normalizeCode(String code) => 'en';
 
-  static Future<AppTranslation> load(String languageCode) async {
-    final norm = normalizeCode(languageCode);
+  static Future<AppTranslation> load([String languageCode = 'en']) async {
     Map<String, String> map = {};
 
     try {
-      final jsonStr = await rootBundle.loadString('assets/translations/$norm.json');
+      final jsonStr = await rootBundle.loadString('assets/translations/en.json');
       final dynamic decoded = json.decode(jsonStr);
       if (decoded is Map<String, dynamic>) {
         map = decoded.map((k, v) => MapEntry(k, v.toString()));
       }
-    } catch (_) {
-      final fallbackCode = norm.toLowerCase().startsWith('pt') ? 'pt' : 'en';
-      try {
-        final fallbackJson = await rootBundle.loadString('assets/translations/$fallbackCode.json');
-        final dynamic decoded = json.decode(fallbackJson);
-        if (decoded is Map<String, dynamic>) {
-          map = decoded.map((k, v) => MapEntry(k, v.toString()));
-        }
-      } catch (_) {}
-    }
+    } catch (_) {}
 
-    return AppTranslation(languageCode: norm, translations: map);
+    return AppTranslation(languageCode: 'en', translations: map);
   }
 }
 
 class AppTranslationNotifier extends StateNotifier<AppTranslation> {
-  final Ref _ref;
   int _currentRequestId = 0;
 
-  AppTranslationNotifier(this._ref)
-      : super(AppTranslation(
-          languageCode: _ref.read(settingsNotifierProvider).selectedLanguage,
-        )) {
+  AppTranslationNotifier(Ref ref)
+      : super(const AppTranslation(languageCode: 'en')) {
     _init();
   }
 
   Future<void> _init() async {
-    final lang = _ref.read(settingsNotifierProvider).selectedLanguage;
-    await loadLanguage(lang.isNotEmpty ? lang : 'pt');
+    await loadLanguage('en');
   }
 
   Future<void> loadLanguage(String code) async {
     final requestId = ++_currentRequestId;
-    final translation = await AppTranslation.load(code);
+    final translation = await AppTranslation.load('en');
     if (requestId == _currentRequestId && mounted) {
       AppTranslation.current = translation;
       state = translation;
@@ -8505,11 +8479,5 @@ String trMsg(String key, {String? fallback, List<String>? args}) {
 
 final appTranslationProvider =
     StateNotifierProvider<AppTranslationNotifier, AppTranslation>((ref) {
-  final notifier = AppTranslationNotifier(ref);
-  ref.listen(settingsNotifierProvider.select((s) => s.selectedLanguage), (prev, next) {
-    if (next.isNotEmpty && prev != next) {
-      notifier.loadLanguage(next);
-    }
-  });
-  return notifier;
+  return AppTranslationNotifier(ref);
 });

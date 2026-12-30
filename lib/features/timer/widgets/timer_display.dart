@@ -1,17 +1,14 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/theme_palette.dart';
-import '../../../core/theme/app_text_styles.dart';
 
 class TimerDisplay extends StatelessWidget {
   final int elapsedMs;
   final double fontSize;
-  final String? fontFamily;
 
   const TimerDisplay({
     super.key,
     required this.elapsedMs,
     this.fontSize = 56,
-    this.fontFamily,
   });
 
   String _formatDuration(int ms) {
@@ -34,7 +31,6 @@ class TimerDisplay extends StatelessWidget {
     // Tabular figures keep each digit the same width, so the clock does not
     // jitter or shift the block while the seconds change.
     final base = TextStyle(
-      fontFamily: fontFamily ?? AppTextStyles.fontTimer,
       fontSize: fontSize,
       fontWeight: FontWeight.w700,
       color: context.palette.textPrimary,

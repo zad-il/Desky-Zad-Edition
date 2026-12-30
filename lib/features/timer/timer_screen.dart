@@ -2,15 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
-import '../../core/theme/timer_appearance.dart';
 import '../../core/localization/app_translation.dart';
 import 'timer_notifier.dart';
 import 'widgets/timer_display.dart';
 import 'widgets/subject_management_dialog.dart';
-import 'widgets/manual_study_log_dialog.dart';
 import 'offline_sync_notifier.dart';
 import 'focus_mode_notifier.dart';
-import '../settings/settings_notifier.dart';
 
 class TimerScreen extends ConsumerWidget {
   /// Identifies the top bar in tests, which assert it spans the window so the
@@ -42,14 +39,10 @@ class TimerScreen extends ConsumerWidget {
 
     final currentSubjectColor =
         timerState.currentSubject?.color ?? palette.primary;
-    final appearance = ref.watch(settingsNotifierProvider);
 
-    return _TimerBackground(
-      child: Scaffold(
-        backgroundColor: appearance.timerBackground == timerBackgroundTheme
-            ? palette.background
-            : Colors.transparent,
-        body: SafeArea(
+    return Scaffold(
+      backgroundColor: palette.background,
+      body: SafeArea(
           child: Column(
             children: [
               // Top Header - Study Time & Rest Time & Mode Switcher
@@ -94,9 +87,6 @@ class TimerScreen extends ConsumerWidget {
                                       softWrap: false,
                                       overflow: TextOverflow.visible,
                                       style: TextStyle(
-                                        fontFamily: AppTextStyles.fontDisplay,
-                                        fontFamilyFallback:
-                                            AppTextStyles.fontFallbacks,
                                         fontSize: 20,
                                         fontWeight: FontWeight.w800,
                                         color: palette.textPrimary,
@@ -141,16 +131,6 @@ class TimerScreen extends ConsumerWidget {
                                 onPressed: () => ref
                                     .read(focusModeProvider.notifier)
                                     .toggleMiniPlayer(),
-                              ),
-
-                              // Manual Study Log Button
-                              IconButton(
-                                tooltip: t.tr('alert_planner_add_study_log',
-                                    fallback: 'Registro Manual de Estudo'),
-                                icon: Icon(Icons.edit_calendar_rounded,
-                                    color: palette.primaryLight),
-                                onPressed: () =>
-                                    ManualStudyLogDialog.show(context),
                               ),
                               const SizedBox(width: 8),
 
@@ -326,8 +306,6 @@ class TimerScreen extends ConsumerWidget {
                                 ? timerState.sessionRestMs
                                 : timerState.sessionElapsedMs,
                             fontSize: 64,
-                            fontFamily:
-                                timerFontFamilyName(appearance.timerFont),
                           ),
                           // Fixed-height slot: the paused chip and the subject
                           // name have different heights, and without a reserved
@@ -523,44 +501,6 @@ class TimerScreen extends ConsumerWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _TimerBackground extends ConsumerWidget {
-  const _TimerBackground({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final style = ref.watch(settingsNotifierProvider).timerBackground;
-    final gradient = switch (style) {
-      timerBackgroundAurora => const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF0F2027), Color(0xFF203A43), Color(0xFF2C5364)],
-        ),
-      timerBackgroundSunset => const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFF2B1055), Color(0xFF7597DE)],
-        ),
-      _ => null,
-    };
-
-    return Stack(
-      key: ValueKey('timer-background-$style'),
-      fit: StackFit.expand,
-      children: [
-        ColoredBox(color: context.palette.background),
-        if (gradient != null)
-          DecoratedBox(decoration: BoxDecoration(gradient: gradient)),
-        if (style != timerBackgroundTheme)
-          ColoredBox(color: Colors.black.withValues(alpha: 0.45)),
-        child,
-      ],
     );
   }
 }

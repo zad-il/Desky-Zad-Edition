@@ -20,7 +20,7 @@ Future<void> _pump(WidgetTester tester, Widget child) async {
     ProviderScope(
       overrides: [
         appTranslationProvider.overrideWith(
-          (ref) => AppTranslationNotifier(ref)..state = const AppTranslation(languageCode: 'pt'),
+          (ref) => AppTranslationNotifier(ref)..state = const AppTranslation(languageCode: 'en'),
         ),
       ],
       child: MaterialApp(
@@ -43,8 +43,8 @@ void main() {
         ),
       );
 
-      expect(find.text('Comparações'), findsOneWidget);
-      expect(find.text('Sem dados nos períodos comparados.'), findsOneWidget);
+      expect(find.text('Comparisons'), findsOneWidget);
+      expect(find.text('No data in the compared periods.'), findsOneWidget);
     });
 
     testWidgets('mostra as tres comparacoes quando ha dados', (tester) async {
@@ -60,10 +60,10 @@ void main() {
         ),
       );
 
-      expect(find.text('Hoje vs ontem'), findsOneWidget);
-      expect(find.text('Esta semana vs anterior'), findsOneWidget);
-      expect(find.text('Este mês vs anterior'), findsOneWidget);
-      expect(find.text('Sem dados nos períodos comparados.'), findsNothing);
+      expect(find.text('Today vs yesterday'), findsOneWidget);
+      expect(find.text('This week vs last week'), findsOneWidget);
+      expect(find.text('This month vs last month'), findsOneWidget);
+      expect(find.text('No data in the compared periods.'), findsNothing);
       // 60min contra 30min -> +100%.
       expect(find.text('+100%'), findsWidgets);
     });
@@ -76,9 +76,9 @@ void main() {
         StatsMaximaCard(maxima: StatsDerivations.maxima({})),
       );
 
-      expect(find.text('Recordes'), findsOneWidget);
+      expect(find.text('Records'), findsOneWidget);
       expect(
-        find.text('Ainda não há um dia com estudo para calcular recordes.'),
+        find.text('No study day yet to compute records.'),
         findsOneWidget,
       );
     });
@@ -91,9 +91,9 @@ void main() {
         ),
       );
 
-      expect(find.text('Melhor dia'), findsOneWidget);
+      expect(find.text('Best day'), findsOneWidget);
       expect(find.text('2026-11-10'), findsOneWidget);
-      expect(find.textContaining('Dias com estudo'), findsOneWidget);
+      expect(find.textContaining('Study days in the period'), findsOneWidget);
     });
   });
 
@@ -106,9 +106,9 @@ void main() {
         ),
       );
 
-      expect(find.text('Tempo acumulado por matéria'), findsOneWidget);
+      expect(find.text('Cumulative time by subject'), findsOneWidget);
       expect(
-        find.text('Sem sessões no período para acumular por matéria.'),
+        find.text('No sessions in this period to add up by subject.'),
         findsOneWidget,
       );
     });
@@ -124,9 +124,9 @@ void main() {
         ),
       );
 
-      expect(find.text('Tempo acumulado por matéria'), findsOneWidget);
+      expect(find.text('Cumulative time by subject'), findsOneWidget);
       expect(
-        find.text('Sem sessões no período para acumular por matéria.'),
+        find.text('No sessions in this period to add up by subject.'),
         findsNothing,
       );
       expect(find.text('Matemática'), findsOneWidget);
@@ -144,8 +144,8 @@ void main() {
         ),
       );
 
-      expect(find.text('Calendário trimestral'), findsOneWidget);
-      expect(find.text('Nenhum dia com estudo neste trimestre.'), findsOneWidget);
+      expect(find.text('Quarterly calendar'), findsOneWidget);
+      expect(find.text('No study days this quarter.'), findsOneWidget);
       expect(find.text('T4 2026'), findsOneWidget);
     });
 

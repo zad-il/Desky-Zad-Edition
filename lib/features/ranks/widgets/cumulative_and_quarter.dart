@@ -100,7 +100,7 @@ class CumulativeSubjectCard extends ConsumerWidget {
                     }
                     final day = series.days[index];
                     return Text(
-                      day.substring(5),
+                      day.length >= 5 ? day.substring(5) : day,
                       style: TextStyle(color: context.appTextMuted, fontSize: 10),
                     );
                   },

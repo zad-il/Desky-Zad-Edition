@@ -4,7 +4,6 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/localization/app_translation.dart';
 import '../../core/theme/theme_palette.dart';
-import '../../features/auth/auth_notifier.dart';
 
 class ClassicNavItemData {
   final String keyName;
@@ -106,13 +105,6 @@ class ClassicTopTabs extends ConsumerWidget {
                 ],
               ),
             ),
-          ),
-          const SizedBox(width: 4),
-          IconButton(
-            icon: Icon(Icons.logout_rounded,
-                color: palette.textMuted, size: 20),
-            tooltip: t.tr('logout', fallback: 'Sair'),
-            onPressed: () => ref.read(authStateProvider.notifier).logout(),
           ),
         ],
       ),

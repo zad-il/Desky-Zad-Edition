@@ -3,7 +3,6 @@ import 'package:desky/core/localization/app_translation.dart';
 import 'package:desky/data/repositories/settings_repository.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 class MockDioWithQueryAdapter implements HttpClientAdapter {
   Map<String, dynamic>? lastQueryParams;
@@ -32,13 +31,13 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('Language and Translation Fix Tests', () {
-    test('AppTranslation normalizeCode formats language codes correctly', () {
-      expect(AppTranslation.normalizeCode('pt'), 'pt');
+    test('AppTranslation normalizeCode always resolves to en', () {
+      expect(AppTranslation.normalizeCode('pt'), 'en');
       expect(AppTranslation.normalizeCode('en'), 'en');
-      expect(AppTranslation.normalizeCode('zh_hans'), 'zh-CN');
-      expect(AppTranslation.normalizeCode('zh-CN'), 'zh-CN');
-      expect(AppTranslation.normalizeCode('zh_hant'), 'zh-TW');
-      expect(AppTranslation.normalizeCode('zh-TW'), 'zh-TW');
+      expect(AppTranslation.normalizeCode('zh_hans'), 'en');
+      expect(AppTranslation.normalizeCode('zh-CN'), 'en');
+      expect(AppTranslation.normalizeCode('zh_hant'), 'en');
+      expect(AppTranslation.normalizeCode('zh-TW'), 'en');
     });
 
     test('AppTranslation tr replaces placeholder arguments', () {
@@ -69,15 +68,6 @@ void main() {
       expect(adapter.lastQueryParams?['language'], 'ko');
       expect(adapter.lastQueryParams?['countryID'], 23);
       expect(adapter.lastQueryParams?['country_id'], 23);
-    });
-
-    test('SettingsRepository saveLanguage and getSavedLanguage persist code', () async {
-      SharedPreferences.setMockInitialValues({});
-      final repo = SettingsRepository();
-
-      await repo.saveLanguage('ja');
-      final saved = await repo.getSavedLanguage();
-      expect(saved, 'ja');
     });
   });
 }

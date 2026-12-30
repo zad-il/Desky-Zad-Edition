@@ -91,8 +91,10 @@ class SubjectRepository {
       throw Exception(data['m'] ?? trMsg('subject_create_failed', fallback: 'Falha ao criar matéria'));
     }
 
-    final sb = data['sb'] as Map<String, dynamic>? ?? data['subject'] as Map<String, dynamic>?;
-    final created = sb != null ? SubjectModel.fromJson(sb) : SubjectModel.fromJson(data);
+    final rawSb = data['sb'] ?? data['subject'];
+    final sb = rawSb is Map ? Map<String, dynamic>.from(rawSb) : null;
+    final created =
+        sb != null ? SubjectModel.fromJson(sb) : SubjectModel.fromJson(data);
 
     try {
       final cached = await getCachedSubjects();
@@ -162,7 +164,10 @@ class SubjectRepository {
         } else {
           final cached = await getCachedSubjects();
           if (cached.isNotEmpty) {
-            final merged = _applyTimesToSubjects(cached, data['dl'] as Map<String, dynamic>?);
+            final dl = data['dl'] is Map
+                ? Map<String, dynamic>.from(data['dl'] as Map)
+                : null;
+            final merged = _applyTimesToSubjects(cached, dl);
             return SubjectFetchResult(
               subjects: merged,
               todayTotalMs: result.todayTotalMs,
@@ -186,19 +191,44 @@ class SubjectRepository {
     return result.subjects;
   }
 
-  List<SubjectModel> _applyTimesToSubjects(List<SubjectModel> subjects, Map<String, dynamic>? dl) {
-    if (dl == null) return subjects;
-    final Map<int, int> timesById = {};
-    final Map<String, int> timesByName = {};
+  /// Aggregates daily study time per subject without double-counting when
+  /// the payload reports the same subject in both `dl['ls']` (session logs)
+  /// and `dl['ss']` (per-subject summaries). Session logs take precedence.
+  int _subjectMsFromDailyLog(
+    SubjectModel subject, {
+    required Map<int, int> lsById,
+    required Map<String, int> lsByName,
+    required Map<int, int> ssById,
+    required Map<String, int> ssByName,
+  }) {
+    return lsById[subject.id] ??
+        lsByName[subject.title] ??
+        ssById[subject.id] ??
+        ssByName[subject.title] ??
+        0;
+  }
+
+  ({
+    Map<int, int> lsById,
+    Map<String, int> lsByName,
+    Map<int, int> ssById,
+    Map<String, int> ssByName,
+  }) _collectDailySubjectTimes(Map<String, dynamic> dl) {
+    final lsById = <int, int>{};
+    final lsByName = <String, int>{};
+    final ssById = <int, int>{};
+    final ssByName = <String, int>{};
 
     if (dl['ls'] is List) {
       for (final item in dl['ls']) {
         if (item is Map) {
-          final name = item['sb'] as String? ?? '';
-          final id = item['id'] as int? ?? item['subjectId'] as int?;
-          final ms = item['sm'] as int? ?? 0;
-          if (name.isNotEmpty) timesByName[name] = (timesByName[name] ?? 0) + ms;
-          if (id != null) timesById[id] = (timesById[id] ?? 0) + ms;
+          final name = item['sb'] is String ? item['sb'] as String : '';
+          final rawId = item['id'] ?? item['subjectId'];
+          final id = rawId is num ? rawId.toInt() : null;
+          final rawMs = item['sm'];
+          final ms = rawMs is num ? rawMs.toInt() : 0;
+          if (name.isNotEmpty) lsByName[name] = (lsByName[name] ?? 0) + ms;
+          if (id != null) lsById[id] = (lsById[id] ?? 0) + ms;
         }
       }
     }
@@ -206,17 +236,37 @@ class SubjectRepository {
     if (dl['ss'] is List) {
       for (final item in dl['ss']) {
         if (item is Map) {
-          final id = item['id'] as int?;
-          final name = item['tt'] as String? ?? '';
-          final ms = item['sm'] as int? ?? 0;
-          if (id != null) timesById[id] = (timesById[id] ?? 0) + ms;
-          if (name.isNotEmpty) timesByName[name] = (timesByName[name] ?? 0) + ms;
+          final rawId = item['id'];
+          final id = rawId is num ? rawId.toInt() : null;
+          final name = item['tt'] is String ? item['tt'] as String : '';
+          final rawMs = item['sm'];
+          final ms = rawMs is num ? rawMs.toInt() : 0;
+          if (id != null) ssById[id] = (ssById[id] ?? 0) + ms;
+          if (name.isNotEmpty) ssByName[name] = (ssByName[name] ?? 0) + ms;
         }
       }
     }
 
+    return (
+      lsById: lsById,
+      lsByName: lsByName,
+      ssById: ssById,
+      ssByName: ssByName,
+    );
+  }
+
+  List<SubjectModel> _applyTimesToSubjects(List<SubjectModel> subjects, Map<String, dynamic>? dl) {
+    if (dl == null) return subjects;
+    final times = _collectDailySubjectTimes(dl);
+
     return subjects.map((s) {
-      final ms = timesById[s.id] ?? timesByName[s.title] ?? 0;
+      final ms = _subjectMsFromDailyLog(
+        s,
+        lsById: times.lsById,
+        lsByName: times.lsByName,
+        ssById: times.ssById,
+        ssByName: times.ssByName,
+      );
       return s.copyWith(studyMs: ms);
     }).toList();
   }
@@ -229,49 +279,15 @@ class SubjectRepository {
     int todayRestMs = 0;
     if (dl != null) {
       final sm = dl['sm'] ?? dl['tp'];
-      if (sm is int) todayTotalMs = sm;
+      if (sm is num) todayTotalMs = sm.toInt();
       final rm = dl['rm'] ?? dl['rt'] ?? dl['rest'] ?? dl['restMs'] ?? dl['rest_ms'];
-      if (rm is int) {
-        todayRestMs = (rm > 0 && rm < 500000000) ? rm * 1000 : rm;
+      if (rm is num) {
+        final rmInt = rm.toInt();
+        todayRestMs = (rmInt > 0 && rmInt < 500000000) ? rmInt * 1000 : rmInt;
       }
     }
 
-    final Map<String, int> subjectTimesByName = {};
-    final Map<int, int> subjectTimesById = {};
-
-    if (dl != null) {
-      if (dl['ls'] is List) {
-        for (final item in dl['ls']) {
-          if (item is Map) {
-            final name = item['sb'] as String? ?? '';
-            final id = item['id'] as int? ?? item['subjectId'] as int?;
-            final ms = item['sm'] as int? ?? 0;
-            if (name.isNotEmpty) {
-              subjectTimesByName[name] = (subjectTimesByName[name] ?? 0) + ms;
-            }
-            if (id != null) {
-              subjectTimesById[id] = (subjectTimesById[id] ?? 0) + ms;
-            }
-          }
-        }
-      }
-
-      if (dl['ss'] is List) {
-        for (final item in dl['ss']) {
-          if (item is Map) {
-            final id = item['id'] as int?;
-            final name = item['tt'] as String? ?? '';
-            final ms = item['sm'] as int? ?? 0;
-            if (id != null) {
-              subjectTimesById[id] = (subjectTimesById[id] ?? 0) + ms;
-            }
-            if (name.isNotEmpty) {
-              subjectTimesByName[name] = (subjectTimesByName[name] ?? 0) + ms;
-            }
-          }
-        }
-      }
-    }
+    final times = dl != null ? _collectDailySubjectTimes(dl) : null;
 
     List<SubjectModel> subjects = [];
     if (rawList != null && rawList is List) {
@@ -279,7 +295,15 @@ class SubjectRepository {
           .whereType<Map>()
           .map((item) {
             final model = SubjectModel.fromJson(Map<String, dynamic>.from(item));
-            final ms = subjectTimesById[model.id] ?? subjectTimesByName[model.title] ?? 0;
+            final ms = times == null
+                ? 0
+                : _subjectMsFromDailyLog(
+                    model,
+                    lsById: times.lsById,
+                    lsByName: times.lsByName,
+                    ssById: times.ssById,
+                    ssByName: times.ssByName,
+                  );
             return model.copyWith(studyMs: ms);
           })
           .where((s) => !s.isDeleted)

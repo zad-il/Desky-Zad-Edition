@@ -15,7 +15,6 @@ import 'widgets/study_calendar.dart';
 import 'widgets/stats_summary_cards.dart';
 import 'widgets/cumulative_and_quarter.dart';
 import 'widgets/time_of_day_cards.dart';
-import 'widgets/timeline_tab.dart';
 import 'stats_derivations.dart';
 import 'session_derivations.dart';
 
@@ -72,7 +71,7 @@ class _RanksScreenState extends ConsumerState<RanksScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
+    _tabController = TabController(length: 3, vsync: this);
     final savedScope =
         ref.read(sharedPreferencesProvider)?.getString('rank_scope');
     _rankScope =
@@ -184,7 +183,8 @@ class _RanksScreenState extends ConsumerState<RanksScreen>
       for (final log in rawLogs) {
         if (log is Map<String, dynamic>) {
           final dtStr = log['dt'] as String? ?? '';
-          final ms = (log['sm'] as int? ?? 0);
+          final rawMs = log['sm'];
+          final ms = rawMs is num ? rawMs.toInt() : 0;
           final hours = ms / 3600000.0;
           if (dtStr.isEmpty) continue;
 
@@ -197,7 +197,9 @@ class _RanksScreenState extends ConsumerState<RanksScreen>
               if (session is! Map<String, dynamic>) continue;
               final subject = (session['sb'] as String? ?? '').trim();
               if (subject.isEmpty) continue;
-              final sessionHours = (session['sm'] as int? ?? 0) / 3600000.0;
+              final rawSessionMs = session['sm'];
+              final sessionHours =
+                  (rawSessionMs is num ? rawSessionMs.toInt() : 0) / 3600000.0;
               subjectMap[subject] = (subjectMap[subject] ?? 0.0) + sessionHours;
               attributedToSubject = true;
             }
@@ -757,7 +759,6 @@ class _RanksScreenState extends ConsumerState<RanksScreen>
             Tab(text: t.tr('ranks', fallback: 'Rankings Globais')),
             Tab(text: t.tr('stats', fallback: 'Estatísticas & Mapa 24h')),
             Tab(text: t.tr('calendar', fallback: 'Calendário Mensal')),
-            Tab(text: t.tr('timeline_title', fallback: 'Linha do tempo')),
           ],
         ),
       ),
@@ -1207,10 +1208,6 @@ class _RanksScreenState extends ConsumerState<RanksScreen>
                 },
               ),
             ),
-          ),
-          TimelineTab(
-            repository: ref.watch(rankRepositoryProvider),
-            userId: ref.watch(authStateProvider).user?.id ?? 0,
           ),
         ],
       ),

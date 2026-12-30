@@ -8,7 +8,6 @@ import 'package:desky/data/repositories/settings_repository.dart';
 import 'package:desky/features/auth/auth_notifier.dart';
 import 'package:desky/features/settings/settings_notifier.dart';
 import 'package:desky/features/settings/widgets/change_password_dialog.dart';
-import 'package:desky/features/settings/widgets/study_preferences_dialog.dart';
 import 'package:desky/features/profile/profile_screen.dart';
 
 void main() {
@@ -27,7 +26,7 @@ void main() {
     return ProviderScope(
       overrides: [
         appTranslationProvider.overrideWith(
-          (ref) => AppTranslationNotifier(ref)..state = const AppTranslation(languageCode: 'pt'),
+          (ref) => AppTranslationNotifier(ref)..state = const AppTranslation(languageCode: 'en'),
         ),
         authStateProvider.overrideWith(
           (ref) => AuthNotifier(AuthRepository())..state = const AuthState(user: mockUser),
@@ -48,33 +47,16 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.byType(ChangePasswordDialog), findsOneWidget);
-    expect(find.textContaining('Alterar Senha'), findsWidgets);
+    expect(find.textContaining('Change password'), findsWidgets);
 
     // Tap save without filling
-    await tester.tap(find.text('Salvar'));
+    await tester.tap(find.text('Save'));
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.textContaining('preencha todos os campos'), findsOneWidget);
+    expect(find.textContaining('fill in all fields'), findsOneWidget);
   });
 
-  testWidgets('StudyPreferencesDialog toggles options and selects reset hour', (tester) async {
-    tester.view.physicalSize = const Size(1280, 800);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(() {
-      tester.view.resetPhysicalSize();
-      tester.view.resetDevicePixelRatio();
-    });
-
-    await tester.pumpWidget(buildTestWidget(const StudyPreferencesDialog()));
-    await tester.pump(const Duration(milliseconds: 300));
-
-    expect(find.byType(StudyPreferencesDialog), findsOneWidget);
-    expect(find.textContaining('Preferências de Estudo'), findsWidgets);
-    expect(find.textContaining('Início do Dia de Estudo'), findsOneWidget);
-    expect(find.textContaining('Exibir Tempo de Descanso'), findsOneWidget);
-  });
-
-  testWidgets('ProfileScreen shows Account Security and Study Preferences', (tester) async {
+  testWidgets('ProfileScreen shows Account Security and inline Study Preferences', (tester) async {
     tester.view.physicalSize = const Size(1280, 1400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() {
@@ -86,8 +68,11 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
-    expect(find.textContaining('Segurança da Conta'), findsWidgets);
-    expect(find.textContaining('Preferências de Estudo'), findsWidgets);
-    expect(find.text('Alterar Senha'), findsOneWidget);
+    expect(find.textContaining('Account Security'), findsWidgets);
+    expect(find.textContaining('Study & Routine Preferences'), findsWidgets);
+    expect(find.text('Change password'), findsOneWidget);
+    expect(find.text('Study Day Start (Reset)'), findsOneWidget);
+    expect(find.text('Show break time'), findsOneWidget);
+    expect(find.text('Log out'), findsOneWidget);
   });
 }

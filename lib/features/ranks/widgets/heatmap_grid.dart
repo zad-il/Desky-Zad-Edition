@@ -94,7 +94,7 @@ class HeatmapGrid extends ConsumerWidget {
                     margin: const EdgeInsets.only(right: 3),
                     child: Column(
                       children: List.generate(24, (h) {
-                        final mins = hours[h];
+                        final mins = h < hours.length ? hours[h] : 0;
                         return Tooltip(
                           message: '$dateStr ${t.tr("at", fallback: "at")} ${h.toString().padLeft(2, '0')}:00 — $mins min ${t.tr("studied", fallback: "studied")}',
                           child: Container(

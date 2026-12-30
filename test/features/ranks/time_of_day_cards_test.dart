@@ -20,7 +20,7 @@ Future<void> _pump(WidgetTester tester, Widget child) async {
     ProviderScope(
       overrides: [
         appTranslationProvider.overrideWith(
-          (ref) => AppTranslationNotifier(ref)..state = const AppTranslation(languageCode: 'pt'),
+          (ref) => AppTranslationNotifier(ref)..state = const AppTranslation(languageCode: 'en'),
         ),
       ],
       child: MaterialApp(
@@ -38,9 +38,9 @@ void main() {
     testWidgets('mostra estado vazio sem sessoes', (tester) async {
       await _pump(tester, AvgTimesCard(stats: TimeOfDayStats.empty));
 
-      expect(find.text('Horários médios'), findsOneWidget);
+      expect(find.text('Average times'), findsOneWidget);
       expect(
-        find.text('Sem sessões no período para calcular horários.'),
+        find.text('No sessions in this period to compute times.'),
         findsOneWidget,
       );
     });
@@ -53,13 +53,13 @@ void main() {
 
       await _pump(tester, AvgTimesCard(stats: stats));
 
-      expect(find.text('Início médio'), findsOneWidget);
+      expect(find.text('Avg start'), findsOneWidget);
       expect(find.text('09:15'), findsOneWidget);
-      expect(find.text('Término médio'), findsOneWidget);
-      expect(find.text('Regularidade'), findsOneWidget);
-      expect(find.textContaining('Sessões consideradas'), findsOneWidget);
+      expect(find.text('Avg end'), findsOneWidget);
+      expect(find.text('Regularity'), findsOneWidget);
+      expect(find.textContaining('Sessions counted'), findsOneWidget);
       expect(
-        find.text('Sem sessões no período para calcular horários.'),
+        find.text('No sessions in this period to compute times.'),
         findsNothing,
       );
     });
@@ -69,9 +69,9 @@ void main() {
     testWidgets('mostra estado vazio sem pontos', (tester) async {
       await _pump(tester, const SessionScatterCard(points: []));
 
-      expect(find.text('Início × término das sessões'), findsOneWidget);
+      expect(find.text('Session start × end'), findsOneWidget);
       expect(
-        find.text('Sem sessões no período para cruzar início e término.'),
+        find.text('No sessions in this period to compare start and end.'),
         findsOneWidget,
       );
     });
@@ -84,7 +84,7 @@ void main() {
       await _pump(tester, SessionScatterCard(points: points));
 
       expect(
-        find.text('Sem sessões no período para cruzar início e término.'),
+        find.text('No sessions in this period to compare start and end.'),
         findsNothing,
       );
       expect(find.byType(ScatterChart), findsOneWidget);

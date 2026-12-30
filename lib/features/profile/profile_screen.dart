@@ -9,10 +9,8 @@ import '../../shared/widgets/studicon_avatar.dart';
 import '../auth/auth_notifier.dart';
 import '../settings/settings_notifier.dart';
 import '../settings/widgets/select_country_dialog.dart';
-import '../settings/widgets/select_language_dialog.dart';
 import '../timer/timer_notifier.dart';
 import '../settings/widgets/change_password_dialog.dart';
-import '../settings/widgets/study_preferences_dialog.dart';
 import '../settings/widgets/theme_selection_dialog.dart';
 import '../settings/theme_notifier.dart';
 import 'widgets/delete_account_dialog.dart';
@@ -609,18 +607,6 @@ class ProfileScreen extends ConsumerWidget {
             Builder(builder: (context) {
               final settingsState = ref.watch(settingsNotifierProvider);
               final country = settingsState.selectedCountry;
-              final langCode = settingsState.selectedLanguage;
-              final langLabel = switch (langCode) {
-                'pt' => 'Português (Brasil)',
-                'en' => 'English (US)',
-                'es' => 'Español',
-                'ko' => '한국어 (Korean)',
-                'ja' => '日本語 (Japanese)',
-                'zh_hans' => '简体中文',
-                'zh_hant' => '繁體中文',
-                'tr' => 'Türkçe',
-                _ => langCode,
-              };
 
               return Material(
                 color: context.appCard,
@@ -642,20 +628,6 @@ class ProfileScreen extends ConsumerWidget {
                       trailing: Icon(Icons.chevron_right,
                           color: context.appTextMuted),
                       onTap: () => SelectCountryDialog.show(context),
-                    ),
-                    Divider(color: context.appBorder, height: 1),
-                    ListTile(
-                      leading: Icon(Icons.language, color: context.appPrimary),
-                      title: Text(
-                          t.tr('language', fallback: 'Idioma do Aplicativo'),
-                          style: TextStyle(color: context.appTextPrimary)),
-                      subtitle: Text(
-                        langLabel,
-                        style: TextStyle(color: context.appTextSecondary),
-                      ),
-                      trailing: Icon(Icons.chevron_right,
-                          color: context.appTextMuted),
-                      onTap: () => SelectLanguageDialog.show(context),
                     ),
                     Divider(color: context.appBorder, height: 1),
                     ListTile(
@@ -731,24 +703,76 @@ class ProfileScreen extends ConsumerWidget {
                     onTap: () => ThemeSelectionDialog.show(context),
                   ),
                   Divider(color: context.appBorder, height: 1),
-                  ListTile(
-                    leading:
-                        Icon(Icons.tune_rounded, color: context.appPrimary),
-                    title: Text(
-                        t.tr('study_preferences',
-                            fallback: 'Ajustes de Estudo e Alertas'),
-                        style: TextStyle(color: context.appTextPrimary)),
-                    subtitle: Text(
-                      t.tr('study_pref_subtitle',
-                          fallback:
-                              'Horário de reset do dia, exibição de descanso e notificações'),
-                      style: TextStyle(
-                          color: context.appTextSecondary, fontSize: 12),
-                    ),
-                    trailing:
-                        Icon(Icons.chevron_right, color: context.appTextMuted),
-                    onTap: () => StudyPreferencesDialog.show(context),
-                  ),
+                  Builder(builder: (context) {
+                    final dayResetHour = ref.watch(
+                      settingsNotifierProvider.select((s) => s.dayResetHour),
+                    );
+                    final showRestTime = ref.watch(
+                      settingsNotifierProvider.select((s) => s.showRestTime),
+                    );
+                    final settingsNotifier =
+                        ref.read(settingsNotifierProvider.notifier);
+
+                    return Column(
+                      children: [
+                        ListTile(
+                          leading: const Icon(Icons.access_time_filled,
+                              color: AppColors.warning),
+                          title: Text(
+                            t.tr('day_start_hour',
+                                fallback: 'Study Day Start (Reset)'),
+                            style: TextStyle(color: context.appTextPrimary),
+                          ),
+                          subtitle: Text(
+                            t.tr('day_start_hour_desc',
+                                fallback:
+                                    'Day turnover hour for charts and daily log'),
+                            style: TextStyle(
+                                color: context.appTextSecondary, fontSize: 12),
+                          ),
+                          trailing: DropdownButton<int>(
+                            value: dayResetHour,
+                            dropdownColor: context.appSurface,
+                            style: TextStyle(
+                                color: context.appTextPrimary, fontSize: 14),
+                            underline: const SizedBox(),
+                            items: List.generate(7, (i) => i).map((h) {
+                              final label =
+                                  '${h.toString().padLeft(2, '0')}:00 AM';
+                              return DropdownMenuItem<int>(
+                                value: h,
+                                child: Text(label),
+                              );
+                            }).toList(),
+                            onChanged: (val) {
+                              if (val != null) {
+                                settingsNotifier.setDayResetHour(val);
+                              }
+                            },
+                          ),
+                        ),
+                        Divider(color: context.appBorder, height: 1),
+                        SwitchListTile(
+                          activeColor: context.appPrimary,
+                          title: Text(
+                            t.tr('drawer_settings_menu_show_rest',
+                                fallback: 'Show break time'),
+                            style: TextStyle(color: context.appTextPrimary),
+                          ),
+                          subtitle: Text(
+                            t.tr('show_rest_desc',
+                                fallback:
+                                    'Show pauses and breaks in the daily log'),
+                            style: TextStyle(
+                                color: context.appTextSecondary, fontSize: 12),
+                          ),
+                          value: showRestTime,
+                          onChanged: (val) =>
+                              settingsNotifier.toggleShowRestTime(val),
+                        ),
+                      ],
+                    );
+                  }),
                 ],
               ),
             ),
@@ -817,26 +841,48 @@ class ProfileScreen extends ConsumerWidget {
                 side: BorderSide(color: AppColors.error.withValues(alpha: 0.3)),
               ),
               clipBehavior: Clip.antiAlias,
-              child: ListTile(
-                leading:
-                    const Icon(Icons.delete_forever, color: AppColors.error),
-                title: Text(
-                  t.tr('delete_account', fallback: 'Excluir Minha Conta'),
-                  style: TextStyle(
-                    color: errorTextColor,
-                    fontWeight: FontWeight.w600,
+              child: Column(
+                children: [
+                  ListTile(
+                    leading:
+                        const Icon(Icons.logout_rounded, color: AppColors.error),
+                    title: Text(
+                      t.tr('logout', fallback: 'Log out'),
+                      style: TextStyle(
+                        color: errorTextColor,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    trailing:
+                        const Icon(Icons.chevron_right, color: AppColors.error),
+                    onTap: () => ref.read(authStateProvider.notifier).logout(),
                   ),
-                ),
-                subtitle: Text(
-                  t.tr('delete_account_desc',
-                      fallback:
-                          'Apagar permanentemente seus dados, histórico e desvincular grupos'),
-                  style:
-                      TextStyle(color: context.appTextSecondary, fontSize: 12),
-                ),
-                trailing:
-                    const Icon(Icons.chevron_right, color: AppColors.error),
-                onTap: () => DeleteAccountDialog.show(context),
+                  Divider(
+                    color: AppColors.error.withValues(alpha: 0.2),
+                    height: 1,
+                  ),
+                  ListTile(
+                    leading:
+                        const Icon(Icons.delete_forever, color: AppColors.error),
+                    title: Text(
+                      t.tr('delete_account', fallback: 'Excluir Minha Conta'),
+                      style: TextStyle(
+                        color: errorTextColor,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    subtitle: Text(
+                      t.tr('delete_account_desc',
+                          fallback:
+                              'Apagar permanentemente seus dados, histórico e desvincular grupos'),
+                      style: TextStyle(
+                          color: context.appTextSecondary, fontSize: 12),
+                    ),
+                    trailing:
+                        const Icon(Icons.chevron_right, color: AppColors.error),
+                    onTap: () => DeleteAccountDialog.show(context),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 32),

@@ -76,10 +76,5 @@ void main() {
       final url = CdnResolver.chatPhotoUrl('/chat/groups/6487271/thumb.jpg');
       expect(url, equals('https://alicdn.tgclab.com/chat/groups/6487271/thumb.jpg'));
     });
-
-    test('audioUrl resolves audio CDN path', () {
-      final url = CdnResolver.audioUrl('music/rain.mp3');
-      expect(url, equals('https://alicdn.pallo.cn/music/rain.mp3'));
-    });
   });
 }

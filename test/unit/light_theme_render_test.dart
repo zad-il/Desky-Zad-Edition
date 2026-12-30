@@ -175,7 +175,7 @@ Future<void> _pump(
         authStateProvider.overrideWith((ref) => _FakeAuthNotifier(user)),
         appTranslationProvider.overrideWith(
           (ref) => AppTranslationNotifier(ref)
-            ..state = const AppTranslation(languageCode: 'pt'),
+            ..state = const AppTranslation(languageCode: 'en'),
         ),
         ...extraOverrides,
       ],

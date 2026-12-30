@@ -125,10 +125,4 @@ class CdnResolver {
     final path = relativePath.startsWith('/') ? relativePath : '/$relativePath';
     return '${ApiConstants.mediaCdnUrl}$path';
   }
-
-  static String audioUrl(String path) {
-    if (path.startsWith('http')) return path;
-    final cleanPath = path.startsWith('/') ? path.substring(1) : path;
-    return '${ApiConstants.audioCdnUrl}/$cleanPath';
-  }
 }

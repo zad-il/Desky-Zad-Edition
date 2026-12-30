@@ -203,12 +203,5 @@ void main() {
       expect(saved.startTime, '5 AM JST');
       expect(saved.startHour, 5);
     });
-
-    test('saveLanguage and getSavedLanguage persist correctly', () async {
-      final repo = SettingsRepository(prefs: prefs);
-      await repo.saveLanguage('ja');
-      final saved = await repo.getSavedLanguage();
-      expect(saved, 'ja');
-    });
   });
 }

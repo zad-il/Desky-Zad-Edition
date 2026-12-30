@@ -70,6 +70,7 @@ void main() {
       expect(find.byKey(ValueKey('classic-top-tab-${item.route}')), findsOneWidget);
     }
     expect(find.text('page /home'), findsOneWidget);
+    expect(find.byIcon(Icons.logout_rounded), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('classic-top-tab-/groups')));
     await tester.pump();

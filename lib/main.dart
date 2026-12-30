@@ -1,9 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -12,14 +10,12 @@ import 'package:screen_retriever/screen_retriever.dart';
 import 'package:window_manager/window_manager.dart';
 import 'core/config/env_config.dart';
 import 'core/diagnostics/crash_log.dart';
-import 'core/window/overlay_window_channel.dart';
 import 'core/window/window_state.dart';
 import 'core/window/window_state_store.dart';
 import 'core/storage/secure_storage.dart';
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
 import 'core/router/app_router.dart';
-import 'core/localization/app_translation.dart';
 import 'features/auth/auth_notifier.dart';
 import 'features/settings/settings_notifier.dart';
 import 'features/settings/theme_notifier.dart';
@@ -41,12 +37,7 @@ void main() async {
   await initSecureStorage();
   await initializeDateFormatting();
 
-  LicenseRegistry.addLicense(() async* {
-    final license = await rootBundle.loadString('assets/fonts/OFL.txt');
-    yield LicenseEntryWithLineBreaks(['Noto Color Emoji'], license);
-  });
-
-  // Preload SharedPreferences for instant, synchronous settings and language hydration
+  // Preload SharedPreferences for instant, synchronous settings hydration
   final prefs = await SharedPreferences.getInstance();
 
   // Initialize Desktop Window Manager
@@ -155,12 +146,6 @@ class _DeskyAppState extends ConsumerState<DeskyApp>
   void initState() {
     super.initState();
     _primeWindowState();
-    // OBS overlay mode lives in the native runner; keep it in sync.
-    ref.listenManual<bool>(
-      settingsNotifierProvider.select((s) => s.obsOverlayMode),
-      (_, enabled) => OverlayWindowChannel.setOverlayMode(enabled),
-      fireImmediately: true,
-    );
     windowManager.addListener(this);
     WidgetsBinding.instance.addObserver(this);
     _setupSignalHandlers();
@@ -171,40 +156,6 @@ class _DeskyAppState extends ConsumerState<DeskyApp>
         await windowManager.setPreventClose(true);
       } catch (_) {}
       ref.read(authStateProvider.notifier).checkAuthStatus();
-      // Make the OBS overlay interception discoverable: with the mode on, every
-      // minimize request (title bar button, taskbar click, Alt+Space) silently
-      // becomes "send to back", which reads as "the app cannot be minimized".
-      // Say it once per launch and offer the switch right there.
-      Future<void>.delayed(const Duration(seconds: 3), () {
-        if (!mounted || _isExiting) return;
-        if (!ref.read(settingsNotifierProvider).obsOverlayMode) return;
-        final context = rootNavigatorKey.currentContext;
-        if (context == null || !context.mounted) return;
-        final t = ref.read(appTranslationProvider);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            width: 520,
-            behavior: SnackBarBehavior.floating,
-            duration: const Duration(seconds: 10),
-            content: Text(
-              t.tr(
-                'obs_overlay_minimize_hint',
-                fallback:
-                    'OBS overlay mode is on: minimize requests are sent to the back of the z-order so the OBS capture keeps running.',
-              ),
-            ),
-            action: SnackBarAction(
-              label: t.tr(
-                'obs_overlay_disable_action',
-                fallback: 'Disable now',
-              ),
-              onPressed: () => ref
-                  .read(settingsNotifierProvider.notifier)
-                  .toggleObsOverlayMode(false),
-            ),
-          ),
-        );
-      });
     });
   }
 
@@ -353,33 +304,21 @@ class _DeskyAppState extends ConsumerState<DeskyApp>
   @override
   Widget build(BuildContext context) {
     final router = ref.watch(routerProvider);
-    final translation = ref.watch(appTranslationProvider);
     final currentPalette = ref.watch(themeNotifierProvider);
 
     return MaterialApp.router(
       title: 'Desky',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.buildTheme(currentPalette),
-      locale: Locale(translation.languageCode.split('-').first),
+      locale: const Locale('en'),
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
       supportedLocales: const [
-        Locale('pt', 'BR'),
-        Locale('pt'),
         Locale('en', 'US'),
         Locale('en'),
-        Locale('es', 'ES'),
-        Locale('es'),
-        Locale('ko', 'KR'),
-        Locale('ko'),
-        Locale('ja', 'JP'),
-        Locale('ja'),
-        Locale('zh', 'CN'),
-        Locale('zh', 'TW'),
-        Locale('zh'),
       ],
       routerConfig: router,
       builder: (context, child) {

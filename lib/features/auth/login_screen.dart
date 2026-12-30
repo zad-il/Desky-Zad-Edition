@@ -4,8 +4,6 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/localization/app_translation.dart';
 import '../../core/cdn/cdn_resolver.dart';
-import '../settings/settings_notifier.dart';
-import '../settings/widgets/select_language_dialog.dart';
 import '../../core/oauth/oauth_user_info.dart';
 import 'auth_notifier.dart';
 import 'signup_screen.dart';
@@ -380,22 +378,8 @@ class LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authStateProvider);
-    final settingsState = ref.watch(settingsNotifierProvider);
     final t = ref.watch(appTranslationProvider);
     final fieldFillColor = context.appSurface;
-
-    final langCode = settingsState.selectedLanguage;
-    final langLabel = switch (langCode) {
-      'pt' => 'Português',
-      'en' => 'English',
-      'es' => 'Español',
-      'ko' => '한국어',
-      'ja' => '日本語',
-      'zh_hans' || 'zh-cn' => '简体中文',
-      'zh_hant' || 'zh-tw' => '繁體中文',
-      'tr' => 'Türkçe',
-      _ => langCode.toUpperCase(),
-    };
 
     return Scaffold(
       body: Row(
@@ -435,8 +419,6 @@ class LoginScreenState extends ConsumerState<LoginScreen> {
                         Text(
                           'Desky',
                           style: TextStyle(
-                            fontFamily: AppTextStyles.fontDisplay,
-                            fontFamilyFallback: AppTextStyles.fontFallbacks,
                             fontSize: 36,
                             fontWeight: FontWeight.w800,
                             color: context.appTextPrimary,
@@ -467,46 +449,6 @@ class LoginScreenState extends ConsumerState<LoginScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 64, vertical: 32),
               child: Stack(
                 children: [
-                  // Language Switcher in Top Right Corner of Login Screen
-                  Align(
-                    alignment: Alignment.topRight,
-                    child: Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        onTap: () => SelectLanguageDialog.show(context),
-                        borderRadius: BorderRadius.circular(20),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: context.appCard,
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: context.appBorder),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.language_rounded,
-                                  size: 16, color: context.appPrimary),
-                              const SizedBox(width: 8),
-                              Text(
-                                langLabel,
-                                style: TextStyle(
-                                  color: context.appTextPrimary,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                              Icon(Icons.keyboard_arrow_down,
-                                  size: 16, color: context.appTextMuted),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-
                   Center(
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 420),

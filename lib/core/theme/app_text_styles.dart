@@ -4,21 +4,7 @@ import 'app_colors.dart';
 class AppTextStyles {
   AppTextStyles._();
 
-  static const String fontText = 'SF-Pro-Text';
-  static const String fontDisplay = 'SF-Pro-Display';
-  static const String fontTimer = 'E1234';
-  static const String fontPretendard = 'Pretendard';
-  static const String fontEmoji = 'AppleEmoji';
-
-  static const List<String> fontFallbacks = [
-    'AppleEmoji',
-    'NotoColorEmoji',
-    'Pretendard',
-  ];
-
   static const TextStyle displayLarge = TextStyle(
-    fontFamily: fontDisplay,
-    fontFamilyFallback: fontFallbacks,
     fontSize: 32,
     fontWeight: FontWeight.w700,
     color: AppColors.textPrimary,
@@ -26,8 +12,6 @@ class AppTextStyles {
   );
 
   static const TextStyle displayMedium = TextStyle(
-    fontFamily: fontDisplay,
-    fontFamilyFallback: fontFallbacks,
     fontSize: 24,
     fontWeight: FontWeight.w700,
     color: AppColors.textPrimary,
@@ -35,8 +19,6 @@ class AppTextStyles {
   );
 
   static const TextStyle titleLarge = TextStyle(
-    fontFamily: fontDisplay,
-    fontFamilyFallback: fontFallbacks,
     fontSize: 20,
     fontWeight: FontWeight.w600,
     color: AppColors.textPrimary,
@@ -44,8 +26,6 @@ class AppTextStyles {
   );
 
   static const TextStyle titleMedium = TextStyle(
-    fontFamily: fontText,
-    fontFamilyFallback: fontFallbacks,
     fontSize: 16,
     fontWeight: FontWeight.w600,
     color: AppColors.textPrimary,
@@ -53,8 +33,6 @@ class AppTextStyles {
   );
 
   static const TextStyle bodyLarge = TextStyle(
-    fontFamily: fontText,
-    fontFamilyFallback: fontFallbacks,
     fontSize: 16,
     fontWeight: FontWeight.w400,
     color: AppColors.textPrimary,
@@ -62,8 +40,6 @@ class AppTextStyles {
   );
 
   static const TextStyle bodyMedium = TextStyle(
-    fontFamily: fontText,
-    fontFamilyFallback: fontFallbacks,
     fontSize: 14,
     fontWeight: FontWeight.w400,
     color: AppColors.textSecondary,
@@ -71,20 +47,18 @@ class AppTextStyles {
   );
 
   static const TextStyle labelSmall = TextStyle(
-    fontFamily: fontText,
-    fontFamilyFallback: fontFallbacks,
     fontSize: 12,
     fontWeight: FontWeight.w500,
     color: AppColors.textMuted,
     height: 1.4,
   );
 
-  // Digital Timer font style
+  // Digital Timer font style (uses system font with tabular figures)
   static const TextStyle timerDisplay = TextStyle(
-    fontFamily: fontTimer,
     fontSize: 56,
     fontWeight: FontWeight.w700,
     color: AppColors.textPrimary,
     letterSpacing: 2.0,
+    fontFeatures: [FontFeature.tabularFigures()],
   );
 }

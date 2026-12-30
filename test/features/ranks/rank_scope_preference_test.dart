@@ -34,7 +34,6 @@ const _user = UserModel(
 class _FakeSettingsNotifier extends SettingsNotifier {
   _FakeSettingsNotifier() : super(SettingsRepository()) {
     state = const SettingsState(
-      selectedLanguage: 'pt',
       selectedCountry: _country,
     );
   }
@@ -118,7 +117,7 @@ Future<void> _pump(
         ),
         appTranslationProvider.overrideWith(
           (ref) => AppTranslationNotifier(ref)
-            ..state = const AppTranslation(languageCode: 'pt'),
+            ..state = const AppTranslation(languageCode: 'en'),
         ),
         authStateProvider.overrideWith(
           (ref) => AuthNotifier(AuthRepository())
@@ -146,13 +145,13 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     await _pump(tester, prefs, 'initial');
 
-    await tester.tap(find.text('Região'));
+    await tester.tap(find.text('Region'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(prefs.getString('rank_scope'), 'region');
 
     await _pump(tester, prefs, 'recreated');
-    final label = tester.widget<Text>(find.text('Região'));
+    final label = tester.widget<Text>(find.text('Region'));
     expect(label.style?.fontWeight, FontWeight.w700);
   });
 }

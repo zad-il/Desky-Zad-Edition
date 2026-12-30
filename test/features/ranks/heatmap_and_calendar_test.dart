@@ -30,7 +30,7 @@ Future<void> _pumpCalendar(
       overrides: [
         appTranslationProvider.overrideWith(
           (ref) => AppTranslationNotifier(ref)
-            ..state = const AppTranslation(languageCode: 'pt'),
+            ..state = const AppTranslation(languageCode: 'en'),
         ),
         if (settings != null)
           settingsNotifierProvider.overrideWith((ref) => settings),
@@ -63,7 +63,7 @@ void main() {
         overrides: [
           appTranslationProvider.overrideWith(
             (ref) => AppTranslationNotifier(ref)
-              ..state = const AppTranslation(languageCode: 'pt'),
+              ..state = const AppTranslation(languageCode: 'en'),
           ),
         ],
         child: MaterialApp(
@@ -95,8 +95,8 @@ void main() {
     );
 
     expect(find.byType(StudyCalendar), findsOneWidget);
-    expect(find.text('Seg'), findsOneWidget);
-    expect(find.text('Dom'), findsOneWidget);
+    expect(find.text('Mon'), findsOneWidget);
+    expect(find.text('Sun'), findsOneWidget);
     // Times come from the requested month, not from "today".
     expect(find.text('2h 0m'), findsOneWidget);
     expect(find.text('4h 0m'), findsOneWidget);

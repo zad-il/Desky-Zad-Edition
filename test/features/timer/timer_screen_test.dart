@@ -69,7 +69,7 @@ void main() {
           timerRepositoryProvider.overrideWithValue(timerRepo),
           subjectRepositoryProvider.overrideWithValue(subjectRepo),
           appTranslationProvider.overrideWith(
-            (ref) => AppTranslationNotifier(ref)..state = const AppTranslation(languageCode: 'pt'),
+            (ref) => AppTranslationNotifier(ref)..state = const AppTranslation(languageCode: 'en'),
           ),
         ],
         child: MaterialApp(
@@ -81,16 +81,16 @@ void main() {
 
     await tester.pumpAndSettle();
 
-    expect(find.text('Tempo Total de Hoje'), findsOneWidget);
+    expect(find.text('Total Time Today'), findsOneWidget);
     expect(find.text('Tempo de Descanso'), findsNothing);
     expect(find.text('DESCANSO'), findsNothing);
     expect(find.byType(TimerDisplay), findsOneWidget);
-    expect(find.text('INICIAR'), findsOneWidget);
-    expect(find.textContaining('INICIAR ('), findsNothing);
+    expect(find.text('START'), findsOneWidget);
+    expect(find.textContaining('START ('), findsNothing);
 
     // Verify start button is enabled when subject is selected
     final startButton = tester.widget<ElevatedButton>(
-      find.widgetWithText(ElevatedButton, 'INICIAR'),
+      find.widgetWithText(ElevatedButton, 'START'),
     );
     expect(startButton.onPressed, isNotNull);
   });
@@ -105,7 +105,7 @@ void main() {
           timerRepositoryProvider.overrideWithValue(timerRepo),
           subjectRepositoryProvider.overrideWithValue(emptyRepo),
           appTranslationProvider.overrideWith(
-            (ref) => AppTranslationNotifier(ref)..state = const AppTranslation(languageCode: 'pt'),
+            (ref) => AppTranslationNotifier(ref)..state = const AppTranslation(languageCode: 'en'),
           ),
           timerNotifierProvider.overrideWith((ref) {
             return TimerNotifier(
@@ -124,7 +124,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final startButton = tester.widget<ElevatedButton>(
-      find.widgetWithText(ElevatedButton, 'INICIAR'),
+      find.widgetWithText(ElevatedButton, 'START'),
     );
     expect(startButton.onPressed, isNull);
   });

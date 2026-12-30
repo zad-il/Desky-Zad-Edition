@@ -1,9 +1,7 @@
 import '../../core/api/api_client.dart';
-import '../../core/api/api_exception.dart';
 import '../../core/constants/api_constants.dart';
 import '../../core/utils/study_date_helper.dart';
 import '../../core/utils/study_day_helper.dart';
-import '../../core/localization/app_translation.dart';
 
 class TimerRepository {
   final ApiClient _apiClient;
@@ -77,42 +75,6 @@ class TimerRepository {
     } catch (_) {
       return false;
     }
-  }
-
-  Future<Map<String, dynamic>?> logManualStudy({
-    required int subjectId,
-    required String subjectTitle,
-    required DateTime startAt,
-    required DateTime stopAt,
-    String language = ApiConstants.defaultLanguage,
-    String deviceModel = ApiConstants.defaultDeviceModel,
-  }) async {
-    final studyMs = stopAt.difference(startAt).inMilliseconds;
-    if (studyMs <= 0) {
-      throw ApiException(trMsg('timer_invalid_interval', fallback: 'O horário de término deve ser posterior ao início'));
-    }
-
-    final response = await _apiClient.post(
-      '/logs/v2/study/manual',
-      data: {
-        'subject_id': subjectId,
-        'subject': subjectTitle,
-        'startedAt': startAt.millisecondsSinceEpoch,
-        'stopAt': stopAt.millisecondsSinceEpoch,
-        'study_ms': studyMs,
-        'deviceModel': deviceModel,
-        'language': language,
-      },
-    );
-
-    final data = response.data;
-    if (data is Map<String, dynamic> && data['s'] == true) {
-      return data;
-    }
-    if (data is Map<String, dynamic> && data['m'] != null) {
-      throw ApiException(data['m'].toString());
-    }
-    throw ApiException(trMsg('timer_manual_log_failed', fallback: 'Falha ao registrar estudo manual'));
   }
 
   Future<Map<String, dynamic>?> fetchDailyLog(

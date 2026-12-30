@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:desky/core/theme/app_colors.dart';
 import 'package:desky/core/theme/app_theme.dart';
-import 'package:desky/shared/widgets/subject_chip.dart';
-import 'package:desky/data/models/subject_model.dart';
 
 void main() {
   group('Theme Propagation Completeness Tests', () {
@@ -73,32 +71,6 @@ void main() {
         );
         await tester.pumpAndSettle();
       }
-    });
-
-    testWidgets('SubjectChip adapts to dynamic theme surface and text tokens', (tester) async {
-      final subject = SubjectModel(
-        id: 1,
-        title: 'Matemática',
-        colorInt: 0xFF3B82F6,
-        studyMs: 3600000,
-      );
-
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.buildTheme(DeskyThemePalette.forestEmerald),
-          home: Scaffold(
-            body: SubjectChip(
-              subject: subject,
-              isSelected: false,
-              onTap: () {},
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.text('Matemática'), findsOneWidget);
-      expect(find.text('1h 0m'), findsOneWidget);
     });
   });
 }

@@ -20,16 +20,18 @@ class ApiClient {
             ) {
     if (customDio == null) {
       dio.interceptors.add(AuthInterceptor(storage ?? appSecureStorage));
-      dio.interceptors.add(
-        LogInterceptor(
-          requestHeader: false,
-          requestBody: true,
-          responseHeader: false,
-          responseBody: true,
-          error: true,
-          logPrint: (obj) => debugPrint('[API] $obj'),
-        ),
-      );
+      if (kDebugMode) {
+        dio.interceptors.add(
+          LogInterceptor(
+            requestHeader: false,
+            requestBody: true,
+            responseHeader: false,
+            responseBody: true,
+            error: true,
+            logPrint: (obj) => debugPrint('[API] $obj'),
+          ),
+        );
+      }
     }
   }
 

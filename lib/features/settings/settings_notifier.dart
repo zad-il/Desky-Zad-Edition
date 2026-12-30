@@ -1,9 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'dart:async';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../data/models/country_model.dart';
 import '../../data/repositories/settings_repository.dart';
-import '../../core/theme/timer_appearance.dart';
 import '../../core/utils/study_day_helper.dart';
 import 'settings_state.dart';
 
@@ -25,42 +23,21 @@ final settingsNotifierProvider =
 class SettingsNotifier extends StateNotifier<SettingsState> {
   final SettingsRepository _repository;
 
-  SettingsNotifier(this._repository)
-      : super(
-            SettingsState(selectedLanguage: _repository.getInitialLanguage())) {
+  SettingsNotifier(this._repository) : super(const SettingsState()) {
     init();
   }
 
   Future<void> init() async {
     try {
       final country = await _repository.getSavedCountry();
-      final language = await _repository.getSavedLanguage();
       final manualResetHour = await _repository.getDayResetHour();
       final showRestTime = await _repository.getShowRestTime();
-      final soundEffects = await _repository.getSoundEffects();
-      final timerBackground = await _repository.getTimerBackground();
-      final timerFont = await _repository.getTimerFont();
-      if (!mounted) return;
-      state = state.copyWith(
-        timerBackground: timerBackground,
-        timerFont: timerFont,
-      );
-      final obsOverlayMode = await _repository.getObsOverlayMode();
-      final classicYptLook = await _repository.getClassicYptLook();
-      final classicUiScale = await _repository.getClassicUiScale();
 
       if (!mounted) return;
       state = state.copyWith(
         selectedCountry: country,
-        selectedLanguage: language,
         dayResetHour: StudyDayHelper.resetHourFor(country, manualResetHour),
         showRestTime: showRestTime,
-        soundEffects: soundEffects,
-        obsOverlayMode: obsOverlayMode,
-        classicYptLook: classicYptLook,
-        classicUiScale: classicUiScale,
-        timerBackground: timerBackground,
-        timerFont: timerFont,
         countryCategories: SettingsRepository.defaultFallbackCategories,
         availableCountries: SettingsRepository.defaultFallbackCountries,
       );
@@ -124,7 +101,7 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
 
   Future<void> loadCategories({int? countryId, String? language}) async {
     final targetCountryId = countryId ?? state.selectedCountry.id;
-    final targetLang = language ?? state.selectedLanguage;
+    final targetLang = language ?? 'en';
 
     state = state.copyWith(isLoadingCategories: true, errorMessage: null);
     try {
@@ -157,17 +134,6 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
     await loadCategories(countryId: country.id);
   }
 
-  Future<void> selectLanguage(String languageCode) async {
-    await _repository.saveLanguage(languageCode);
-    if (!mounted) return;
-    state = state.copyWith(selectedLanguage: languageCode);
-    // A recarga das categorias depende de rede: o seletor de idiomas não
-    // deve esperar por ela (o diálogo precisava do retorno para fechar, e
-    // esperas de rede empilhadas já foram relatadas como travamento).
-    unawaited(loadCategories(language: languageCode)
-        .catchError((Object _) {}));
-  }
-
   Future<void> setDayResetHour(int hour) async {
     state = state.copyWith(dayResetHour: hour);
     await _repository.saveDayResetHour(hour);
@@ -176,42 +142,5 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
   Future<void> toggleShowRestTime(bool value) async {
     state = state.copyWith(showRestTime: value);
     await _repository.saveShowRestTime(value);
-  }
-
-  Future<void> toggleSoundEffects(bool value) async {
-    state = state.copyWith(soundEffects: value);
-    await _repository.saveSoundEffects(value);
-  }
-
-  Future<void> setTimerBackground(String value) async {
-    final normalized = normalizeTimerBackground(value);
-    state = state.copyWith(timerBackground: normalized);
-    await _repository.saveTimerBackground(normalized);
-  }
-
-  Future<void> setTimerFont(String value) async {
-    final normalized = normalizeTimerFont(value);
-    state = state.copyWith(timerFont: normalized);
-    await _repository.saveTimerFont(normalized);
-  }
-
-  Future<void> toggleObsOverlayMode(bool value) async {
-    state = state.copyWith(obsOverlayMode: value);
-    await _repository.saveObsOverlayMode(value);
-  }
-
-  Future<void> toggleClassicYptLook(bool value) async {
-    state = state.copyWith(classicYptLook: value);
-    await _repository.saveClassicYptLook(value);
-  }
-
-  static const double minUiScale = 0.7;
-  static const double maxUiScale = 1.8;
-
-  Future<void> setClassicUiScale(double value) async {
-    final clamped = (value.clamp(minUiScale, maxUiScale) * 20).round() / 20;
-    if (clamped == state.classicUiScale) return;
-    state = state.copyWith(classicUiScale: clamped);
-    await _repository.saveClassicUiScale(clamped);
   }
 }

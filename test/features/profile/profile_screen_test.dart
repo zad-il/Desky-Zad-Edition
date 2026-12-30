@@ -32,7 +32,7 @@ Future<void> _pumpProfile(WidgetTester tester) async {
     ProviderScope(
       overrides: [
         appTranslationProvider.overrideWith(
-          (ref) => AppTranslationNotifier(ref)..state = const AppTranslation(languageCode: 'pt'),
+          (ref) => AppTranslationNotifier(ref)..state = const AppTranslation(languageCode: 'en'),
         ),
         authStateProvider.overrideWith(
           (ref) => AuthNotifier(AuthRepository())..state = const AuthState(user: mockUser),
@@ -60,5 +60,25 @@ void main() {
     expect(find.text('foco@desky.com'), findsOneWidget);
     expect(find.textContaining('Rumo à aprovação!'), findsOneWidget);
     expect(find.byIcon(Icons.logout_rounded), findsNothing);
+  });
+
+  testWidgets('ProfileScreen Danger Zone has Log out directly above Delete My Account', (tester) async {
+    await _pumpProfile(tester);
+
+    final logoutTile = find.text('Log out');
+    final deleteTile = find.text('Delete My Account');
+    expect(logoutTile, findsOneWidget);
+    expect(deleteTile, findsOneWidget);
+    expect(tester.getTopLeft(logoutTile).dy, lessThan(tester.getTopLeft(deleteTile).dy));
+    expect(find.byIcon(Icons.logout_rounded), findsOneWidget);
+  });
+
+  testWidgets('ProfileScreen inlines Study Day Start and Show break time controls', (tester) async {
+    await _pumpProfile(tester);
+
+    expect(find.text('Study Day Start (Reset)'), findsOneWidget);
+    expect(find.text('Show break time'), findsOneWidget);
+    expect(find.byType(DropdownButton<int>), findsOneWidget);
+    expect(find.byType(SwitchListTile), findsOneWidget);
   });
 }

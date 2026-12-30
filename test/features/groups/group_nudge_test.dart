@@ -77,7 +77,7 @@ Future<void> _pumpAndNudge(WidgetTester tester, _NudgeRepository repository) asy
       overrides: [
         groupRepositoryProvider.overrideWithValue(repository),
         appTranslationProvider.overrideWith(
-          (ref) => AppTranslationNotifier(ref)..state = const AppTranslation(languageCode: 'pt'),
+          (ref) => AppTranslationNotifier(ref)..state = const AppTranslation(languageCode: 'en'),
         ),
         authStateProvider.overrideWith(
           (ref) => AuthNotifier(AuthRepository())..state = const AuthState(user: _user),
@@ -92,8 +92,7 @@ Future<void> _pumpAndNudge(WidgetTester tester, _NudgeRepository repository) asy
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 400));
 
-  // The pt catalog renders the key 'shake' as "Chacoalhar".
-  final shakeButton = find.textContaining('Chacoalh');
+  final shakeButton = find.textContaining('Shake');
   await tester.ensureVisible(shakeButton.first);
   await tester.pump();
   await tester.tap(shakeButton.first);
@@ -107,8 +106,8 @@ void main() {
     await _pumpAndNudge(tester, repository);
 
     expect(repository.shakeCalls, equals(1));
-    expect(find.textContaining('Não foi possível enviar a cutucada'), findsOneWidget);
-    expect(find.textContaining('Chacoalhada enviada'), findsNothing);
+    expect(find.textContaining('Could not send the nudge.'), findsOneWidget);
+    expect(find.textContaining('Nudge sent to'), findsNothing);
   });
 
   testWidgets('an accepted nudge is reported as sent', (tester) async {
@@ -116,7 +115,7 @@ void main() {
     await _pumpAndNudge(tester, repository);
 
     expect(repository.shakeCalls, equals(1));
-    expect(find.textContaining('Chacoalhada enviada'), findsOneWidget);
-    expect(find.textContaining('Não foi possível enviar a cutucada'), findsNothing);
+    expect(find.textContaining('Nudge sent to'), findsOneWidget);
+    expect(find.textContaining('Could not send the nudge.'), findsNothing);
   });
 }

@@ -89,7 +89,7 @@ void main() {
         overrides: [
           rankRepositoryProvider.overrideWithValue(repo),
           appTranslationProvider.overrideWith(
-            (ref) => AppTranslationNotifier(ref)..state = const AppTranslation(languageCode: 'pt'),
+            (ref) => AppTranslationNotifier(ref)..state = const AppTranslation(languageCode: 'en'),
           ),
         ],
         child: MaterialApp(
@@ -123,7 +123,7 @@ void main() {
         overrides: [
           rankRepositoryProvider.overrideWithValue(repo),
           appTranslationProvider.overrideWith(
-            (ref) => AppTranslationNotifier(ref)..state = const AppTranslation(languageCode: 'pt'),
+            (ref) => AppTranslationNotifier(ref)..state = const AppTranslation(languageCode: 'en'),
           ),
         ],
         child: MaterialApp(
@@ -136,20 +136,20 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
-    expect(find.text('Minha Categoria'), findsOneWidget);
-    expect(find.text('Região'), findsOneWidget);
+    expect(find.text('My Category'), findsOneWidget);
+    expect(find.text('Region'), findsOneWidget);
 
-    // Tap on 'Região'
-    await tester.tap(find.text('Região'));
+    // Tap on 'Region'
+    await tester.tap(find.text('Region'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
-    // Tap on 'Esta Semana'
-    await tester.tap(find.text('Esta Semana'));
+    // Tap on 'This Week'
+    await tester.tap(find.text('This Week'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
-    expect(find.text('Esta Semana'), findsOneWidget);
+    expect(find.text('This Week'), findsOneWidget);
   });
 }
 

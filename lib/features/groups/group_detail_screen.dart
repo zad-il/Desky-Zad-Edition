@@ -246,9 +246,11 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
     // The server row lags behind the local timer by up to one poll interval, so
     // the current user's own row is resolved locally here too: otherwise their
     // card sits in the "studying" section while the card itself says resting.
-    // Rebuild whenever the local timer changes so the grid split below and the
-    // member cards stay in step with it.
-    ref.watch(timerNotifierProvider);
+    // Watch only running/paused status so the entire 2-tab screen does not
+    // rebuild every second while the local timer ticks.
+    ref.watch(
+      timerNotifierProvider.select((s) => (isRunning: s.isRunning, isPaused: s.isPaused)),
+    );
     final studyingMembers =
         _members.where((m) => _rowIsStudying(m) && !_rowIsPaused(m)).toList();
     final todayTotalMs = _members.fold<int>(0, (sum, m) => sum + m.studyMs);
@@ -640,13 +642,23 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
     // own card the local timer is the authority, which flips the status and
     // stops the counter immediately.
     final currentUserId = ref.watch(authStateProvider).user?.id;
-    final timerState = ref.watch(timerNotifierProvider);
     final isMe = currentUserId != null && member.userId == currentUserId;
+    final localTimer = isMe
+        ? ref.watch(
+            timerNotifierProvider.select(
+              (s) => (
+                isRunning: s.isRunning,
+                isPaused: s.isPaused,
+                sessionStartAt: s.sessionStartAt,
+              ),
+            ),
+          )
+        : null;
 
-    final isStudying = isMe ? timerState.isRunning : member.isStudying;
-    final isPaused = isMe ? timerState.isPaused : member.isPaused;
+    final isStudying = isMe ? localTimer!.isRunning : member.isStudying;
+    final isPaused = isMe ? localTimer!.isPaused : member.isPaused;
     final sessionStartedAt =
-        isMe ? timerState.sessionStartAt : member.sessionStartedAt;
+        isMe ? localTimer!.sessionStartAt : member.sessionStartedAt;
 
     final isActivelyStudying = isStudying && !isPaused;
     final StudiconPose pose;

@@ -55,7 +55,7 @@ List<Override> _offlineOverrides(SharedPreferences prefs) {
     timerNotifierProvider.overrideWith((ref) => _OfflineTimerNotifier()),
     appTranslationProvider.overrideWith(
       (ref) => AppTranslationNotifier(ref)
-        ..state = const AppTranslation(languageCode: 'pt'),
+        ..state = const AppTranslation(languageCode: 'en'),
     ),
   ];
 }

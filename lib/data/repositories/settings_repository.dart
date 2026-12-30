@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/api/api_client.dart';
 import '../../core/constants/api_constants.dart';
-import '../../core/theme/timer_appearance.dart';
 import '../models/category_model.dart';
 import '../models/country_model.dart';
 
@@ -23,18 +22,11 @@ class SettingsRepository {
   static const String keyTimezone = 'selected_timezone';
   static const String keyGmtOffset = 'selected_gmt_offset';
   static const String keyStartTime = 'selected_start_time';
-  static const String keyLanguage = 'selected_language';
   static const String keyDayResetHour = 'day_reset_hour';
   static const String keyShowRestTime = 'show_rest_time';
-  static const String keySoundEffects = 'sound_effects';
-  static const String keyObsOverlayMode = 'obs_overlay_mode';
-  static const String keyClassicYptLook = 'classic_ypt_look';
-  static const String keyClassicUiScale = 'classic_ui_scale';
   static const String keyThemePreset = 'selected_theme_preset';
   static const String keyDarkThemePreset = 'selected_dark_theme_preset';
   static const String keyLightThemePreset = 'selected_light_theme_preset';
-  static const String keyTimerBackground = 'timer_background_style';
-  static const String keyTimerFont = 'timer_font_family';
 
   static const CountryModel defaultCountry = CountryModel(
     id: 23,
@@ -659,38 +651,6 @@ class SettingsRepository {
     } catch (_) {}
   }
 
-  String getInitialLanguage() {
-    try {
-      if (_prefs != null) {
-        final saved = _prefs!.getString(keyLanguage);
-        if (saved != null && saved.isNotEmpty) {
-          return saved;
-        }
-      }
-    } catch (_) {}
-
-    return 'pt';
-  }
-
-  Future<String> getSavedLanguage() async {
-    try {
-      final prefs = _prefs ?? await SharedPreferences.getInstance();
-      final saved = prefs.getString(keyLanguage);
-      if (saved != null && saved.isNotEmpty) {
-        return saved;
-      }
-    } catch (_) {}
-
-    return 'pt';
-  }
-
-  Future<void> saveLanguage(String languageCode) async {
-    try {
-      final prefs = _prefs ?? await SharedPreferences.getInstance();
-      await prefs.setString(keyLanguage, languageCode);
-    } catch (_) {}
-  }
-
   Future<int> getDayResetHour() async {
     try {
       final prefs = _prefs ?? await SharedPreferences.getInstance();
@@ -720,103 +680,6 @@ class SettingsRepository {
     try {
       final prefs = _prefs ?? await SharedPreferences.getInstance();
       await prefs.setBool(keyShowRestTime, value);
-    } catch (_) {}
-  }
-
-  Future<bool> getSoundEffects() async {
-    try {
-      final prefs = _prefs ?? await SharedPreferences.getInstance();
-      return prefs.getBool(keySoundEffects) ?? true;
-    } catch (_) {
-      return true;
-    }
-  }
-
-  Future<void> saveSoundEffects(bool value) async {
-    try {
-      final prefs = _prefs ?? await SharedPreferences.getInstance();
-      await prefs.setBool(keySoundEffects, value);
-    } catch (_) {}
-  }
-
-  Future<String> getTimerBackground() async {
-    try {
-      final prefs = _prefs ?? await SharedPreferences.getInstance();
-      return normalizeTimerBackground(prefs.getString(keyTimerBackground));
-    } catch (_) {
-      return timerBackgroundTheme;
-    }
-  }
-
-  Future<void> saveTimerBackground(String value) async {
-    try {
-      final prefs = _prefs ?? await SharedPreferences.getInstance();
-      await prefs.setString(
-          keyTimerBackground, normalizeTimerBackground(value));
-    } catch (_) {}
-  }
-
-  Future<String> getTimerFont() async {
-    try {
-      final prefs = _prefs ?? await SharedPreferences.getInstance();
-      return normalizeTimerFont(prefs.getString(keyTimerFont));
-    } catch (_) {
-      return timerFontDigital;
-    }
-  }
-
-  Future<void> saveTimerFont(String value) async {
-    try {
-      final prefs = _prefs ?? await SharedPreferences.getInstance();
-      await prefs.setString(keyTimerFont, normalizeTimerFont(value));
-    } catch (_) {}
-  }
-
-  Future<bool> getObsOverlayMode() async {
-    try {
-      final prefs = _prefs ?? await SharedPreferences.getInstance();
-      return prefs.getBool(keyObsOverlayMode) ?? false;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  Future<void> saveObsOverlayMode(bool value) async {
-    try {
-      final prefs = _prefs ?? await SharedPreferences.getInstance();
-      await prefs.setBool(keyObsOverlayMode, value);
-    } catch (_) {}
-  }
-
-  Future<bool> getClassicYptLook() async {
-    try {
-      final prefs = _prefs ?? await SharedPreferences.getInstance();
-      return prefs.getBool(keyClassicYptLook) ?? false;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  Future<void> saveClassicYptLook(bool value) async {
-    try {
-      final prefs = _prefs ?? await SharedPreferences.getInstance();
-      await prefs.setBool(keyClassicYptLook, value);
-    } catch (_) {}
-  }
-
-  Future<double> getClassicUiScale() async {
-    try {
-      final prefs = _prefs ?? await SharedPreferences.getInstance();
-      return prefs.getDouble(keyClassicUiScale) ?? 1.0;
-    } catch (_) {
-      return 1.0;
-    }
-  }
-
-  Future<void> saveClassicUiScale(double value) async {
-    try {
-      final prefs = _prefs ?? await SharedPreferences.getInstance();
-      await prefs.setDouble(keyClassicUiScale, value);
     } catch (_) {}
   }
 

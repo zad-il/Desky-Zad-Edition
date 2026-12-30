@@ -32,7 +32,7 @@ void main() {
       }
     });
 
-    test('resolves ranks and profile UI keys in English and Portuguese', () {
+    test('resolves ranks and profile UI keys in English', () {
       final tEn = AppTranslation(languageCode: 'en');
       expect(tEn.tr('stats'), equals('Stats & 24h Map'));
       expect(tEn.tr('subject_distribution'), equals('Subject Distribution'));
@@ -42,14 +42,10 @@ void main() {
       expect(tEn.tr('no_ranks'), equals('No rankings available at the moment.'));
       expect(tEn.tr('graduation'), equals('College / University'));
 
-      final tPt = AppTranslation(languageCode: 'pt');
-      expect(tPt.tr('stats'), equals('Estatísticas & Mapa 24h'));
-      expect(tPt.tr('subject_distribution'), equals('Distribuição por Matéria'));
-      expect(tPt.tr('no_status_msg'), equals('Sem status.'));
-      expect(tPt.tr('device'), equals('Dispositivo'));
-      expect(tPt.tr('no_data'), equals('Nenhum dado registrado esta semana.'));
-      expect(tPt.tr('no_ranks'), equals('Nenhum ranking disponível no momento.'));
-      expect(tPt.tr('graduation'), equals('Graduação'));
+      // Even if a non-English code is passed, fallbacks remain English-only.
+      final tLocked = AppTranslation(languageCode: 'pt');
+      expect(tLocked.tr('stats'), equals('Stats & 24h Map'));
+      expect(tLocked.tr('subject_distribution'), equals('Subject Distribution'));
     });
 
     test('resolves no_status_msg via alias when loaded from translation map', () {

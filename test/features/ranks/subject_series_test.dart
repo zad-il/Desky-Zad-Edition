@@ -54,7 +54,7 @@ const _user = UserModel(
 
 class _FakeSettingsNotifier extends SettingsNotifier {
   _FakeSettingsNotifier() : super(SettingsRepository()) {
-    state = const SettingsState(selectedLanguage: 'pt', selectedCountry: _country);
+    state = const SettingsState(selectedCountry: _country);
   }
 
   @override
@@ -111,7 +111,7 @@ Future<void> _pumpStatsTab(WidgetTester tester, _FakeRankRepository repository) 
         rankRepositoryProvider.overrideWithValue(repository),
         settingsNotifierProvider.overrideWith((ref) => _FakeSettingsNotifier()),
         appTranslationProvider.overrideWith(
-          (ref) => AppTranslationNotifier(ref)..state = const AppTranslation(languageCode: 'pt'),
+          (ref) => AppTranslationNotifier(ref)..state = const AppTranslation(languageCode: 'en'),
         ),
         authStateProvider.overrideWith(
           (ref) => AuthNotifier(AuthRepository())..state = const AuthState(user: _user),
@@ -191,13 +191,13 @@ void main() {
     );
 
     // Every period option is offered, so past periods are reachable.
-    expect(find.text('Esta semana'), findsOneWidget);
-    expect(find.text('Semana passada'), findsOneWidget);
-    expect(find.text('Este mês'), findsOneWidget);
-    expect(find.text('Mês passado'), findsOneWidget);
+    expect(find.text('This week'), findsOneWidget);
+    expect(find.text('Last week'), findsOneWidget);
+    expect(find.text('This month'), findsOneWidget);
+    expect(find.text('Last month'), findsOneWidget);
 
     final before = repository.requestedStartDates.length;
-    await tester.tap(find.text('Mês passado'));
+    await tester.tap(find.text('Last month'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
@@ -215,6 +215,6 @@ void main() {
     await _pumpStatsTab(tester, repository);
 
     expect(find.byType(BarChart), findsNothing);
-    expect(find.text('Nenhum registro de estudo'), findsOneWidget);
+    expect(find.text('No study records'), findsOneWidget);
   });
 }

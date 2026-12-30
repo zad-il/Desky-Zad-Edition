@@ -95,7 +95,7 @@ void main() {
           groupRepositoryProvider.overrideWithValue(fakeRepo),
           appTranslationProvider.overrideWith(
             (ref) => AppTranslationNotifier(ref)
-              ..state = const AppTranslation(languageCode: 'pt'),
+              ..state = const AppTranslation(languageCode: 'en'),
           ),
           authStateProvider.overrideWith(
             (ref) => AuthNotifier(AuthRepository())
@@ -114,8 +114,8 @@ void main() {
 
     expect(find.text('Grupo de Estudos 101'), findsOneWidget);
     expect(find.text('Líder do Grupo'), findsWidgets);
-    expect(find.textContaining('1 Estudando Agora'), findsOneWidget);
-    expect(find.text('Estudando Agora (1)'), findsOneWidget);
+    expect(find.textContaining('1 Studying Now'), findsOneWidget);
+    expect(find.text('Studying Now (1)'), findsOneWidget);
   });
 
   testWidgets(
@@ -191,7 +191,7 @@ void main() {
           ),
           appTranslationProvider.overrideWith(
             (ref) => AppTranslationNotifier(ref)
-              ..state = const AppTranslation(languageCode: 'pt'),
+              ..state = const AppTranslation(languageCode: 'en'),
           ),
           authStateProvider.overrideWith(
             (ref) => AuthNotifier(AuthRepository())
@@ -215,8 +215,8 @@ void main() {
 
     // Nobody is studying locally, so the header counts zero active members and
     // the stale "is: true" row does not keep the user in the studying section.
-    expect(find.textContaining('0 Estudando Agora'), findsOneWidget);
-    expect(find.textContaining('1 Estudando Agora'), findsNothing);
+    expect(find.textContaining('0 Studying Now'), findsOneWidget);
+    expect(find.textContaining('1 Studying Now'), findsNothing);
     expect(find.text('Eu Mesmo'), findsWidgets);
   });
 }

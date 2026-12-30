@@ -4,8 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:window_manager/window_manager.dart';
 import '../../core/localization/app_translation.dart';
 import '../../core/theme/theme_palette.dart';
-import '../../core/window/overlay_window_channel.dart';
-import '../../features/settings/settings_notifier.dart';
 
 class AppTitleBar extends ConsumerStatefulWidget {
   final String title;
@@ -121,17 +119,8 @@ class _AppTitleBarState extends ConsumerState<AppTitleBar> with WindowListener {
           ),
           if (!Platform.isMacOS) ...[
             _TitleBarButton(
-              // In OBS overlay mode a minimize request is turned into
-              // "send to back" on purpose, so say what the button will do
-              // instead of leaving the click looking broken.
-              tooltip: ref.watch(settingsNotifierProvider).obsOverlayMode
-                  ? t.tr('obs_overlay_minimize_hint',
-                      fallback:
-                          'OBS overlay mode is on: the window goes to the back instead of minimizing')
-                  : t.tr('minimize', fallback: 'Minimizar'),
-              onTap: () => OverlayWindowChannel.minimize(
-                overlayMode: ref.read(settingsNotifierProvider).obsOverlayMode,
-              ),
+              tooltip: t.tr('minimize', fallback: 'Minimize'),
+              onTap: () => windowManager.minimize(),
               child: _MinimizeIcon(color: palette.textSecondary),
             ),
             _TitleBarButton(

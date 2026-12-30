@@ -3,7 +3,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/utils/json_utils.dart';
 import '../../core/utils/study_day_helper.dart';
-import '../../core/sound/sound_effects.dart';
 import '../../data/models/subject_model.dart';
 import '../../data/repositories/subject_repository.dart';
 import '../../data/repositories/timer_repository.dart';
@@ -72,6 +71,7 @@ class TimerState {
     int? studiconId,
     bool clearSessionStartAt = false,
     bool clearRestStartAt = false,
+    bool clearCurrentSubject = false,
   }) {
     return TimerState(
       isRunning: isRunning ?? this.isRunning,
@@ -83,7 +83,8 @@ class TimerState {
       sessionRestMs: sessionRestMs ?? this.sessionRestMs,
       todayRestMs: todayRestMs ?? this.todayRestMs,
       dailyGoalMinutes: dailyGoalMinutes ?? this.dailyGoalMinutes,
-      currentSubject: currentSubject ?? this.currentSubject,
+      currentSubject:
+          clearCurrentSubject ? null : (currentSubject ?? this.currentSubject),
       subjects: subjects ?? this.subjects,
       sessionStartAt:
           clearSessionStartAt ? null : (sessionStartAt ?? this.sessionStartAt),
@@ -155,7 +156,7 @@ class TimerNotifier extends StateNotifier<TimerState> {
     int userStudiconId = -1,
     int dayResetHour = 5,
     String? initialSubjectTitle,
-    String language = 'pt',
+    String language = 'en',
     String timezone = 'America/Sao_Paulo',
     Duration? gmtOffset,
   })  : _timerRepository = timerRepository,
@@ -325,11 +326,11 @@ class TimerNotifier extends StateNotifier<TimerState> {
     state = state.copyWith(
       isRunning: false,
       isPaused: false,
-      sessionStartAt: null,
-      restStartAt: null,
       sessionElapsedMs: 0,
       lastSyncedSessionElapsedMs: 0,
       sessionRestMs: 0,
+      clearSessionStartAt: true,
+      clearRestStartAt: true,
     );
     _serverConfirmedSession = false;
     await _sessionStore.clear();
@@ -526,7 +527,6 @@ class TimerNotifier extends StateNotifier<TimerState> {
       sessionRestMs: 0,
       clearRestStartAt: true,
     );
-    unawaited(SoundEffects.play(AppSound.sessionStart));
 
     _ticker?.cancel();
     _startTicker();
@@ -719,7 +719,6 @@ class TimerNotifier extends StateNotifier<TimerState> {
       lastSyncedSessionElapsedMs: state.sessionElapsedMs,
       clearSessionStartAt: true,
     );
-    unawaited(SoundEffects.play(AppSound.sessionPause));
 
     _ticker?.cancel();
     _cancelReconcileTimer();
@@ -755,60 +754,9 @@ class TimerNotifier extends StateNotifier<TimerState> {
       clearSessionStartAt: true,
       clearRestStartAt: true,
     );
-    unawaited(SoundEffects.play(AppSound.sessionStop));
     await _sessionStore.clear();
 
     if (pending != null) await _syncCompletedFocusSession(capture: pending);
-  }
-
-  Future<bool> logManualStudy({
-    required int subjectId,
-    required String subjectTitle,
-    required DateTime startAt,
-    required DateTime stopAt,
-  }) async {
-    try {
-      final res = await _timerRepository.logManualStudy(
-        subjectId: subjectId,
-        subjectTitle: subjectTitle,
-        startAt: startAt,
-        stopAt: stopAt,
-      );
-
-      if (res != null) {
-        final elapsed = stopAt.difference(startAt).inMilliseconds;
-        final dl = res['dl'] as Map<String, dynamic>?;
-        final serverTotalMs = safeInt(dl?['sm'] ?? dl?['tp']);
-
-        final updatedSubjects = state.subjects.map((s) {
-          if (s.id == subjectId) {
-            return s.copyWith(studyMs: s.studyMs + elapsed);
-          }
-          return s;
-        }).toList();
-
-        state = state.copyWith(
-          subjects: updatedSubjects,
-          todayTotalMs:
-              serverTotalMs > 0 ? serverTotalMs : state.todayTotalMs + elapsed,
-          currentSubject: state.currentSubject?.id == subjectId
-              ? state.currentSubject!
-                  .copyWith(studyMs: state.currentSubject!.studyMs + elapsed)
-              : state.currentSubject,
-        );
-        return true;
-      }
-    } catch (_) {
-      await _offlineSyncRepository?.enqueueSession(
-        subjectId: subjectId,
-        subjectTitle: subjectTitle,
-        startAt: startAt,
-        stopAt: stopAt,
-        studyMs: stopAt.difference(startAt).inMilliseconds,
-      );
-      return true;
-    }
-    return false;
   }
 
   Future<SubjectModel?> createSubject(String title, int colorInt) async {
@@ -840,13 +788,15 @@ class TimerNotifier extends StateNotifier<TimerState> {
 
   Future<void> deleteSubject(int subjectId) async {
     final updatedList = state.subjects.where((s) => s.id != subjectId).toList();
-    final newCurrent = updatedList.isNotEmpty ? updatedList.first : null;
+    final isDeletingCurrent = state.currentSubject?.id == subjectId;
+    final newCurrent = isDeletingCurrent
+        ? (updatedList.isNotEmpty ? updatedList.first : null)
+        : state.currentSubject;
 
     state = state.copyWith(
       subjects: updatedList,
-      currentSubject: state.currentSubject?.id == subjectId
-          ? newCurrent
-          : state.currentSubject,
+      currentSubject: newCurrent,
+      clearCurrentSubject: newCurrent == null,
     );
 
     try {
@@ -887,6 +837,7 @@ class TimerNotifier extends StateNotifier<TimerState> {
     state = state.copyWith(
       subjects: updatedList,
       currentSubject: newCurrent,
+      clearCurrentSubject: newCurrent == null,
     );
 
     try {
@@ -925,20 +876,19 @@ final timerNotifierProvider =
         DateTime.now().timeZoneOffset,
     initialSubjectTitle: initialTranslation.tr('initial_subject',
         fallback: trMsg('initial_subject', fallback: 'Matéria Inicial')),
-    language: settings.selectedLanguage,
+    language: 'en',
     timezone: settings.selectedCountry.timezone,
   );
 
   // Daily logs are resolved with the country timezone, so keep it in sync when
   // the user changes region without recreating the running timer.
-  ref.listen(settingsNotifierProvider, (prev, next) {
-    if (prev?.selectedLanguage != next.selectedLanguage ||
-        prev?.selectedCountry != next.selectedCountry) {
+  ref.listen(settingsNotifierProvider.select((s) => s.selectedCountry),
+      (prev, next) {
+    if (prev != next) {
       notifier.setLocale(
-        language: next.selectedLanguage,
-        timezone: next.selectedCountry.timezone,
-        gmtOffset: next.selectedCountry.gmtOffsetDuration ??
-            DateTime.now().timeZoneOffset,
+        language: 'en',
+        timezone: next.timezone,
+        gmtOffset: next.gmtOffsetDuration ?? DateTime.now().timeZoneOffset,
       );
     }
   });

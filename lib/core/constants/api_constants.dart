@@ -8,7 +8,6 @@ class ApiConstants {
   static const String metadataCdnUrl = 'https://picf.tgclab.com';
   static const String mediaCdnUrl = 'https://alicdn.tgclab.com';
   static const String uploadUrl = 'https://alifn.tgclab.com/file';
-  static const String audioCdnUrl = 'https://alicdn.pallo.cn';
 
   // Endpoints
   static const String signInJwt = '/user/sign-in-jwt';
@@ -42,7 +41,7 @@ class ApiConstants {
   static const String jwtPrefix = 'JWT ';
   static const int defaultCountryId = 23;
   static const int defaultVersion = 810041;
-  static const String defaultLanguage = 'pt';
+  static const String defaultLanguage = 'en';
   static const String defaultTimezone = 'America/Sao_Paulo';
 
   static const String defaultDeviceModel = 'Desktop';
