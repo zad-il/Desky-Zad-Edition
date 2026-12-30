@@ -2,44 +2,41 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:desky/core/localization/app_translation.dart';
-import 'package:desky/data/models/rank_entry_model.dart';
+import 'package:desky/data/models/user_model.dart';
+import 'package:desky/data/repositories/auth_repository.dart';
 import 'package:desky/data/repositories/rank_repository.dart';
+import 'package:desky/features/auth/auth_notifier.dart';
 import 'package:desky/features/ranks/ranks_screen.dart';
+import 'package:desky/features/ranks/widgets/study_calendar.dart';
 
 class FakeRankRepository extends RankRepository {
-  final List<RankEntryModel> mockRanks;
-  final int? mockMyRank;
+  final List<String> requestedStarts = [];
+  final Map<String, dynamic> mockStats;
 
-  FakeRankRepository({
-    this.mockRanks = const [],
-    this.mockMyRank = 15,
-  });
-
-  @override
-  Future<List<RankEntryModel>> fetchGlobalRanks({
-    String period = 'day',
-    int categoryId = 0,
-    int countryId = 23,
-    int page = 1,
-    DateTime? referenceDate,
-  }) async => mockRanks;
-
-  @override
-  Future<int?> fetchMyCategoryRank({
-    int categoryId = 0,
-    int countryId = 23,
-  }) async => mockMyRank;
+  FakeRankRepository({Map<String, dynamic>? mockStats})
+      : mockStats = mockStats ?? const {'s': true, 'ls': [], 'ss': []};
 
   @override
   Future<Map<String, dynamic>> fetchUserStats({
     required int userId,
     required String startDate,
     required String endDate,
-  }) async => {'s': true, 'ls': [], 'ss': []};
+  }) async {
+    requestedStarts.add(startDate);
+    return mockStats;
+  }
 }
 
 void main() {
-  testWidgets('RanksScreen renders top podium and ranks list', (tester) async {
+  const mockUser = UserModel(
+    id: 42,
+    name: 'Test User',
+    email: 'test@example.com',
+    studiconId: 1,
+    jwtToken: 'dummy_token',
+  );
+
+  testWidgets('RanksScreen renders Calendar only without secondary TabBar', (tester) async {
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() {
@@ -47,47 +44,27 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
 
-    final ranks = [
-      const RankEntryModel(
-        rank: 1,
-        userId: 101,
-        userName: 'Primeiro Lugar',
-        studiconId: 1,
-        studyMs: 36000000,
-        categoryName: 'Medicina',
-      ),
-      const RankEntryModel(
-        rank: 2,
-        userId: 102,
-        userName: 'Segundo Lugar',
-        studiconId: 2,
-        studyMs: 28800000,
-        categoryName: 'Medicina',
-      ),
-      const RankEntryModel(
-        rank: 3,
-        userId: 103,
-        userName: 'Terceiro Lugar',
-        studiconId: 3,
-        studyMs: 25200000,
-        categoryName: 'Medicina',
-      ),
-      const RankEntryModel(
-        rank: 4,
-        userId: 104,
-        userName: 'Quarto Lugar',
-        studiconId: 4,
-        studyMs: 21600000,
-        categoryName: 'Medicina',
-      ),
-    ];
+    final now = DateTime.now();
+    final todayStr =
+        '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
 
-    final repo = FakeRankRepository(mockRanks: ranks, mockMyRank: 15);
+    final repo = FakeRankRepository(
+      mockStats: {
+        's': true,
+        'ls': [
+          {'dt': todayStr, 'sm': 7200000},
+        ],
+        'ss': [],
+      },
+    );
 
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           rankRepositoryProvider.overrideWithValue(repo),
+          authStateProvider.overrideWith(
+            (ref) => AuthNotifier(AuthRepository())..state = const AuthState(user: mockUser),
+          ),
           appTranslationProvider.overrideWith(
             (ref) => AppTranslationNotifier(ref)..state = const AppTranslation(languageCode: 'en'),
           ),
@@ -102,54 +79,16 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
-    expect(find.text('Primeiro Lugar'), findsOneWidget);
-    expect(find.text('Segundo Lugar'), findsOneWidget);
-    expect(find.text('Terceiro Lugar'), findsOneWidget);
-    expect(find.text('Quarto Lugar'), findsOneWidget);
-  });
+    expect(find.text('Calendar'), findsOneWidget);
+    expect(find.byType(TabBar), findsNothing);
+    expect(find.byType(StudyCalendar), findsOneWidget);
+    expect(find.text('2h 0m'), findsOneWidget);
+    expect(repo.requestedStarts, isNotEmpty);
 
-  testWidgets('RanksScreen scope toggle switches between category and region', (tester) async {
-    tester.view.physicalSize = const Size(1280, 800);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(() {
-      tester.view.resetPhysicalSize();
-      tester.view.resetDevicePixelRatio();
-    });
-
-    final repo = FakeRankRepository();
-
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          rankRepositoryProvider.overrideWithValue(repo),
-          appTranslationProvider.overrideWith(
-            (ref) => AppTranslationNotifier(ref)..state = const AppTranslation(languageCode: 'en'),
-          ),
-        ],
-        child: MaterialApp(
-          theme: ThemeData(splashFactory: InkRipple.splashFactory),
-          home: const RanksScreen(),
-        ),
-      ),
-    );
-
+    final initialCount = repo.requestedStarts.length;
+    await tester.tap(find.byIcon(Icons.chevron_left));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-
-    expect(find.text('My Category'), findsOneWidget);
-    expect(find.text('Region'), findsOneWidget);
-
-    // Tap on 'Region'
-    await tester.tap(find.text('Region'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-
-    // Tap on 'This Week'
-    await tester.tap(find.text('This Week'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-
-    expect(find.text('This Week'), findsOneWidget);
+    expect(repo.requestedStarts.length, greaterThan(initialCount));
   });
 }
-

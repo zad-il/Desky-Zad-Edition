@@ -3,18 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/localization/app_translation.dart';
-import '../../data/models/category_model.dart';
 import '../../data/models/group_model.dart';
-import '../../data/repositories/group_repository.dart';
 import '../auth/auth_notifier.dart';
 import 'group_order.dart';
-import '../settings/settings_notifier.dart';
-import '../settings/widgets/select_country_dialog.dart';
 import 'group_detail_screen.dart';
-
-final groupRepoProvider = Provider<GroupRepository>((ref) {
-  return GroupRepository();
-});
 
 class GroupsScreen extends ConsumerStatefulWidget {
   const GroupsScreen({super.key});
@@ -23,196 +15,16 @@ class GroupsScreen extends ConsumerStatefulWidget {
   ConsumerState<GroupsScreen> createState() => _GroupsScreenState();
 }
 
-class _GroupsScreenState extends ConsumerState<GroupsScreen>
-    with SingleTickerProviderStateMixin {
-  late TabController _tabController;
-
-  final TextEditingController _searchController = TextEditingController();
-  List<GroupModel> _searchResults = [];
-  bool _isSearching = false;
-  bool _hasSearched = false;
-
-  List<GroupModel> _exploreGroups = [];
-  bool _isLoadingExplore = false;
-  int _selectedCategoryIndex = 0;
-  final String _selectedOrderType = 'promotedAt';
-
-  List<Map<String, dynamic>> _getCategories(
-      List<CategoryModel> countryCategories, AppTranslation t) {
-    return [
-      {'id': 0, 'name': t.tr('all', fallback: 'All')},
-      ...countryCategories.map((c) => {
-            'id': c.id,
-            'name': c.shortTitle.isNotEmpty ? c.shortTitle : c.title,
-          }),
-    ];
-  }
-
+class _GroupsScreenState extends ConsumerState<GroupsScreen> {
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(authStateProvider.notifier).refreshUserGroups();
     });
-    _loadExploreGroups();
   }
 
-  @override
-  void dispose() {
-    _tabController.dispose();
-    _searchController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _loadExploreGroups() async {
-    setState(() {
-      _isLoadingExplore = true;
-    });
-
-    try {
-      final repo = ref.read(groupRepoProvider);
-      final countryCats = ref.read(settingsNotifierProvider).countryCategories;
-      final t = ref.read(appTranslationProvider);
-      final categories = _getCategories(countryCats, t);
-      final safeIndex = _selectedCategoryIndex < categories.length
-          ? _selectedCategoryIndex
-          : 0;
-      final catId = categories[safeIndex]['id'] as int;
-      // Search inside the country the user picked: the repository default made
-      // every user browse Brazilian groups.
-      final countryId = ref.read(settingsNotifierProvider).selectedCountry.id;
-      final results = await repo.fetchExploreGroups(
-        categoryId: catId,
-        orderType: _selectedOrderType,
-        countryId: countryId,
-      );
-      if (mounted) {
-        setState(() {
-          _exploreGroups = results;
-          _isLoadingExplore = false;
-        });
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(() {
-          _exploreGroups = [];
-          _isLoadingExplore = false;
-        });
-      }
-    }
-  }
-
-  Future<void> _performSearch() async {
-    final query = _searchController.text.trim();
-    if (query.isEmpty) {
-      setState(() {
-        _hasSearched = false;
-        _searchResults = [];
-      });
-      _loadExploreGroups();
-      return;
-    }
-
-    setState(() {
-      _isSearching = true;
-      _hasSearched = true;
-    });
-
-    try {
-      final repo = ref.read(groupRepoProvider);
-      final countryCats = ref.read(settingsNotifierProvider).countryCategories;
-      final t = ref.read(appTranslationProvider);
-      final categories = _getCategories(countryCats, t);
-      final safeIndex = _selectedCategoryIndex < categories.length
-          ? _selectedCategoryIndex
-          : 0;
-      final catId = categories[safeIndex]['id'] as int;
-      final results = await repo.searchGroups(
-        query,
-        categoryId: catId,
-        countryId: ref.read(settingsNotifierProvider).selectedCountry.id,
-      );
-      if (mounted) {
-        setState(() {
-          _searchResults = results;
-          _isSearching = false;
-        });
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(() {
-          _searchResults = [];
-          _isSearching = false;
-        });
-      }
-    }
-  }
-
-  Future<void> _handleJoinGroup(GroupModel group, AppTranslation t) async {
-    final repo = ref.read(groupRepoProvider);
-    final user = ref.read(authStateProvider).user;
-    final dialogFill = context.appCard;
-
-    String? password;
-    if (group.isPrivate) {
-      final entered = await showDialog<String>(
-        context: context,
-        builder: (_) => _PrivateGroupPasswordDialog(
-          backgroundColor: dialogFill,
-          title: t.tr('join_private_group', fallback: 'Private Group'),
-          description: t.tr(
-            'enter_group_password',
-            fallback: 'This group requires a password to join:',
-          ),
-          hintText: t.tr('password', fallback: 'Group Password'),
-          cancelLabel: t.tr('cancel', fallback: 'Cancel'),
-          joinLabel: t.tr('join', fallback: 'Join'),
-        ),
-      );
-
-      if (entered == null) return;
-      password = entered;
-    }
-
-    final success = await repo.joinGroup(
-      group.id,
-      nickname: user?.nickname ?? 'Student',
-      studiconId: user?.avatarStudiconId,
-      password: password,
-    );
-
-    if (!mounted) return;
-
-    if (success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-              '${t.tr("joined_group_success", fallback: "Você entrou no grupo")} ${group.name}!'),
-          backgroundColor: AppColors.success,
-        ),
-      );
-      await ref.read(authStateProvider.notifier).refreshUserGroups();
-      if (!mounted) return;
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (context) => GroupDetailScreen(group: group),
-        ),
-      );
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(t.tr('join_group_error',
-              fallback:
-                  'Não foi possível entrar no grupo. Verifique a senha ou a capacidade.')),
-          backgroundColor: AppColors.error,
-        ),
-      );
-    }
-  }
-
-  Widget _buildGroupCard(GroupModel group, AppTranslation t,
-      {bool isMyGroup = false}) {
+  Widget _buildGroupCard(GroupModel group, AppTranslation t) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: Container(
@@ -262,7 +74,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${group.category} • ${group.membersCount}/${group.maxCapacity} ${t.tr("members_lower", fallback: "members")} • ${t.tr("goal", fallback: "Meta")}: ${group.dailyGoalHours}h/${t.tr("today", fallback: "dia")}',
+                  '${group.category} • ${group.membersCount}/${group.maxCapacity} ${t.tr("members_lower", fallback: "members")} • ${t.tr("goal", fallback: "Goal")}: ${group.dailyGoalHours}h/${t.tr("today", fallback: "day")}',
                   style: TextStyle(
                     color: context.appTextSecondary,
                     fontSize: 13,
@@ -286,32 +98,21 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen>
           ),
           trailing: ElevatedButton(
             onPressed: () async {
-              if (isMyGroup) {
-                await Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (context) => GroupDetailScreen(group: group),
-                  ),
-                );
-                if (mounted) {
-                  ref.read(authStateProvider.notifier).refreshUserGroups();
-                }
-              } else {
-                await _handleJoinGroup(group, t);
+              await Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (context) => GroupDetailScreen(group: group),
+                ),
+              );
+              if (mounted) {
+                ref.read(authStateProvider.notifier).refreshUserGroups();
               }
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor:
-                  isMyGroup ? context.appSurface : context.appPrimary,
-              foregroundColor: isMyGroup
-                  ? context.appTextPrimary
-                  : Theme.of(context).colorScheme.onPrimary,
-              side: isMyGroup ? BorderSide(color: context.appBorder) : null,
+              backgroundColor: context.appSurface,
+              foregroundColor: context.appTextPrimary,
+              side: BorderSide(color: context.appBorder),
             ),
-            child: Text(
-              isMyGroup
-                  ? t.tr('open', fallback: 'Abrir')
-                  : t.tr('join', fallback: 'Entrar'),
-            ),
+            child: Text(t.tr('open', fallback: 'Open')),
           ),
         ),
       ),
@@ -324,415 +125,88 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen>
     final t = ref.watch(appTranslationProvider);
     final palette = context.palette;
 
-    // The explore list depends on the region, so follow any region change
-    // (including the one made from the empty state below).
-    ref.listen(settingsNotifierProvider.select((s) => s.selectedCountry.id),
-        (previous, next) {
-      if (previous != next) _loadExploreGroups();
-    });
-
     return Scaffold(
       backgroundColor: palette.background,
       appBar: AppBar(
         title: Text(
-          t.tr('groups', fallback: 'Grupos de Estudo'),
+          t.tr('my_groups', fallback: 'My Groups'),
           style:
               AppTextStyles.titleLarge.copyWith(color: context.appTextPrimary),
         ),
         actions: [
           IconButton(
-            icon: Icon(Icons.refresh),
+            icon: const Icon(Icons.refresh),
             tooltip: t.tr('refresh', fallback: 'Refresh'),
             onPressed: () {
               ref.read(authStateProvider.notifier).refreshUserGroups();
-              if (_tabController.index == 1) {
-                if (_hasSearched) {
-                  _performSearch();
-                } else {
-                  _loadExploreGroups();
-                }
-              }
             },
           ),
           const SizedBox(width: 8),
         ],
-        bottom: TabBar(
-          controller: _tabController,
-          indicatorColor: palette.primary,
-          labelColor: palette.textPrimary,
-          unselectedLabelColor: palette.textSecondary,
-          tabs: [
-            Tab(text: t.tr('my_groups', fallback: 'Meus Grupos')),
-            Tab(text: t.tr('explore', fallback: 'Explorar Grupos')),
-          ],
-        ),
       ),
-      body: TabBarView(
-        controller: _tabController,
-        children: [
-          // Tab 1: My Groups
-          myGroups.isEmpty
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24.0),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
+      body: myGroups.isEmpty
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24.0),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.group_off_rounded,
+                        size: 48, color: context.appTextMuted),
+                    const SizedBox(height: 12),
+                    Text(
+                      t.tr('no_groups',
+                          fallback:
+                              'You are not participating in any study groups right now.'),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: context.appTextSecondary),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          : RefreshIndicator(
+              onRefresh: () async {
+                await ref.read(authStateProvider.notifier).refreshUserGroups();
+              },
+              // Drag a group to rearrange the list (saved on this device;
+              // the timer's group panel follows the same order).
+              child: ReorderableListView.builder(
+                key: const ValueKey('my-groups-list'),
+                padding: const EdgeInsets.all(24),
+                itemCount: myGroups.length,
+                buildDefaultDragHandles: false,
+                proxyDecorator: (child, _, __) => Material(
+                    color: Colors.transparent, elevation: 8, child: child),
+                onReorder: (from, to) => ref
+                    .read(groupOrderProvider.notifier)
+                    .move(myGroups, from, to),
+                itemBuilder: (context, index) {
+                  final group = myGroups[index];
+                  return ReorderableDelayedDragStartListener(
+                    key: ValueKey('my-group-${group.id}'),
+                    index: index,
+                    child: Row(
                       children: [
-                        Icon(Icons.group_off_rounded,
-                            size: 48, color: context.appTextMuted),
-                        const SizedBox(height: 12),
-                        Text(
-                          t.tr('no_groups',
-                              fallback:
-                                  'Você não participa de nenhum grupo de estudos no momento.'),
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: context.appTextSecondary),
+                        ReorderableDragStartListener(
+                          index: index,
+                          child: MouseRegion(
+                            cursor: SystemMouseCursors.grab,
+                            child: Padding(
+                              padding:
+                                  const EdgeInsets.only(right: 8, bottom: 12),
+                              child: Icon(Icons.drag_indicator_rounded,
+                                  color: palette.textMuted),
+                            ),
+                          ),
                         ),
+                        Expanded(child: _buildGroupCard(group, t)),
                       ],
                     ),
-                  ),
-                )
-              : RefreshIndicator(
-                  onRefresh: () async {
-                    await ref
-                        .read(authStateProvider.notifier)
-                        .refreshUserGroups();
-                  },
-                  // Drag a group to rearrange the list (saved on this device;
-                  // the timer's group panel follows the same order).
-                  child: ReorderableListView.builder(
-                    key: const ValueKey('my-groups-list'),
-                    padding: const EdgeInsets.all(24),
-                    itemCount: myGroups.length,
-                    buildDefaultDragHandles: false,
-                    proxyDecorator: (child, _, __) => Material(
-                        color: Colors.transparent, elevation: 8, child: child),
-                    onReorder: (from, to) => ref
-                        .read(groupOrderProvider.notifier)
-                        .move(myGroups, from, to),
-                    itemBuilder: (context, index) {
-                      final group = myGroups[index];
-                      return ReorderableDelayedDragStartListener(
-                        key: ValueKey('my-group-${group.id}'),
-                        index: index,
-                        child: Row(
-                          children: [
-                            ReorderableDragStartListener(
-                              index: index,
-                              child: MouseRegion(
-                                cursor: SystemMouseCursors.grab,
-                                child: Padding(
-                                  padding: const EdgeInsets.only(
-                                      right: 8, bottom: 12),
-                                  child: Icon(Icons.drag_indicator_rounded,
-                                      color: palette.textMuted),
-                                ),
-                              ),
-                            ),
-                            Expanded(
-                                child:
-                                    _buildGroupCard(group, t, isMyGroup: true)),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-                ),
-
-          // Tab 2: Browse & Search
-          RefreshIndicator(
-            onRefresh: () async {
-              if (_hasSearched) {
-                await _performSearch();
-              } else {
-                await _loadExploreGroups();
-              }
-            },
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Search Bar
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _searchController,
-                          style: TextStyle(color: context.appTextPrimary),
-                          decoration: InputDecoration(
-                            hintText: t.tr('search',
-                                fallback:
-                                    'Buscar grupos por nome ou palavra-chave...'),
-                            hintStyle: TextStyle(color: context.appTextMuted),
-                            filled: true,
-                            fillColor: context.appCard,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: BorderSide.none,
-                            ),
-                            prefixIcon: Icon(Icons.search,
-                                color: context.appTextSecondary),
-                            suffixIcon: _searchController.text.isNotEmpty
-                                ? IconButton(
-                                    icon: Icon(Icons.clear,
-                                        color: context.appTextMuted),
-                                    onPressed: () {
-                                      _searchController.clear();
-                                      _performSearch();
-                                    },
-                                  )
-                                : null,
-                          ),
-                          onSubmitted: (_) => _performSearch(),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      ElevatedButton.icon(
-                        onPressed: _performSearch,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: context.appPrimary,
-                          foregroundColor:
-                              Theme.of(context).colorScheme.onPrimary,
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 20, vertical: 16),
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12)),
-                        ),
-                        icon: Icon(Icons.search, size: 18),
-                        label: Text(t.tr('search', fallback: 'Buscar')),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Category Filter Chips
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Builder(
-                      builder: (context) {
-                        final countryCats = ref
-                            .watch(settingsNotifierProvider)
-                            .countryCategories;
-                        final categories = _getCategories(countryCats, t);
-                        final safeIndex =
-                            _selectedCategoryIndex < categories.length
-                                ? _selectedCategoryIndex
-                                : 0;
-                        return Row(
-                          children: List.generate(categories.length, (index) {
-                            final cat = categories[index];
-                            final isSelected = safeIndex == index;
-                            return Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: ChoiceChip(
-                                label: Text(cat['name'] as String),
-                                selected: isSelected,
-                                selectedColor: context.appPrimary,
-                                backgroundColor: context.appCard,
-                                labelStyle: TextStyle(
-                                  color: isSelected
-                                      ? Theme.of(context).colorScheme.onPrimary
-                                      : context.appTextSecondary,
-                                  fontWeight: isSelected
-                                      ? FontWeight.bold
-                                      : FontWeight.normal,
-                                ),
-                                onSelected: (selected) {
-                                  if (selected) {
-                                    setState(() {
-                                      _selectedCategoryIndex = index;
-                                    });
-                                    if (_hasSearched) {
-                                      _performSearch();
-                                    } else {
-                                      _loadExploreGroups();
-                                    }
-                                  }
-                                },
-                              ),
-                            );
-                          }),
-                        );
-                      },
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Groups List
-                  Expanded(
-                    child: (_isSearching || _isLoadingExplore)
-                        ? const Center(child: CircularProgressIndicator())
-                        : _hasSearched
-                            ? _searchResults.isEmpty
-                                ? Center(
-                                    child: Text(
-                                      t.tr('no_results',
-                                          fallback:
-                                              'Nenhum grupo encontrado para sua busca.'),
-                                      style: TextStyle(
-                                          color: context.appTextSecondary),
-                                    ),
-                                  )
-                                : ListView.builder(
-                                    itemCount: _searchResults.length,
-                                    itemBuilder: (context, index) {
-                                      final isMine = myGroups.any((g) =>
-                                          g.id == _searchResults[index].id);
-                                      return _buildGroupCard(
-                                          _searchResults[index], t,
-                                          isMyGroup: isMine);
-                                    },
-                                  )
-                            : _exploreGroups.isEmpty
-                                ? Center(
-                                    child: Padding(
-                                      padding: const EdgeInsets.all(24),
-                                      child: Column(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Text(
-                                            t.tr('no_groups_found',
-                                                fallback:
-                                                    'Nenhum grupo disponível para explorar no momento.'),
-                                            textAlign: TextAlign.center,
-                                            style: TextStyle(
-                                                color:
-                                                    context.appTextSecondary),
-                                          ),
-                                          const SizedBox(height: 6),
-                                          Text(
-                                            '${t.tr("region", fallback: "Região")}: '
-                                            '${ref.watch(settingsNotifierProvider).selectedCountry.formattedName}',
-                                            textAlign: TextAlign.center,
-                                            style: TextStyle(
-                                                color: context.appTextMuted,
-                                                fontSize: 12),
-                                          ),
-                                          const SizedBox(height: 12),
-                                          // Explicit action instead of silently
-                                          // widening the search to another country.
-                                          ElevatedButton.icon(
-                                            onPressed: () =>
-                                                SelectCountryDialog.show(
-                                                    context),
-                                            icon: Icon(Icons.public_rounded,
-                                                size: 18),
-                                            label: Text(t.tr(
-                                                'view_other_region_groups',
-                                                fallback:
-                                                    'See groups from another region')),
-                                            style: ElevatedButton.styleFrom(
-                                                backgroundColor:
-                                                    context.appPrimary),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  )
-                                : ListView.builder(
-                                    itemCount: _exploreGroups.length,
-                                    itemBuilder: (context, index) {
-                                      final isMine = myGroups.any((g) =>
-                                          g.id == _exploreGroups[index].id);
-                                      return _buildGroupCard(
-                                          _exploreGroups[index], t,
-                                          isMyGroup: isMine);
-                                    },
-                                  ),
-                  ),
-                ],
+                  );
+                },
               ),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PrivateGroupPasswordDialog extends StatefulWidget {
-  final Color backgroundColor;
-  final String title;
-  final String description;
-  final String hintText;
-  final String cancelLabel;
-  final String joinLabel;
-
-  const _PrivateGroupPasswordDialog({
-    required this.backgroundColor,
-    required this.title,
-    required this.description,
-    required this.hintText,
-    required this.cancelLabel,
-    required this.joinLabel,
-  });
-
-  @override
-  State<_PrivateGroupPasswordDialog> createState() =>
-      _PrivateGroupPasswordDialogState();
-}
-
-class _PrivateGroupPasswordDialogState
-    extends State<_PrivateGroupPasswordDialog> {
-  final TextEditingController _controller = TextEditingController();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      backgroundColor: widget.backgroundColor,
-      title: Text(
-        widget.title,
-        style: TextStyle(color: context.appTextPrimary),
-      ),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            widget.description,
-            style: TextStyle(color: context.appTextSecondary),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _controller,
-            obscureText: true,
-            style: TextStyle(color: context.appTextPrimary),
-            decoration: InputDecoration(
-              hintText: widget.hintText,
-              hintStyle: TextStyle(color: context.appTextMuted),
-              filled: true,
-              fillColor: context.appSurface,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(
-            widget.cancelLabel,
-            style: TextStyle(color: context.appTextMuted),
-          ),
-        ),
-        ElevatedButton(
-          onPressed: () => Navigator.pop(context, _controller.text.trim()),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: context.appPrimary,
-            foregroundColor: Theme.of(context).colorScheme.onPrimary,
-          ),
-          child: Text(widget.joinLabel),
-        ),
-      ],
     );
   }
 }

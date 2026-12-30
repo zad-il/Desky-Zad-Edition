@@ -45,10 +45,10 @@ class ClassicTopTabs extends ConsumerWidget {
       svgAsset: 'assets/icons/bottom_group_fill.svg',
     ),
     ClassicNavItemData(
-      keyName: 'ranking',
-      defaultTitle: 'Rankings',
+      keyName: 'planner_calendar_tab',
+      defaultTitle: 'Calendar',
       route: '/ranks',
-      fallbackIcon: Icons.leaderboard,
+      fallbackIcon: Icons.calendar_month_rounded,
     ),
     ClassicNavItemData(
       keyName: 'profile',

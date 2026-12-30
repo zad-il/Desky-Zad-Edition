@@ -3,61 +3,51 @@ import 'package:flutter/material.dart';
 class ColorUtils {
   ColorUtils._();
 
+  /// Curated, hue-ordered spectrum of 28 distinct opaque ARGB subject colors.
+  /// Mid-tone luminance avoids near-black and near-white values so dots and
+  /// borders stay legible across both dark and light themes.
   static const List<int> defaultSubjectColors = [
-    // Reds & Corals
-    0xFFE53935,
-    0xFFF44336,
-    0xFFFF5252,
-    0xFFFF6B6B,
-    0xFFFF7675,
-    0xFFE17055,
+    // Reds, Crimson, Coral & Rose (4)
+    0xFFD9383A, // Red
+    0xFFB82647, // Crimson
+    0xFFFF6F59, // Coral
+    0xFFE85D88, // Rose
 
-    // Pinks & Magentas
-    0xFFD81B60,
-    0xFFE91E63,
-    0xFFFF4081,
-    0xFFF06292,
-    0xFFFD79A8,
-    0xFFBA68C8,
+    // Oranges, Terracotta, Amber & Gold (4)
+    0xFFF57C20, // Orange
+    0xFFC96446, // Terracotta
+    0xFFF0A202, // Amber
+    0xFFD4A017, // Gold
 
-    // Purples & Indigos
-    0xFF8E24AA,
-    0xFF9C27B0,
-    0xFF673AB7,
-    0xFF7E57C2,
-    0xFFA29BFE,
-    0xFF5B6AF0,
+    // Warm Yellow, Lime & Olive (3)
+    0xFFE3C636, // Warm Yellow
+    0xFF8BC34A, // Lime
+    0xFF7A8F3A, // Olive
 
-    // Blues & Cyans
-    0xFF1976D2,
-    0xFF2196F3,
-    0xFF42A5F5,
-    0xFF74B9FF,
-    0xFF00ACC1,
-    0xFF00BCD4,
-    0xFF26C6DA,
-    0xFF4ECDC4,
-    4284513675, // 0xFF5F758B (YPT Slate Default)
+    // Emerald, Forest Green, Mint & Teal (4)
+    0xFF2EA043, // Emerald
+    0xFF2D6A4F, // Forest Green
+    0xFF34C49B, // Mint
+    0xFF00897B, // Teal
 
-    // Greens & Mints
-    0xFF2E7D32,
-    0xFF4CAF50,
-    0xFF81C784,
-    0xFF8BC34A,
-    0xFF009688,
-    0xFF00B894,
-    0xFF55EFC4,
+    // Cyan, Sky Blue, Cobalt/Royal Blue & Indigo (4)
+    0xFF00A8C6, // Cyan
+    0xFF3DA5E0, // Sky Blue
+    0xFF2F64D4, // Cobalt / Royal Blue
+    0xFF5352C4, // Indigo
 
-    // Yellows, Oranges & Earth tones
-    0xFFFFD54F,
-    0xFFFFC107,
-    0xFFFF9800,
-    0xFFFB8C00,
-    0xFFFF5722,
-    0xFF795548,
-    0xFF8D6E63,
-    0xFF607D8B,
-    0xFF455A64,
+    // Violet, Purple, Lavender, Magenta & Pink (5)
+    0xFF7C4DFF, // Violet
+    0xFF9B3FC4, // Purple
+    0xFFA78BFA, // Lavender
+    0xFFC9388D, // Magenta
+    0xFFF06CA8, // Pink
+
+    // Mid-tone Neutrals (4)
+    0xFF9C8978, // Warm Taupe
+    0xFF607D8B, // Slate Blue-Gray (YPT default 4284513675)
+    0xFF8D6E63, // Dusty Brown
+    0xFF6B7F82, // Muted Sage-Slate
   ];
 
   static Color fromArgbInt(int argb) {

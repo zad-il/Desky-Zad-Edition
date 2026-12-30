@@ -138,63 +138,6 @@ class GroupRepository {
     return false;
   }
 
-  Future<List<GroupModel>> fetchExploreGroups({
-    int categoryId = 0,
-    String orderType = 'promotedAt',
-    int page = 1,
-    int countryId = 23,
-    String? query,
-  }) async {
-    try {
-      final queryParams = <String, String>{
-        'category_id': categoryId.toString(),
-        'order_type': orderType,
-        'only_available': 'false',
-        'only_open': 'false',
-        'only_cam': 'false',
-        'page': page.toString(),
-        'country_id': countryId.toString(),
-        'p': 'true',
-      };
-      if (query != null && query.trim().isNotEmpty) {
-        queryParams['q'] = query.trim();
-      }
-
-      final queryString = Uri(queryParameters: queryParams).query;
-      final response = await _apiClient.get('/group/list-new-2?$queryString');
-
-      final data = response.data;
-      if (data is Map) {
-        final list = data['gs'] ?? data['g'] ?? data['groups'] ?? data['list'];
-        if (list is List) {
-          return list
-              .whereType<Map>()
-              .map((g) => GroupModel.fromJson(Map<String, dynamic>.from(g)))
-              .toList();
-        }
-      }
-    } catch (_) {}
-
-    return [];
-  }
-
-  Future<List<GroupModel>> searchGroups(String query,
-      {int categoryId = 0, int countryId = 23}) async {
-    return fetchExploreGroups(
-        query: query, categoryId: categoryId, countryId: countryId);
-  }
-
-  Future<Map<String, dynamic>?> fetchGroupSearchInfo(int groupId) async {
-    try {
-      final response =
-          await _apiClient.get('/group/search-info/v2?groupID=$groupId');
-      if (response.data is Map) {
-        return Map<String, dynamic>.from(response.data as Map);
-      }
-    } catch (_) {}
-    return null;
-  }
-
   Future<bool> joinGroup(
     int groupId, {
     String? nickname,

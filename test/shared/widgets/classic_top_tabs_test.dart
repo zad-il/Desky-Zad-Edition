@@ -75,6 +75,10 @@ void main() {
     expect(tester.getSize(find.byType(AppTitleBar)).height, ClassicTopTabs.height);
     expect(find.byIcon(Icons.close), findsOneWidget);
     expect(find.byIcon(Icons.logout_rounded), findsNothing);
+    expect(find.text('Calendar'), findsOneWidget);
+    expect(find.byIcon(Icons.calendar_month_rounded), findsOneWidget);
+    expect(find.text('Rankings'), findsNothing);
+    expect(find.byIcon(Icons.leaderboard), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('classic-top-tab-/groups')));
     await tester.pump();

@@ -17,7 +17,6 @@ import 'package:desky/features/settings/settings_notifier.dart';
 import 'package:desky/features/settings/widgets/theme_selection_dialog.dart';
 import 'package:desky/features/timer/timer_notifier.dart';
 import 'package:desky/features/timer/timer_screen.dart';
-import 'package:desky/data/models/rank_entry_model.dart';
 import 'package:desky/data/repositories/auth_repository.dart';
 import 'package:desky/data/repositories/settings_repository.dart';
 import 'package:desky/data/models/group_model.dart';
@@ -101,36 +100,9 @@ class _FakeGroupRepository extends GroupRepository {
     DateTime? referenceDate,
   }) async =>
       members;
-
-  @override
-  Future<List<GroupModel>> fetchExploreGroups({
-    int categoryId = 0,
-    String orderType = 'promotedAt',
-    int page = 1,
-    int countryId = 23,
-    String? query,
-  }) async =>
-      [];
 }
 
 class _FakeRankRepository extends RankRepository {
-  @override
-  Future<List<RankEntryModel>> fetchGlobalRanks({
-    String period = 'day',
-    int categoryId = 0,
-    int countryId = 23,
-    int page = 1,
-    DateTime? referenceDate,
-  }) async =>
-      [];
-
-  @override
-  Future<int?> fetchMyCategoryRank({
-    int categoryId = 0,
-    int countryId = 23,
-  }) async =>
-      null;
-
   @override
   Future<Map<String, dynamic>> fetchUserStats({
     required int userId,
@@ -170,7 +142,6 @@ Future<void> _pump(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
         timerNotifierProvider.overrideWith((ref) => _OfflineTimerNotifier()),
-        groupRepoProvider.overrideWithValue(_FakeGroupRepository()),
         rankRepositoryProvider.overrideWithValue(_FakeRankRepository()),
         authStateProvider.overrideWith((ref) => _FakeAuthNotifier(user)),
         appTranslationProvider.overrideWith(
@@ -206,7 +177,7 @@ void main() {
       final screens = <String, Widget>{
         'timer': const TimerScreen(),
         'groups': const GroupsScreen(),
-        'ranks/timeline': const RanksScreen(),
+        'calendar': const RanksScreen(),
         'settings': const ThemeSelectionDialog(),
       };
       for (final entry in screens.entries) {

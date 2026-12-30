@@ -20,7 +20,6 @@ import 'core/router/app_router.dart';
 import 'features/auth/auth_notifier.dart';
 import 'features/settings/settings_notifier.dart';
 import 'features/settings/theme_notifier.dart';
-import 'features/timer/focus_mode_notifier.dart';
 import 'features/timer/timer_notifier.dart';
 
 void main() async {
@@ -226,12 +225,9 @@ class _DeskyAppState extends ConsumerState<DeskyApp>
   /// salvo como tamanho de restauracao.
   ///
   /// The position is saved too, so the window reopens on the same monitor and
-  /// spot. The mini player and full screen are temporary: their bounds are
-  /// never saved over the normal ones.
+  /// spot.
   Future<void> _saveWindowState() async {
     try {
-      final focus = ref.read(focusModeProvider);
-      if (focus.isMiniPlayer || focus.isFullscreen) return;
       final maximized = await windowManager.isMaximized();
       if (!maximized) {
         final b = await windowManager.getBounds();

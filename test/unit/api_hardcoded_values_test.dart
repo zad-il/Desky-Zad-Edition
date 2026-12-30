@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:desky/core/api/api_client.dart';
 import 'package:desky/core/constants/api_constants.dart';
 import 'package:desky/data/repositories/group_repository.dart';
-import 'package:desky/data/repositories/rank_repository.dart';
 import 'package:desky/data/repositories/subject_repository.dart';
 import 'package:desky/data/repositories/auth_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -91,28 +90,6 @@ void main() {
       expect(requestedUri, contains('countryID=55'));
       expect(requestedUri, contains('categoryID=10'));
       expect(requestedUri, contains('type=month'));
-    });
-
-    test('RankRepository.fetchGlobalRanks sends dynamic countryId', () async {
-      String? requestedUri;
-      final dio = Dio();
-      dio.httpClientAdapter = MockAdapter((options) {
-        requestedUri = options.uri.toString();
-        return {
-          'status': 200,
-          'data': {'s': true, 'ms': []}
-        };
-      });
-
-      final apiClient = ApiClient(customDio: dio);
-      final repo = RankRepository(apiClient: apiClient);
-      await repo.fetchGlobalRanks(
-          period: 'week', categoryId: 7, countryId: 44, page: 2);
-
-      expect(requestedUri, contains('countryID=44'));
-      expect(requestedUri, contains('categoryID=7'));
-      expect(requestedUri, contains('type=week'));
-      expect(requestedUri, contains('page=2'));
     });
 
     test(

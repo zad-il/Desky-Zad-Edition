@@ -2,6 +2,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:desky/core/localization/app_translation.dart';
+import 'package:desky/core/utils/color_utils.dart';
 import 'package:desky/data/models/subject_model.dart';
 import 'package:desky/features/timer/widgets/subject_management_dialog.dart';
 
@@ -24,8 +25,12 @@ Future<void> _pumpDialog(
   required List<SubjectModel> subjects,
   required ValueChanged<SubjectModel> onSelectSubject,
   required Future<SubjectModel?> Function(String title, int colorInt) onCreateSubject,
+  Function(SubjectModel subject)? onUpdateSubject,
+  int? activeSubjectId,
+  int activeElapsedMs = 0,
+  Size physicalSize = const Size(1000, 700),
 }) async {
-  tester.view.physicalSize = const Size(1000, 700);
+  tester.view.physicalSize = physicalSize;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(() {
     tester.view.resetPhysicalSize();
@@ -44,9 +49,11 @@ Future<void> _pumpDialog(
           body: SubjectManagementDialog(
             subjects: subjects,
             selectedSubject: null,
+            activeSubjectId: activeSubjectId,
+            activeElapsedMs: activeElapsedMs,
             onSelectSubject: onSelectSubject,
             onCreateSubject: onCreateSubject,
-            onUpdateSubject: (_) {},
+            onUpdateSubject: onUpdateSubject ?? (_) {},
             onArchiveSubject: (_, __) {},
             onDeleteSubject: (_) {},
           ),
@@ -163,5 +170,98 @@ void main() {
 
     expect(createCalls, equals(0));
     expect(find.byType(AlertDialog), findsOneWidget);
+  });
+
+  testWidgets('subjects are sorted by today study time descending with live elapsed and stable ties', (tester) async {
+    const zeroFirst = SubjectModel(id: 10, title: 'Zero A', colorInt: 0xFFD9383A, studyMs: 0, order: 1);
+    const zeroSecond = SubjectModel(id: 11, title: 'Zero B', colorInt: 0xFF2F64D4, studyMs: 0, order: 2);
+    const tiedLow = SubjectModel(id: 12, title: 'Four A', colorInt: 0xFF2EA043, studyMs: 240000, order: 5);
+    const tiedLowTwo = SubjectModel(id: 13, title: 'Four B', colorInt: 0xFFF0A202, studyMs: 240000, order: 10);
+    const activeSubject = SubjectModel(id: 14, title: 'Active Boost', colorInt: 0xFF7C4DFF, studyMs: 60000, order: 20);
+    const highSubject = SubjectModel(id: 15, title: 'High Static', colorInt: 0xFF00897B, studyMs: 3600000, order: 30);
+
+    // Pure sort check covers ties on both `studyMs` and `order`.
+    final sorted = SubjectManagementDialog.sortByStudyTime(
+      const [zeroFirst, tiedLowTwo, zeroSecond, activeSubject, tiedLow, highSubject],
+      activeSubjectId: activeSubject.id,
+      activeElapsedMs: 7200000, // 2h unsynced -> 2h 1m total > High Static (1h)
+    );
+    expect(
+      sorted.map((s) => s.title).toList(),
+      equals(['Active Boost', 'High Static', 'Four A', 'Four B', 'Zero A', 'Zero B']),
+    );
+
+    const sameOrderFirst = SubjectModel(id: 21, title: 'Same 1', colorInt: 0xFFD9383A, studyMs: 0, order: 100);
+    const sameOrderSecond = SubjectModel(id: 22, title: 'Same 2', colorInt: 0xFF2F64D4, studyMs: 0, order: 100);
+    final stableTie = SubjectManagementDialog.sortByStudyTime(
+      const [sameOrderFirst, sameOrderSecond],
+    );
+    expect(stableTie.map((s) => s.title).toList(), equals(['Same 1', 'Same 2']));
+
+    // Widget render check uses 4 subjects so every row fits inside the 320px viewport.
+    await _pumpDialog(
+      tester,
+      subjects: const [zeroFirst, tiedLow, activeSubject, highSubject],
+      activeSubjectId: activeSubject.id,
+      activeElapsedMs: 7200000,
+      onSelectSubject: (_) {},
+      onCreateSubject: (_, __) async => null,
+    );
+
+    final yActive = tester.getTopLeft(find.text('Active Boost')).dy;
+    final yHigh = tester.getTopLeft(find.text('High Static')).dy;
+    final yFourA = tester.getTopLeft(find.text('Four A')).dy;
+    final yZeroA = tester.getTopLeft(find.text('Zero A')).dy;
+
+    expect(yActive, lessThan(yHigh));
+    expect(yHigh, lessThan(yFourA));
+    expect(yFourA, lessThan(yZeroA));
+    expect(find.text('2h 1m'), findsOneWidget);
+  });
+
+  testWidgets('expanded color palette has >= 24 unique opaque colors and fits cleanly at 440x460', (tester) async {
+    final colors = ColorUtils.defaultSubjectColors;
+    expect(colors.length, greaterThanOrEqualTo(24));
+    expect(colors.toSet().length, equals(colors.length));
+    for (final c in colors) {
+      expect((c >> 24) & 0xFF, equals(0xFF));
+      final lum = ColorUtils.fromArgbInt(c).computeLuminance();
+      expect(lum, greaterThan(0.02));
+      expect(lum, lessThan(0.90));
+    }
+
+    SubjectModel? updatedSubject;
+    const customMobileSubject = SubjectModel(
+      id: 99,
+      title: 'Mobile Color',
+      colorInt: 0xFF425563, // Custom color not in preset palette
+      studyMs: 120000,
+    );
+
+    await _pumpDialog(
+      tester,
+      subjects: const [customMobileSubject],
+      physicalSize: const Size(440, 460),
+      onSelectSubject: (_) {},
+      onCreateSubject: (_, __) async => null,
+      onUpdateSubject: (s) => updatedSubject = s,
+    );
+    expect(tester.takeException(), isNull);
+
+    // Add Subject dialog renders expanded palette without overflow at 440x460.
+    await tester.tap(find.widgetWithText(OutlinedButton, 'New Subject'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+    await tester.pumpAndSettle();
+
+    // Edit Subject preserves custom mobile color when saving without picking a new one.
+    await tester.tap(find.byIcon(Icons.edit_outlined));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Save'));
+    await tester.pumpAndSettle();
+    expect(updatedSubject, isNotNull);
+    expect(updatedSubject!.colorInt, equals(0xFF425563));
   });
 }

@@ -26,7 +26,6 @@ dependencies:
 
   # Media & Visuals
   cached_network_image: ^3.3.1
-  fl_chart: ^0.68.0
   flutter_svg: ^2.0.10+1
 
   # Utilities

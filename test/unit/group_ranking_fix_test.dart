@@ -1,6 +1,5 @@
 import 'package:desky/core/api/api_client.dart';
 import 'package:desky/data/models/group_member_model.dart';
-import 'package:desky/data/models/rank_entry_model.dart';
 import 'package:desky/data/repositories/group_repository.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -134,22 +133,7 @@ void main() {
       expect(member2.studyMs, 3600000);
     });
 
-    test('RankEntryModel.fromJson parses pv studicon correctly', () {
-      final jsonRank = {
-        'rank': 1,
-        'ud': 777,
-        'n': 'RankOne',
-        'pv': 88,
-        'tm': 9000000,
-      };
-      final entry = RankEntryModel.fromJson(jsonRank, 1);
-      expect(entry.userId, 777);
-      expect(entry.userName, 'RankOne');
-      expect(entry.studiconId, 88);
-      expect(entry.studyMs, 9000000);
-    });
-
-    test('GroupMemberModel and RankEntryModel skip zero/negative pv and check csd/ssd/isCustomAvatar', () {
+    test('GroupMemberModel skips zero/negative pv and checks csd/ssd/isCustomAvatar', () {
       final member = GroupMemberModel.fromJson({
         'ud': 101,
         'n': 'FallbackUser',
@@ -169,19 +153,6 @@ void main() {
         'sm': 1000,
       });
       expect(memberCsd.studiconId, 250);
-
-      final rank = RankEntryModel.fromJson({
-        'rank': 2,
-        'ud': 103,
-        'n': 'RankFallback',
-        'pv': 0,
-        'ssd': 412,
-        'isCustomAvatar': true,
-        'sm': 7200000,
-      }, 2);
-      expect(rank.studiconId, 412);
-      expect(rank.hasCustomAvatar, isTrue);
-      expect(rank.avatarUrl, 'https://alicdn.tgclab.com/user/profile/103.jpg');
     });
 
     test(

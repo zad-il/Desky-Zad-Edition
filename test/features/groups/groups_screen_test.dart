@@ -5,27 +5,11 @@ import 'package:desky/core/localization/app_translation.dart';
 import 'package:desky/data/models/group_model.dart';
 import 'package:desky/data/models/user_model.dart';
 import 'package:desky/data/repositories/auth_repository.dart';
-import 'package:desky/data/repositories/group_repository.dart';
 import 'package:desky/features/auth/auth_notifier.dart';
 import 'package:desky/features/groups/groups_screen.dart';
 
-class FakeGroupRepository extends GroupRepository {
-  final List<GroupModel> mockExploreGroups;
-
-  FakeGroupRepository({this.mockExploreGroups = const []});
-
-  @override
-  Future<List<GroupModel>> fetchExploreGroups({
-    int categoryId = 0,
-    String orderType = 'promotedAt',
-    int page = 1,
-    int countryId = 23,
-    String? query,
-  }) async => mockExploreGroups;
-}
-
 void main() {
-  testWidgets('GroupsScreen renders user groups and explore list', (tester) async {
+  testWidgets('GroupsScreen renders only joined groups without Explore tab bar', (tester) async {
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() {
@@ -33,22 +17,7 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
 
-    final exploreGroups = [
-      const GroupModel(
-        id: 101,
-        name: 'Concurseiros Focados',
-        category: 'Concursos',
-        dailyGoalHours: 6,
-        membersCount: 15,
-        maxCapacity: 30,
-        isPrivate: false,
-        leaderName: 'Líder Bruno',
-      ),
-    ];
-
-    final fakeRepo = FakeGroupRepository(mockExploreGroups: exploreGroups);
-
-    final mockUser = const UserModel(
+    const mockUser = UserModel(
       id: 1,
       name: 'Test User',
       email: 'test@example.com',
@@ -71,12 +40,11 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          groupRepoProvider.overrideWithValue(fakeRepo),
           appTranslationProvider.overrideWith(
             (ref) => AppTranslationNotifier(ref)..state = const AppTranslation(languageCode: 'en'),
           ),
           authStateProvider.overrideWith(
-            (ref) => AuthNotifier(AuthRepository())..state = AuthState(user: mockUser),
+            (ref) => AuthNotifier(AuthRepository())..state = const AuthState(user: mockUser),
           ),
         ],
         child: MaterialApp(
@@ -89,13 +57,11 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
+    expect(find.text('My Groups'), findsOneWidget);
+    expect(find.byType(TabBar), findsNothing);
+    expect(find.text('Explore Groups'), findsNothing);
     expect(find.text('Meu Grupo Atual'), findsOneWidget);
-
-    // Tap on Explore tab
-    await tester.tap(find.text('Explore Groups'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-
-    expect(find.text('Concurseiros Focados'), findsOneWidget);
+    expect(find.text('Open'), findsOneWidget);
+    expect(find.byIcon(Icons.refresh), findsOneWidget);
   });
 }

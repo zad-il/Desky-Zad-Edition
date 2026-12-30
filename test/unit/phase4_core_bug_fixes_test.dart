@@ -1,20 +1,14 @@
 import 'dart:async';
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:desky/core/api/api_client.dart';
 import 'package:desky/core/api/auth_interceptor.dart';
-import 'package:desky/core/localization/app_translation.dart';
 import 'package:desky/core/storage/secure_storage.dart';
 import 'package:desky/data/models/subject_model.dart';
 import 'package:desky/data/repositories/offline_sync_repository.dart';
 import 'package:desky/data/repositories/subject_repository.dart';
 import 'package:desky/data/repositories/timer_repository.dart';
-import 'package:desky/features/ranks/widgets/cumulative_and_quarter.dart';
-import 'package:desky/features/ranks/widgets/heatmap_grid.dart';
-import 'package:desky/features/ranks/stats_derivations.dart';
 import 'package:desky/features/timer/timer_notifier.dart';
 
 class _CapturingInterceptorHandler extends RequestInterceptorHandler {
@@ -221,36 +215,5 @@ void main() {
     await notifier.archiveSubject(subject.id, true);
     expect(notifier.state.currentSubject, isNull);
     notifier.dispose();
-  });
-
-  testWidgets('HeatmapGrid and CumulativeSubjectCard guard short input lists/labels', (tester) async {
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          appTranslationProvider.overrideWith(
-            (ref) => AppTranslationNotifier(ref)
-              ..state = const AppTranslation(languageCode: 'en'),
-          ),
-        ],
-        child: MaterialApp(
-          home: Scaffold(
-            body: SingleChildScrollView(
-              child: Column(
-                children: [
-                  const HeatmapGrid(hourlyLogs: {'2026-12-01': [10, 20]}),
-                  CumulativeSubjectCard(
-                    series: StatsDerivations.cumulativeBySubject({
-                      'bad': {'Math': 3600000},
-                    }),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.pump();
-    expect(tester.takeException(), isNull);
   });
 }
