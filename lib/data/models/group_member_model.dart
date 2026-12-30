@@ -42,16 +42,30 @@ class GroupMemberModel {
       );
 
   factory GroupMemberModel.fromJson(Map<String, dynamic> json) {
-    final dl = json['dl'] is Map ? json['dl'] as Map<String, dynamic> : null;
+    final dl = json['dl'] is Map
+        ? Map<String, dynamic>.from(json['dl'] as Map)
+        : null;
     final isStudying = safeBool(dl?['is'] ?? json['isStudying'] ?? json['is']);
     final isPaused = safeBool(dl?['ia'] ?? dl?['ip'] ?? json['isPaused'] ?? json['ia'] ?? json['ip']);
 
-    int studiconId = safeInt(
-      json['pv'] ?? json['sd'] ?? json['si'] ?? json['studiconID'] ?? json['studiconId'],
-      -1,
-    );
-    if (studiconId == -1 && json['sm'] != null && json['st'] != null) {
-      studiconId = safeInt(json['st'], -1);
+    final studiconCandidates = [
+      json['pv'],
+      json['sd'],
+      json['csd'],
+      json['ssd'],
+      json['si'],
+      json['studiconID'],
+      json['studiconId'],
+      if (json['sm'] != null && json['st'] != null) json['st'],
+    ];
+    int studiconId = -1;
+    for (final candidate in studiconCandidates) {
+      if (candidate == null) continue;
+      final parsed = safeInt(candidate, -1);
+      if (parsed > 0) {
+        studiconId = parsed;
+        break;
+      }
     }
 
     int studyMs;
@@ -93,7 +107,7 @@ class GroupMemberModel {
       studyMs: studyMs,
       sessionStartMs: sessionStart,
       sessionStartedAt: sessionStartedAt,
-      hasCustomAvatar: safeBool(json['hasCustomAvatar']),
+      hasCustomAvatar: safeBool(json['hasCustomAvatar'] ?? json['isCustomAvatar']),
       currentSubject: dl?['sn'] != null || dl?['sb'] != null
           ? safeString(dl?['sn'] ?? dl?['sb'])
           : null,

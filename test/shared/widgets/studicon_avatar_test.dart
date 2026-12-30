@@ -101,5 +101,22 @@ void main() {
       final imageWidget = tester.widget<Image>(imageFinder);
       expect((imageWidget.image as AssetImage).assetName, equals('assets/images/studicon/ic_user_smoke_s.png'));
     });
+
+    testWidgets('uses ClipOval when customAvatarUrl is provided', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: StudiconAvatar(
+              studiconId: 354,
+              customAvatarUrl: 'https://alicdn.tgclab.com/user/profile/123.jpg',
+              size: 40,
+              isStudying: false,
+            ),
+          ),
+        ),
+      );
+
+      expect(find.byType(ClipOval), findsOneWidget);
+    });
   });
 }

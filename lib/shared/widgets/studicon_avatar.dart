@@ -7,6 +7,7 @@ class StudiconAvatar extends StatelessWidget {
   final StudiconPose pose;
   final double size;
   final bool isStudying;
+  final String? customAvatarUrl;
 
   const StudiconAvatar({
     super.key,
@@ -14,32 +15,24 @@ class StudiconAvatar extends StatelessWidget {
     this.pose = StudiconPose.normal1,
     this.size = 120,
     this.isStudying = true,
+    this.customAvatarUrl,
   });
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildFallbackAsset(String fallbackAsset) {
+    return Image.asset(
+      fallbackAsset,
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+    );
+  }
+
+  Widget _buildStudiconOrDefault(int cachePx, String fallbackAsset) {
     if (studiconId <= 0 || studiconId == -1) {
-      final defaultAsset = CdnResolver.defaultStudiconAsset(
-        pose,
-        isStudying: isStudying,
-      );
-      return Image.asset(
-        defaultAsset,
-        width: size,
-        height: size,
-        fit: BoxFit.contain,
-      );
+      return _buildFallbackAsset(fallbackAsset);
     }
 
     final primaryUrl = CdnResolver.studiconUrl(studiconId, pose);
-    // Decode at the size it is drawn, not the CDN's full resolution: group
-    // grids show dozens of these and full-size bitmaps add up quickly.
-    final cachePx = (size * MediaQuery.devicePixelRatioOf(context)).round();
-    final fallbackAsset = CdnResolver.defaultStudiconAsset(
-      pose,
-      isStudying: isStudying,
-    );
-
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 300),
       child: CachedNetworkImage(
@@ -60,14 +53,51 @@ class StudiconAvatar extends StatelessWidget {
             ),
           ),
         ),
-        errorWidget: (context, url, error) => Image.asset(
-          fallbackAsset,
-          width: size,
-          height: size,
-          fit: BoxFit.contain,
-        ),
+        errorWidget: (context, url, error) =>
+            _buildFallbackAsset(fallbackAsset),
       ),
     );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Decode at the size it is drawn, not the CDN's full resolution: group
+    // grids show dozens of these and full-size bitmaps add up quickly.
+    final cachePx =
+        (size * MediaQuery.devicePixelRatioOf(context)).round().clamp(1, 1024);
+    final fallbackAsset = CdnResolver.defaultStudiconAsset(
+      pose,
+      isStudying: isStudying,
+    );
+
+    final customUrl = customAvatarUrl?.trim();
+    if (customUrl != null && customUrl.isNotEmpty) {
+      return ClipOval(
+        child: CachedNetworkImage(
+          key: ValueKey(customUrl),
+          imageUrl: customUrl,
+          memCacheWidth: cachePx,
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          placeholder: (context, url) => SizedBox(
+            width: size,
+            height: size,
+            child: const Center(
+              child: SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+          ),
+          errorWidget: (context, url, error) =>
+              _buildStudiconOrDefault(cachePx, fallbackAsset),
+        ),
+      );
+    }
+
+    return _buildStudiconOrDefault(cachePx, fallbackAsset);
   }
 }
 

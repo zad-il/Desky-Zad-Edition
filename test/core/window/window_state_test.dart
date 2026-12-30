@@ -60,10 +60,11 @@ void main() {
       final result = resolveWindowState(
         storedSize: null,
         storedMaximized: false,
-        visibleArea: const Size(1280, 720),
+        visibleArea: const Size(640, 480),
       );
 
-      expect(result.size, equals(const Size(1280, 720)));
+      expect(result.size, equals(const Size(640, 480)));
+      expect(result.minimumSize.width, lessThanOrEqualTo(result.size.width));
       expect(result.minimumSize.height, lessThanOrEqualTo(result.size.height));
     });
 

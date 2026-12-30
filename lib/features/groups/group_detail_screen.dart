@@ -459,13 +459,20 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
                                             ),
                                           ),
                                           const SizedBox(width: 12),
-                                          CircleAvatar(
-                                            radius: 20,
-                                            backgroundColor: palette.surface,
-                                            backgroundImage: ResizeImage(
-                                                NetworkImage(member.avatarUrl),
-                                                width: 128,
-                                                height: 128),
+                                          StudiconAvatar(
+                                            studiconId: member.studiconId,
+                                            customAvatarUrl:
+                                                member.hasCustomAvatar
+                                                    ? member.avatarUrl
+                                                    : null,
+                                            pose: CdnResolver.resolvePose(
+                                              isStudying: member.isStudying,
+                                              isPaused: member.isPaused,
+                                              studyMs: member.studyMs,
+                                            ),
+                                            isStudying: member.isStudying &&
+                                                !member.isPaused,
+                                            size: 40,
                                           ),
                                         ],
                                       ),
@@ -661,15 +668,11 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
         isMe ? localTimer!.sessionStartAt : member.sessionStartedAt;
 
     final isActivelyStudying = isStudying && !isPaused;
-    final StudiconPose pose;
-    if (isActivelyStudying) {
-      pose =
-          member.studyMs > 7200000 ? StudiconPose.ignite1 : StudiconPose.sweat1;
-    } else if (isPaused) {
-      pose = StudiconPose.smoke1;
-    } else {
-      pose = StudiconPose.normal1;
-    }
+    final pose = CdnResolver.resolvePose(
+      isStudying: isStudying,
+      isPaused: isPaused,
+      studyMs: member.studyMs,
+    );
 
     return InkWell(
       key: ValueKey('group-member-${member.userId}'),
@@ -693,20 +696,14 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
           children: [
             Stack(
               children: [
-                member.hasCustomAvatar
-                    ? CircleAvatar(
-                        radius: 28,
-                        backgroundColor: context.appSurface,
-                        backgroundImage: ResizeImage(
-                            NetworkImage(member.avatarUrl),
-                            width: 128,
-                            height: 128),
-                      )
-                    : StudiconAvatar(
-                        studiconId: member.studiconId,
-                        pose: pose,
-                        size: 56,
-                      ),
+                StudiconAvatar(
+                  studiconId: member.studiconId,
+                  customAvatarUrl:
+                      member.hasCustomAvatar ? member.avatarUrl : null,
+                  pose: pose,
+                  isStudying: isActivelyStudying,
+                  size: 56,
+                ),
                 if (isActivelyStudying)
                   Positioned(
                     right: 0,

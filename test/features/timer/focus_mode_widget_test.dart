@@ -51,7 +51,10 @@ void main() {
     });
 
     final focusNotifier = FocusModeNotifier();
-    await focusNotifier.toggleMiniPlayer();
+    // toggleMiniPlayer invokes window_manager platform channels; run it via
+    // runAsync so the MissingPluginException resolves instead of deadlocking
+    // FakeAsync before pump().
+    await tester.runAsync(() => focusNotifier.toggleMiniPlayer());
 
     await tester.pumpWidget(
       ProviderScope(

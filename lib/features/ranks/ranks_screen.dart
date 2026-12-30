@@ -651,7 +651,13 @@ class _RanksScreenState extends ConsumerState<RanksScreen>
           Stack(
             alignment: Alignment.topRight,
             children: [
-              StudiconAvatar(studiconId: member.studiconId, size: 70),
+              StudiconAvatar(
+                studiconId: member.studiconId,
+                customAvatarUrl:
+                    member.hasCustomAvatar ? member.avatarUrl : null,
+                isStudying: false,
+                size: 70,
+              ),
               Image.asset(badgeImage,
                   width: 28,
                   height: 28,
@@ -973,6 +979,10 @@ class _RanksScreenState extends ConsumerState<RanksScreen>
                                         const SizedBox(width: 8),
                                         StudiconAvatar(
                                           studiconId: rank.studiconId,
+                                          customAvatarUrl: rank.hasCustomAvatar
+                                              ? rank.avatarUrl
+                                              : null,
+                                          isStudying: false,
                                           size: 36,
                                         ),
                                       ],

@@ -103,14 +103,17 @@ class _MemberSheetState extends ConsumerState<MemberSheet> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              m.hasCustomAvatar
-                  ? CircleAvatar(radius: 48, backgroundImage: ResizeImage(NetworkImage(m.avatarUrl), width: 192, height: 192))
-                  : StudiconAvatar(
-                      studiconId: m.studiconId,
-                      pose: CdnResolver.resolvePose(isStudying: m.isStudying, isPaused: m.isPaused, studyMs: m.studyMs),
-                      size: 96,
-                      isStudying: m.isStudying,
-                    ),
+              StudiconAvatar(
+                studiconId: m.studiconId,
+                customAvatarUrl: m.hasCustomAvatar ? m.avatarUrl : null,
+                pose: CdnResolver.resolvePose(
+                  isStudying: m.isStudying,
+                  isPaused: m.isPaused,
+                  studyMs: m.studyMs,
+                ),
+                size: 96,
+                isStudying: m.isStudying && !m.isPaused,
+              ),
               const SizedBox(height: 10),
               Text(m.name,
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: palette.textPrimary)),

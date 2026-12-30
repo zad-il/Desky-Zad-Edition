@@ -30,7 +30,9 @@ class RankEntryModel {
       );
 
   factory RankEntryModel.fromJson(Map<String, dynamic> json, int rankIndex) {
-    final dl = json['dl'] is Map<String, dynamic> ? json['dl'] as Map<String, dynamic> : null;
+    final dl = json['dl'] is Map
+        ? Map<String, dynamic>.from(json['dl'] as Map)
+        : null;
     int studyMs;
     if (dl != null && (dl['sm'] != null || dl['tp'] != null)) {
       studyMs = safeInt(dl['sm'] ?? dl['tp'], 0);
@@ -47,15 +49,25 @@ class RankEntryModel {
       }
     }
 
-    final studiconId = safeInt(
-      json['pv'] ??
-          json['sd'] ??
-          json['si'] ??
-          (json['sm'] != null ? json['st'] : null) ??
-          json['studiconID'] ??
-          json['studiconId'],
-      -1,
-    );
+    final studiconCandidates = [
+      json['pv'],
+      json['sd'],
+      json['csd'],
+      json['ssd'],
+      json['si'],
+      if (json['sm'] != null) json['st'],
+      json['studiconID'],
+      json['studiconId'],
+    ];
+    int studiconId = -1;
+    for (final candidate in studiconCandidates) {
+      if (candidate == null) continue;
+      final parsed = safeInt(candidate, -1);
+      if (parsed > 0) {
+        studiconId = parsed;
+        break;
+      }
+    }
     final category = safeString(json['ct'] ?? json['c'], 'Geral');
 
     return RankEntryModel(
@@ -65,7 +77,7 @@ class RankEntryModel {
       studiconId: studiconId,
       studyMs: studyMs,
       categoryName: category,
-      hasCustomAvatar: safeBool(json['hasCustomAvatar']),
+      hasCustomAvatar: safeBool(json['hasCustomAvatar'] ?? json['isCustomAvatar']),
     );
   }
 }

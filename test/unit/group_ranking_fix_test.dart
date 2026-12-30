@@ -149,6 +149,41 @@ void main() {
       expect(entry.studyMs, 9000000);
     });
 
+    test('GroupMemberModel and RankEntryModel skip zero/negative pv and check csd/ssd/isCustomAvatar', () {
+      final member = GroupMemberModel.fromJson({
+        'ud': 101,
+        'n': 'FallbackUser',
+        'pv': 0,
+        'sd': 377,
+        'isCustomAvatar': true,
+        'sm': 3600000,
+      });
+      expect(member.studiconId, 377);
+      expect(member.hasCustomAvatar, isTrue);
+
+      final memberCsd = GroupMemberModel.fromJson({
+        'ud': 102,
+        'n': 'CsdUser',
+        'pv': -1,
+        'csd': 250,
+        'sm': 1000,
+      });
+      expect(memberCsd.studiconId, 250);
+
+      final rank = RankEntryModel.fromJson({
+        'rank': 2,
+        'ud': 103,
+        'n': 'RankFallback',
+        'pv': 0,
+        'ssd': 412,
+        'isCustomAvatar': true,
+        'sm': 7200000,
+      }, 2);
+      expect(rank.studiconId, 412);
+      expect(rank.hasCustomAvatar, isTrue);
+      expect(rank.avatarUrl, 'https://alicdn.tgclab.com/user/profile/103.jpg');
+    });
+
     test(
         'GroupRepository.fetchGroupRanks includes isCam=false and sorts descending by studyMs',
         () async {
