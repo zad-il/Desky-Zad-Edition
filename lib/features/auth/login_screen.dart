@@ -145,232 +145,11 @@ class LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   void _showForgotPasswordDialog(BuildContext context) {
-    final t = ref.read(appTranslationProvider);
-    int step = 1; // 1: Send Code, 2: Verify Code, 3: Reset Password
-    final emailController = TextEditingController(text: _emailController.text);
-    final codeController = TextEditingController();
-    final newPasswordController = TextEditingController();
-    bool isLoading = false;
-    String? errorText;
-
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setState) {
-          return AlertDialog(
-            backgroundColor: context.appCard,
-            title: Text(
-              step == 1
-                  ? t.tr('forgot_password', fallback: 'Esqueci minha Senha')
-                  : step == 2
-                      ? t.tr('enter_verification_code',
-                          fallback: 'Digite o Código')
-                      : t.tr('new_password', fallback: 'Nova Senha'),
-              style: TextStyle(color: context.appTextPrimary),
-            ),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (errorText != null) ...[
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: AppColors.error.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: AppColors.error),
-                      ),
-                      child: Text(
-                        errorText!,
-                        style: TextStyle(color: AppColors.error, fontSize: 13),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                  ],
-                  if (step == 1) ...[
-                    Text(
-                      t.tr('forgot_password_desc',
-                          fallback:
-                              'Insira seu e-mail para receber um código de 6 dígitos de redefinição de senha:'),
-                      style: TextStyle(
-                          color: context.appTextSecondary, fontSize: 14),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: emailController,
-                      style: TextStyle(color: context.appTextPrimary),
-                      decoration: InputDecoration(
-                        hintText:
-                            t.tr('email', fallback: 'Seu e-mail cadastrado'),
-                        hintStyle: TextStyle(color: context.appTextMuted),
-                        filled: true,
-                        fillColor: context.appSurface,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: BorderSide(color: context.appBorder),
-                        ),
-                      ),
-                    ),
-                  ] else if (step == 2) ...[
-                    Text(
-                      '${t.tr('verification_code_sent', fallback: 'Enviamos um código de verificação para')} ${emailController.text}:',
-                      style: TextStyle(
-                          color: context.appTextSecondary, fontSize: 14),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: codeController,
-                      keyboardType: TextInputType.number,
-                      maxLength: 6,
-                      style: TextStyle(
-                          color: context.appTextPrimary,
-                          fontSize: 22,
-                          letterSpacing: 6),
-                      textAlign: TextAlign.center,
-                      decoration: InputDecoration(
-                        hintText: '123456',
-                        hintStyle: TextStyle(color: context.appTextMuted),
-                        filled: true,
-                        fillColor: context.appSurface,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: BorderSide(color: context.appBorder),
-                        ),
-                      ),
-                    ),
-                  ] else ...[
-                    Text(
-                      t.tr('new_password_prompt',
-                          fallback:
-                              'Crie uma nova senha segura para sua conta:'),
-                      style: TextStyle(
-                          color: context.appTextSecondary, fontSize: 14),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: newPasswordController,
-                      obscureText: true,
-                      style: TextStyle(color: context.appTextPrimary),
-                      decoration: InputDecoration(
-                        hintText:
-                            t.tr('new_password', fallback: 'New password'),
-                        hintStyle: TextStyle(color: context.appTextMuted),
-                        filled: true,
-                        fillColor: context.appSurface,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: BorderSide(color: context.appBorder),
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: isLoading ? null : () => Navigator.of(context).pop(),
-                child: Text(t.tr('cancel', fallback: 'Cancelar'),
-                    style: TextStyle(color: context.appTextMuted)),
-              ),
-              ElevatedButton(
-                onPressed: isLoading
-                    ? null
-                    : () async {
-                        final authRepo = ref.read(authRepositoryProvider);
-                        setState(() {
-                          isLoading = true;
-                          errorText = null;
-                        });
-
-                        try {
-                          if (step == 1) {
-                            final email = emailController.text.trim();
-                            if (email.isEmpty) {
-                              throw Exception(t.tr('invalid_email',
-                                  fallback: 'Digite um e-mail válido'));
-                            }
-                            await authRepo.sendPasswordResetCode(email);
-                            setState(() {
-                              step = 2;
-                              isLoading = false;
-                            });
-                          } else if (step == 2) {
-                            final code = codeController.text.trim();
-                            if (code.length < 6) {
-                              throw Exception(t.tr(
-                                  'verification_code_min_length',
-                                  fallback: 'Digite o código de 6 dígitos'));
-                            }
-                            await authRepo.verifyPasswordResetCode(
-                              emailController.text.trim(),
-                              code,
-                            );
-                            setState(() {
-                              step = 3;
-                              isLoading = false;
-                            });
-                          } else {
-                            final pass = newPasswordController.text.trim();
-                            if (pass.length < 6) {
-                              throw Exception(t.tr('password_min_length',
-                                  fallback:
-                                      'A senha deve ter pelo menos 6 caracteres'));
-                            }
-                            await authRepo.resetPassword(
-                              email: emailController.text.trim(),
-                              password: pass,
-                              code: codeController.text.trim(),
-                            );
-                            if (context.mounted) {
-                              Navigator.of(context).pop();
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(t.tr('password_reset_success',
-                                      fallback:
-                                          'Senha redefinida com sucesso!')),
-                                  backgroundColor: AppColors.success,
-                                ),
-                              );
-                            }
-                          }
-                        } catch (e) {
-                          setState(() {
-                            isLoading = false;
-                            errorText =
-                                e.toString().replaceAll('Exception: ', '');
-                          });
-                        }
-                      },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: context.appPrimary,
-                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                ),
-                child: isLoading
-                    ? SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          color: Theme.of(context).colorScheme.onPrimary,
-                          strokeWidth: 2,
-                        ),
-                      )
-                    : Text(
-                        step == 1
-                            ? t.tr('send_code', fallback: 'Enviar Código')
-                            : step == 2
-                                ? t.tr('verify_code', fallback: 'Verificar')
-                                : t.tr('reset_password',
-                                    fallback: 'Redefinir Senha'),
-                        style: TextStyle(
-                            color: Theme.of(context).colorScheme.onPrimary),
-                      ),
-              ),
-            ],
-          );
-        },
+      builder: (_) => _ForgotPasswordDialog(
+        initialEmail: _emailController.text,
       ),
     );
   }
@@ -714,6 +493,296 @@ class LoginScreenState extends ConsumerState<LoginScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _ForgotPasswordDialog extends ConsumerStatefulWidget {
+  final String initialEmail;
+
+  const _ForgotPasswordDialog({required this.initialEmail});
+
+  @override
+  ConsumerState<_ForgotPasswordDialog> createState() =>
+      _ForgotPasswordDialogState();
+}
+
+class _ForgotPasswordDialogState extends ConsumerState<_ForgotPasswordDialog> {
+  static final RegExp _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+
+  late final TextEditingController _emailController;
+  final TextEditingController _codeController = TextEditingController();
+  final TextEditingController _newPasswordController = TextEditingController();
+
+  int _step = 1; // 1: Send Code, 2: Verify Code, 3: Reset Password
+  bool _isLoading = false;
+  String? _errorText;
+
+  @override
+  void initState() {
+    super.initState();
+    _emailController = TextEditingController(text: widget.initialEmail);
+  }
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _codeController.dispose();
+    _newPasswordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _handleSubmit() async {
+    final t = ref.read(appTranslationProvider);
+    final authRepo = ref.read(authRepositoryProvider);
+    final authNotifier = ref.read(authStateProvider.notifier);
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+
+    setState(() {
+      _isLoading = true;
+      _errorText = null;
+    });
+
+    try {
+      if (_step == 1) {
+        final email = _emailController.text.trim();
+        if (email.isEmpty || !_emailPattern.hasMatch(email)) {
+          throw Exception(
+            t.tr('invalid_email', fallback: 'Please enter a valid email address.'),
+          );
+        }
+        final sent = await authRepo.sendPasswordResetCode(email);
+        if (!sent) {
+          throw Exception(
+            t.tr(
+              'auth_send_code_failed',
+              fallback: 'Failed to send password reset code.',
+            ),
+          );
+        }
+        if (!mounted) return;
+        setState(() {
+          _step = 2;
+          _isLoading = false;
+        });
+      } else if (_step == 2) {
+        final code = _codeController.text.trim();
+        if (code.length < 6) {
+          throw Exception(
+            t.tr(
+              'verification_code_min_length',
+              fallback: 'Please enter the 6-digit verification code.',
+            ),
+          );
+        }
+        final verified = await authRepo.verifyPasswordResetCode(
+          _emailController.text.trim(),
+          code,
+        );
+        if (!verified) {
+          throw Exception(
+            t.tr('auth_invalid_code', fallback: 'Invalid verification code.'),
+          );
+        }
+        if (!mounted) return;
+        setState(() {
+          _step = 3;
+          _isLoading = false;
+        });
+      } else {
+        final pass = _newPasswordController.text;
+        if (pass.length < 8) {
+          throw Exception(
+            t.tr(
+              'password_min_length',
+              fallback: 'Password must be at least 8 characters long.',
+            ),
+          );
+        }
+        final user = await authRepo.resetPassword(
+          email: _emailController.text.trim(),
+          password: pass,
+          code: _codeController.text.trim(),
+        );
+        if (!mounted) return;
+        navigator.pop();
+        if (user.jwtToken.isNotEmpty) {
+          await authNotifier.checkAuthStatus();
+        } else {
+          messenger.showSnackBar(
+            SnackBar(
+              content: Text(
+                t.tr(
+                  'password_reset_success',
+                  fallback: 'Password reset successfully! Please log in.',
+                ),
+              ),
+              backgroundColor: AppColors.success,
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _errorText = e
+            .toString()
+            .replaceAll('Exception: ', '')
+            .replaceAll('ApiException: ', '');
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = ref.watch(appTranslationProvider);
+
+    return AlertDialog(
+      backgroundColor: context.appCard,
+      title: Text(
+        _step == 1
+            ? t.tr('forgot_password', fallback: 'Forgot Password')
+            : _step == 2
+                ? t.tr('enter_verification_code',
+                    fallback: 'Enter Verification Code')
+                : t.tr('new_password', fallback: 'New Password'),
+        style: TextStyle(color: context.appTextPrimary),
+      ),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (_errorText != null) ...[
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppColors.error.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: AppColors.error),
+                ),
+                child: Text(
+                  _errorText!,
+                  style: const TextStyle(color: AppColors.error, fontSize: 13),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            if (_step == 1) ...[
+              Text(
+                t.tr(
+                  'forgot_password_desc',
+                  fallback:
+                      'Enter your email to receive a 6-digit password reset code:',
+                ),
+                style: TextStyle(color: context.appTextSecondary, fontSize: 14),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _emailController,
+                style: TextStyle(color: context.appTextPrimary),
+                decoration: InputDecoration(
+                  hintText: t.tr('email', fallback: 'Registered email'),
+                  hintStyle: TextStyle(color: context.appTextMuted),
+                  filled: true,
+                  fillColor: context.appSurface,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: context.appBorder),
+                  ),
+                ),
+              ),
+            ] else if (_step == 2) ...[
+              Text(
+                '${t.tr('verification_code_sent', fallback: 'We sent a verification code to')} ${_emailController.text.trim()}:',
+                style: TextStyle(color: context.appTextSecondary, fontSize: 14),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _codeController,
+                keyboardType: TextInputType.number,
+                maxLength: 6,
+                style: TextStyle(
+                  color: context.appTextPrimary,
+                  fontSize: 22,
+                  letterSpacing: 6,
+                ),
+                textAlign: TextAlign.center,
+                decoration: InputDecoration(
+                  hintText: '123456',
+                  hintStyle: TextStyle(color: context.appTextMuted),
+                  filled: true,
+                  fillColor: context.appSurface,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: context.appBorder),
+                  ),
+                ),
+              ),
+            ] else ...[
+              Text(
+                t.tr(
+                  'new_password_prompt',
+                  fallback: 'Create a new password for your account (at least 8 characters):',
+                ),
+                style: TextStyle(color: context.appTextSecondary, fontSize: 14),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _newPasswordController,
+                obscureText: true,
+                style: TextStyle(color: context.appTextPrimary),
+                decoration: InputDecoration(
+                  hintText: t.tr('new_password', fallback: 'New password'),
+                  hintStyle: TextStyle(color: context.appTextMuted),
+                  filled: true,
+                  fillColor: context.appSurface,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: context.appBorder),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _isLoading ? null : () => Navigator.of(context).pop(),
+          child: Text(
+            t.tr('cancel', fallback: 'Cancel'),
+            style: TextStyle(color: context.appTextMuted),
+          ),
+        ),
+        ElevatedButton(
+          onPressed: _isLoading ? null : _handleSubmit,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: context.appPrimary,
+            foregroundColor: Theme.of(context).colorScheme.onPrimary,
+          ),
+          child: _isLoading
+              ? SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    color: Theme.of(context).colorScheme.onPrimary,
+                    strokeWidth: 2,
+                  ),
+                )
+              : Text(
+                  _step == 1
+                      ? t.tr('send_code', fallback: 'Send Code')
+                      : _step == 2
+                          ? t.tr('verify_code', fallback: 'Verify')
+                          : t.tr('reset_password', fallback: 'Reset Password'),
+                  style:
+                      TextStyle(color: Theme.of(context).colorScheme.onPrimary),
+                ),
+        ),
+      ],
     );
   }
 }

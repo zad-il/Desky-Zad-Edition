@@ -40,7 +40,12 @@ class GoogleOAuthService {
     final activeClientSecret = effectiveClientSecret;
 
     if (activeClientId.isEmpty) {
-      throw OAuthException(trMsg('oauth_google_missing_client_id', fallback: 'Google Client ID não configurado no arquivo .env.'));
+      throw OAuthException(
+        trMsg(
+          'oauth_google_missing_client_id',
+          fallback: 'Google Sign-In is not configured in this build.',
+        ),
+      );
     }
 
     final verifier = OAuthPkce.generateVerifier();

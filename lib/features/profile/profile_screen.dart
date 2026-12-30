@@ -48,66 +48,23 @@ class ProfileScreen extends ConsumerWidget {
   void _showEditNicknameDialog(
       BuildContext context, WidgetRef ref, String currentName) {
     final t = ref.read(appTranslationProvider);
-    final controller = TextEditingController(text: currentName);
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: context.appCard,
-        title: Text(t.tr('edit_nickname', fallback: 'Alterar Apelido'),
-            style: TextStyle(color: context.appTextPrimary)),
-        content: TextField(
-          controller: controller,
-          style: TextStyle(color: context.appTextPrimary),
-          decoration: InputDecoration(
-            hintText: t.tr('nickname', fallback: 'Digite seu novo apelido'),
-            hintStyle: TextStyle(color: context.appTextMuted),
-            filled: true,
-            fillColor: context.appSurface,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
-              borderSide: BorderSide(color: context.appBorder),
-            ),
-          ),
+      builder: (_) => _ProfileTextDialog(
+        initialValue: currentName,
+        title: t.tr('edit_nickname', fallback: 'Edit Nickname'),
+        hintText: t.tr('nickname', fallback: 'Enter your new nickname'),
+        cancelLabel: t.tr('cancel', fallback: 'Cancel'),
+        saveLabel: t.tr('save', fallback: 'Save'),
+        allowEmpty: false,
+        successMessage:
+            t.tr('success', fallback: 'Nickname updated successfully!'),
+        errorMessage: t.tr(
+          'error_nickname',
+          fallback: 'Could not change your nickname on the server',
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(t.tr('cancel', fallback: 'Cancelar'),
-                style: TextStyle(color: context.appTextMuted)),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              final newName = controller.text.trim();
-              if (newName.isNotEmpty) {
-                final success = await ref
-                    .read(authStateProvider.notifier)
-                    .updateNickname(newName);
-                if (context.mounted) {
-                  Navigator.of(context).pop();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        success
-                            ? t.tr('success',
-                                fallback: 'Apelido alterado com sucesso!')
-                            : t.tr('error_nickname',
-                                fallback:
-                                    'Could not change your nickname on the server'),
-                      ),
-                      backgroundColor:
-                          success ? AppColors.success : AppColors.error,
-                    ),
-                  );
-                }
-              }
-            },
-            style:
-                ElevatedButton.styleFrom(backgroundColor: context.appPrimary),
-            child: Text(t.tr('save', fallback: 'Salvar'),
-                style:
-                    TextStyle(color: Theme.of(context).colorScheme.onPrimary)),
-          ),
-        ],
+        onSubmit: (newName) =>
+            ref.read(authStateProvider.notifier).updateNickname(newName),
       ),
     );
   }
@@ -115,66 +72,26 @@ class ProfileScreen extends ConsumerWidget {
   void _showEditStatusMsgDialog(
       BuildContext context, WidgetRef ref, String currentStatus) {
     final t = ref.read(appTranslationProvider);
-    final controller = TextEditingController(text: currentStatus);
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: context.appCard,
-        title: Text(
-            t.tr('edit_status_msg', fallback: 'Alterar Mensagem de Status'),
-            style: TextStyle(color: context.appTextPrimary)),
-        content: TextField(
-          controller: controller,
-          style: TextStyle(color: context.appTextPrimary),
-          decoration: InputDecoration(
-            hintText: t.tr('status_msg_hint',
-                fallback: 'Digite sua mensagem de status...'),
-            hintStyle: TextStyle(color: context.appTextMuted),
-            filled: true,
-            fillColor: context.appSurface,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
-              borderSide: BorderSide(color: context.appBorder),
-            ),
-          ),
+      builder: (_) => _ProfileTextDialog(
+        initialValue: currentStatus,
+        title: t.tr('edit_status_msg', fallback: 'Edit Status Message'),
+        hintText: t.tr(
+          'status_msg_hint',
+          fallback: 'Enter your status message...',
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(t.tr('cancel', fallback: 'Cancelar'),
-                style: TextStyle(color: context.appTextMuted)),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              final newStatus = controller.text.trim();
-              final success = await ref
-                  .read(authStateProvider.notifier)
-                  .updateStatusMessage(newStatus);
-              if (context.mounted) {
-                Navigator.of(context).pop();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      success
-                          ? t.tr('success',
-                              fallback: 'Mensagem de status alterada!')
-                          : t.tr('error_status',
-                              fallback:
-                                  'Could not update your status on the server'),
-                    ),
-                    backgroundColor:
-                        success ? AppColors.success : AppColors.error,
-                  ),
-                );
-              }
-            },
-            style:
-                ElevatedButton.styleFrom(backgroundColor: context.appPrimary),
-            child: Text(t.tr('save', fallback: 'Salvar'),
-                style:
-                    TextStyle(color: Theme.of(context).colorScheme.onPrimary)),
-          ),
-        ],
+        cancelLabel: t.tr('cancel', fallback: 'Cancel'),
+        saveLabel: t.tr('save', fallback: 'Save'),
+        allowEmpty: true,
+        successMessage:
+            t.tr('success', fallback: 'Status message updated!'),
+        errorMessage: t.tr(
+          'error_status',
+          fallback: 'Could not update your status on the server',
+        ),
+        onSubmit: (newStatus) =>
+            ref.read(authStateProvider.notifier).updateStatusMessage(newStatus),
       ),
     );
   }
@@ -931,6 +848,111 @@ class ProfileScreen extends ConsumerWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _ProfileTextDialog extends StatefulWidget {
+  final String initialValue;
+  final String title;
+  final String hintText;
+  final String cancelLabel;
+  final String saveLabel;
+  final bool allowEmpty;
+  final String successMessage;
+  final String errorMessage;
+  final Future<bool> Function(String value) onSubmit;
+
+  const _ProfileTextDialog({
+    required this.initialValue,
+    required this.title,
+    required this.hintText,
+    required this.cancelLabel,
+    required this.saveLabel,
+    required this.allowEmpty,
+    required this.successMessage,
+    required this.errorMessage,
+    required this.onSubmit,
+  });
+
+  @override
+  State<_ProfileTextDialog> createState() => _ProfileTextDialogState();
+}
+
+class _ProfileTextDialogState extends State<_ProfileTextDialog> {
+  late final TextEditingController _controller;
+  bool _isSaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialValue);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _handleSave() async {
+    final value = _controller.text.trim();
+    if (!widget.allowEmpty && value.isEmpty) return;
+
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _isSaving = true);
+
+    final success = await widget.onSubmit(value);
+    if (!mounted) return;
+    navigator.pop();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(success ? widget.successMessage : widget.errorMessage),
+        backgroundColor: success ? AppColors.success : AppColors.error,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: context.appCard,
+      title: Text(
+        widget.title,
+        style: TextStyle(color: context.appTextPrimary),
+      ),
+      content: TextField(
+        controller: _controller,
+        style: TextStyle(color: context.appTextPrimary),
+        decoration: InputDecoration(
+          hintText: widget.hintText,
+          hintStyle: TextStyle(color: context.appTextMuted),
+          filled: true,
+          fillColor: context.appSurface,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: BorderSide(color: context.appBorder),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
+          child: Text(
+            widget.cancelLabel,
+            style: TextStyle(color: context.appTextMuted),
+          ),
+        ),
+        ElevatedButton(
+          onPressed: _isSaving ? null : _handleSave,
+          style: ElevatedButton.styleFrom(backgroundColor: context.appPrimary),
+          child: Text(
+            widget.saveLabel,
+            style: TextStyle(color: Theme.of(context).colorScheme.onPrimary),
+          ),
+        ),
+      ],
     );
   }
 }

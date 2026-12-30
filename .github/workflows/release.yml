@@ -104,6 +104,11 @@ jobs:
         run: |
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" windows\installer\desky_setup.iss
 
+      - name: Archive Portable Windows Release ZIP
+        shell: pwsh
+        run: |
+          Compress-Archive -Path "build\windows\x64\runner\Release\*" -DestinationPath "Desky-Windows-Release-x64.zip" -Force
+
       - name: Build Windows Release for Microsoft Store (MSIX)
         if: ${{ !contains(github.ref_name, '-') && (github.event_name != 'workflow_dispatch' || !contains(github.event.inputs.version_tag, '-')) }}
         run: flutter build windows --release --dart-define=GOOGLE_CLIENT_ID="${{ secrets.GOOGLE_CLIENT_ID }}" --dart-define=GOOGLE_CLIENT_SECRET="${{ secrets.GOOGLE_CLIENT_SECRET }}"
@@ -123,11 +128,13 @@ jobs:
             Write-Host "Sem MSIX (pre-release): o pacote da Store nao aceita sufixo."
           }
 
-      - name: Upload Windows Standalone Installer Artifact
+      - name: Upload Windows Standalone Installer & Release ZIP Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: Desky-Windows-Artifacts
-          path: Desky-Windows-Installer-x64.exe
+          path: |
+            Desky-Windows-Installer-x64.exe
+            Desky-Windows-Release-x64.zip
           if-no-files-found: error
 
       - name: Upload Windows Microsoft Store Package Artifact
@@ -185,6 +192,7 @@ jobs:
           
           REQUIRED_FILES=(
             "release_assets/Desky-Windows-Installer-x64.exe"
+            "release_assets/Desky-Windows-Release-x64.zip"
           )
           
           MISSING=0
@@ -219,6 +227,7 @@ jobs:
           generate_release_notes: true
           files: |
             release_assets/Desky-Windows-Installer-x64.exe
+            release_assets/Desky-Windows-Release-x64.zip
 
   deploy-microsoft-store:
     name: Deploy to Microsoft Store (MSIX)

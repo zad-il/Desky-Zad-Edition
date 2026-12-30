@@ -70,9 +70,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
         if (c == '106') return trMsg('auth_email_taken', fallback: 'Este e-mail já está registrado. Volte e inicie a sessão ou use outro endereço de e-mail.');
         if (c == '107') return trMsg('auth_email_invalid_register', fallback: 'Não é possível cadastrar este endereço de e-mail.');
         if (c == '108' || c == 'invalid_auth_code_msg') return trMsg('auth_code_mismatch', fallback: 'O código de autenticação não corresponde.');
-        if (c == '112') return 'Senha incorreta. Verifique sua senha e tente novamente.';
-        if (c == '113') return trMsg('auth_email_not_registered', fallback: 'E-mail não cadastrado no Yeolpumta.');
-        if (c == '114') return 'Conta suspensa ou inativa.';
+        if (c == '112') return 'Incorrect password. Please check your password and try again.';
+        if (c == '113') return trMsg('auth_email_not_registered', fallback: 'Email is not registered on Yeolpumta.');
+        if (c == '114') return 'Account suspended or inactive.';
         if (c == '115') return trMsg('auth_account_protected', fallback: 'Esta conta está protegida contra exclusão devido a um problema em andamento.');
         if (c == '125') return trMsg('auth_email_invalid', fallback: 'E-mail inválido. Tente com outro endereço de e-mail.');
         if (data['m'] != null) return data['m'].toString();

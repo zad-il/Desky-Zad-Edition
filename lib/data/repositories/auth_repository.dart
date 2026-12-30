@@ -107,20 +107,20 @@ class AuthRepository {
 
     final data = response.data;
     if (data is! Map<String, dynamic> || data['s'] != true) {
-      String msg = 'E-mail ou senha incorretos';
+      String msg = 'Incorrect email or password.';
       if (data is Map) {
         if (data['m'] != null || data['message'] != null) {
           msg = (data['m'] ?? data['message']).toString();
         } else if (data['c'] != null) {
           final code = data['c'].toString();
           if (code == '112') {
-            msg = 'Senha incorreta. Verifique sua senha e tente novamente.';
+            msg = 'Incorrect password. Please check your password and try again.';
           } else if (code == '113') {
-            msg = trMsg('auth_email_not_registered', fallback: 'E-mail não cadastrado no Yeolpumta.');
+            msg = trMsg('auth_email_not_registered', fallback: 'Email is not registered on Yeolpumta.');
           } else if (code == '114') {
-            msg = 'Conta suspensa ou inativa.';
+            msg = 'Account suspended or inactive.';
           } else {
-            msg = trMsg('auth_failed_code', args: [code], fallback: 'Falha na autenticação (código $code)');
+            msg = trMsg('auth_failed_code', args: [code], fallback: 'Authentication failed (code $code).');
           }
         }
       }
@@ -169,19 +169,15 @@ class AuthRepository {
   }
 
   Future<bool> checkUsernameExists(String username) async {
-    try {
-      final response = await _apiClient.post(
-        ApiConstants.existUsername,
-        data: {'username': username},
-      );
-      final data = response.data;
-      if (data is Map) {
-        return data['s'] == true;
-      }
-      return false;
-    } catch (_) {
-      return false;
+    final response = await _apiClient.post(
+      ApiConstants.existUsername,
+      data: {'username': username},
+    );
+    final data = response.data;
+    if (data is Map) {
+      return data['s'] == true;
     }
+    return false;
   }
 
   Future<UserModel> signInWithSocial({
@@ -532,7 +528,18 @@ class AuthRepository {
       },
     );
     final data = response.data;
-    return data is Map<String, dynamic> && data['s'] == true;
+    if (data is! Map || data['s'] != true) {
+      final serverMsg =
+          data is Map ? (data['m'] ?? data['message'])?.toString().trim() : null;
+      final code = data is Map ? data['c']?.toString().trim() : null;
+      final msg = (serverMsg != null && serverMsg.isNotEmpty)
+          ? serverMsg
+          : (code != null && code.isNotEmpty)
+              ? 'Failed to send password reset code (code $code).'
+              : 'Failed to send password reset code. Please check your email and try again.';
+      throw ApiException(msg, statusCode: response.statusCode);
+    }
+    return true;
   }
 
   Future<bool> verifyPasswordResetCode(String email, String code) async {
@@ -544,13 +551,26 @@ class AuthRepository {
       },
     );
     final data = response.data;
-    if (data is Map<String, dynamic> && data['s'] == false) {
-      final msg = data['c'] == 'invalid_auth_code_msg'
-          ? trMsg('auth_invalid_code', fallback: 'Código de validação inválido')
-          : trMsg('auth_wrong_code', fallback: 'Código incorreto');
-      throw ApiException(msg);
+    if (data is! Map || data['s'] != true) {
+      String msg;
+      if (data is Map) {
+        final codeValue = data['c']?.toString().trim();
+        final serverMsg = (data['m'] ?? data['message'])?.toString().trim();
+        if (codeValue == 'invalid_auth_code_msg') {
+          msg = trMsg('auth_invalid_code', fallback: 'Invalid verification code.');
+        } else if (serverMsg != null && serverMsg.isNotEmpty) {
+          msg = serverMsg;
+        } else if (codeValue != null && codeValue.isNotEmpty) {
+          msg = 'Incorrect verification code (code $codeValue).';
+        } else {
+          msg = trMsg('auth_wrong_code', fallback: 'Incorrect verification code.');
+        }
+      } else {
+        msg = 'Failed to verify code. Invalid server response.';
+      }
+      throw ApiException(msg, statusCode: response.statusCode);
     }
-    return data is Map<String, dynamic> && data['s'] == true;
+    return true;
   }
 
   Future<UserModel> resetPassword({
@@ -567,40 +587,54 @@ class AuthRepository {
       },
     );
     final data = response.data;
-    if (data is! Map<String, dynamic> || data['s'] != true) {
-      throw ApiException(trMsg('auth_password_reset_failed', fallback: 'Falha ao redefinir senha'));
+    if (data is! Map || data['s'] != true) {
+      final serverMsg =
+          data is Map ? (data['m'] ?? data['message'])?.toString().trim() : null;
+      final codeValue = data is Map ? data['c']?.toString().trim() : null;
+      final msg = (serverMsg != null && serverMsg.isNotEmpty)
+          ? serverMsg
+          : (codeValue != null && codeValue.isNotEmpty)
+              ? 'Failed to reset password (code $codeValue).'
+              : trMsg('auth_password_reset_failed', fallback: 'Failed to reset password.');
+      throw ApiException(msg, statusCode: response.statusCode);
     }
-    final token = (data['jwt'] ?? '').toString();
+    final mapData =
+        data is Map<String, dynamic> ? data : Map<String, dynamic>.from(data);
+    final token = (mapData['jwt'] ?? '').toString();
     if (token.isNotEmpty) {
       await _saveToken(token);
-      await SubjectRepository.saveSubjectsFromRawData(data);
-      await _cacheUserData(data, token);
+      await SubjectRepository.saveSubjectsFromRawData(mapData);
+      await _cacheUserData(mapData, token);
     }
-    return UserModel.fromJson(data, token);
+    return UserModel.fromJson(mapData, token);
   }
 
   Future<bool> changePassword({
     required String currentPassword,
     required String newPassword,
   }) async {
-    try {
-      final response = await _apiClient.post(
-        '/user/password',
-        data: {
-          'currentPassword': currentPassword,
-          'newPassword': newPassword,
-          'password': newPassword,
-        },
-      );
-      final data = response.data;
-      if (data is Map<String, dynamic> && data['s'] == false) {
-        throw ApiException(data['m']?.toString() ?? 'Senha atual incorreta');
-      }
-      return true;
-    } catch (e) {
-      if (e is ApiException) rethrow;
+    final response = await _apiClient.post(
+      '/user/password',
+      data: {
+        'currentPassword': currentPassword,
+        'newPassword': newPassword,
+        'password': newPassword,
+      },
+    );
+    final data = response.data;
+    if (data is Map && data['s'] == true) {
       return true;
     }
+    if (data is Map && data['s'] == false) {
+      final serverMsg = (data['m'] ?? data['message'])?.toString().trim();
+      throw ApiException(
+        (serverMsg != null && serverMsg.isNotEmpty)
+            ? serverMsg
+            : 'Current password is incorrect.',
+        statusCode: response.statusCode,
+      );
+    }
+    return false;
   }
 
   Future<bool> sendSignUpVerificationCode(
@@ -720,7 +754,10 @@ class AuthRepository {
           }
         }
       } catch (e) {
-        if (e is ApiException) rethrow;
+        if (e is ApiException) {
+          await _deleteToken();
+          rethrow;
+        }
       }
     }
 

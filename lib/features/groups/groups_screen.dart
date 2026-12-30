@@ -156,63 +156,28 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen>
 
     String? password;
     if (group.isPrivate) {
-      final passController = TextEditingController();
-      final confirmed = await showDialog<bool>(
+      final entered = await showDialog<String>(
         context: context,
-        builder: (context) => AlertDialog(
+        builder: (_) => _PrivateGroupPasswordDialog(
           backgroundColor: dialogFill,
-          title: Text(t.tr('join_private_group', fallback: 'Grupo Privado'),
-              style: TextStyle(color: context.appTextPrimary)),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                t.tr('enter_group_password',
-                    fallback: 'Este grupo requer senha para entrada:'),
-                style: TextStyle(color: context.appTextSecondary),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: passController,
-                obscureText: true,
-                style: TextStyle(color: context.appTextPrimary),
-                decoration: InputDecoration(
-                  hintText: t.tr('password', fallback: 'Senha do Grupo'),
-                  hintStyle: TextStyle(color: context.appTextMuted),
-                  filled: true,
-                  fillColor: context.appSurface,
-                  border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10)),
-                ),
-              ),
-            ],
+          title: t.tr('join_private_group', fallback: 'Private Group'),
+          description: t.tr(
+            'enter_group_password',
+            fallback: 'This group requires a password to join:',
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(t.tr('cancel', fallback: 'Cancelar'),
-                  style: TextStyle(color: context.appTextMuted)),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(context, true),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: context.appPrimary,
-                foregroundColor: Theme.of(context).colorScheme.onPrimary,
-              ),
-              child: Text(t.tr('join', fallback: 'Entrar')),
-            ),
-          ],
+          hintText: t.tr('password', fallback: 'Group Password'),
+          cancelLabel: t.tr('cancel', fallback: 'Cancel'),
+          joinLabel: t.tr('join', fallback: 'Join'),
         ),
       );
 
-      if (confirmed != true) return;
-      password = passController.text.trim();
+      if (entered == null) return;
+      password = entered;
     }
 
     final success = await repo.joinGroup(
       group.id,
-      nickname: user?.nickname ?? 'Estudante',
+      nickname: user?.nickname ?? 'Student',
       studiconId: user?.avatarStudiconId,
       password: password,
     );
@@ -682,6 +647,92 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen>
           ),
         ],
       ),
+    );
+  }
+}
+
+class _PrivateGroupPasswordDialog extends StatefulWidget {
+  final Color backgroundColor;
+  final String title;
+  final String description;
+  final String hintText;
+  final String cancelLabel;
+  final String joinLabel;
+
+  const _PrivateGroupPasswordDialog({
+    required this.backgroundColor,
+    required this.title,
+    required this.description,
+    required this.hintText,
+    required this.cancelLabel,
+    required this.joinLabel,
+  });
+
+  @override
+  State<_PrivateGroupPasswordDialog> createState() =>
+      _PrivateGroupPasswordDialogState();
+}
+
+class _PrivateGroupPasswordDialogState
+    extends State<_PrivateGroupPasswordDialog> {
+  final TextEditingController _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: widget.backgroundColor,
+      title: Text(
+        widget.title,
+        style: TextStyle(color: context.appTextPrimary),
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            widget.description,
+            style: TextStyle(color: context.appTextSecondary),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _controller,
+            obscureText: true,
+            style: TextStyle(color: context.appTextPrimary),
+            decoration: InputDecoration(
+              hintText: widget.hintText,
+              hintStyle: TextStyle(color: context.appTextMuted),
+              filled: true,
+              fillColor: context.appSurface,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(
+            widget.cancelLabel,
+            style: TextStyle(color: context.appTextMuted),
+          ),
+        ),
+        ElevatedButton(
+          onPressed: () => Navigator.pop(context, _controller.text.trim()),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: context.appPrimary,
+            foregroundColor: Theme.of(context).colorScheme.onPrimary,
+          ),
+          child: Text(widget.joinLabel),
+        ),
+      ],
     );
   }
 }

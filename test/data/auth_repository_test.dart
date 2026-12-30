@@ -135,7 +135,7 @@ void main() {
 
       expect(
         () => repo.signInWithEmail(email: 'test@example.com', password: 'wrong'),
-        throwsA(predicate((e) => e.toString().contains('Senha incorreta'))),
+        throwsA(predicate((e) => e.toString().contains('Incorrect password'))),
       );
     });
 
@@ -158,7 +158,7 @@ void main() {
 
       expect(
         () => repo.signInWithEmail(email: 'notfound@example.com', password: 'pass'),
-        throwsA(predicate((e) => e.toString().contains('E-mail não cadastrado'))),
+        throwsA(predicate((e) => e.toString().contains('Email is not registered'))),
       );
     });
 
@@ -181,7 +181,7 @@ void main() {
 
       expect(
         () => repo.signInWithEmail(email: 'suspended@example.com', password: 'pass'),
-        throwsA(predicate((e) => e.toString().contains('Conta suspensa'))),
+        throwsA(predicate((e) => e.toString().contains('Account suspended'))),
       );
     });
 
@@ -815,6 +815,239 @@ void main() {
       await repository.signInWithEmail(email: 'test@example.com', password: 'password');
       expect(await repository.getStoredToken(), 'new_account_token');
       expect(prefs.getBool('auth_logged_out'), isFalse);
+    });
+  });
+
+  group('Pre-release auth error handling fixes', () {
+    test('sendPasswordResetCode throws ApiException on s:false and non-JSON', () async {
+      final falseDio = Dio();
+      falseDio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) => handler.resolve(
+            Response(
+              requestOptions: options,
+              statusCode: 200,
+              data: {'s': false, 'm': 'Email not found'},
+            ),
+          ),
+        ),
+      );
+      final falseRepo = AuthRepository(
+        apiClient: ApiClient(customDio: falseDio),
+        storage: mockStorage,
+      );
+      await expectLater(
+        () => falseRepo.sendPasswordResetCode('missing@example.com'),
+        throwsA(predicate((e) =>
+            e is ApiException && e.toString().contains('Email not found'))),
+      );
+
+      final htmlDio = Dio();
+      htmlDio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) => handler.resolve(
+            Response(
+              requestOptions: options,
+              statusCode: 200,
+              data: '<html>bad gateway</html>',
+            ),
+          ),
+        ),
+      );
+      final htmlRepo = AuthRepository(
+        apiClient: ApiClient(customDio: htmlDio),
+        storage: mockStorage,
+      );
+      await expectLater(
+        () => htmlRepo.sendPasswordResetCode('user@example.com'),
+        throwsA(isA<ApiException>()),
+      );
+    });
+
+    test('verifyPasswordResetCode throws ApiException on s:false and non-JSON', () async {
+      final falseDio = Dio();
+      falseDio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) => handler.resolve(
+            Response(
+              requestOptions: options,
+              statusCode: 200,
+              data: {'s': false, 'c': 'invalid_auth_code_msg'},
+            ),
+          ),
+        ),
+      );
+      final falseRepo = AuthRepository(
+        apiClient: ApiClient(customDio: falseDio),
+        storage: mockStorage,
+      );
+      await expectLater(
+        () => falseRepo.verifyPasswordResetCode('user@example.com', '000000'),
+        throwsA(predicate((e) =>
+            e is ApiException && e.toString().contains('Invalid verification code'))),
+      );
+
+      final nonJsonDio = Dio();
+      nonJsonDio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) => handler.resolve(
+            Response(
+              requestOptions: options,
+              statusCode: 200,
+              data: 'not-json',
+            ),
+          ),
+        ),
+      );
+      final nonJsonRepo = AuthRepository(
+        apiClient: ApiClient(customDio: nonJsonDio),
+        storage: mockStorage,
+      );
+      await expectLater(
+        () => nonJsonRepo.verifyPasswordResetCode('user@example.com', '123456'),
+        throwsA(isA<ApiException>()),
+      );
+    });
+
+    test('changePassword returns true only on s:true and never swallows errors', () async {
+      final missingSDio = Dio();
+      missingSDio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) => handler.resolve(
+            Response(
+              requestOptions: options,
+              statusCode: 200,
+              data: {'ok': true},
+            ),
+          ),
+        ),
+      );
+      final missingSRepo = AuthRepository(
+        apiClient: ApiClient(customDio: missingSDio),
+        storage: mockStorage,
+      );
+      expect(
+        await missingSRepo.changePassword(
+          currentPassword: 'oldPassword',
+          newPassword: 'newPassword1',
+        ),
+        isFalse,
+      );
+
+      final errorDio = Dio();
+      errorDio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) => handler.reject(
+            DioException(
+              requestOptions: options,
+              type: DioExceptionType.connectionError,
+            ),
+          ),
+        ),
+      );
+      final errorRepo = AuthRepository(
+        apiClient: ApiClient(customDio: errorDio),
+        storage: mockStorage,
+      );
+      await expectLater(
+        () => errorRepo.changePassword(
+          currentPassword: 'oldPassword',
+          newPassword: 'newPassword1',
+        ),
+        throwsA(isA<DioException>()),
+      );
+
+      final okDio = Dio();
+      okDio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) => handler.resolve(
+            Response(
+              requestOptions: options,
+              statusCode: 200,
+              data: {'s': true},
+            ),
+          ),
+        ),
+      );
+      final okRepo = AuthRepository(
+        apiClient: ApiClient(customDio: okDio),
+        storage: mockStorage,
+      );
+      expect(
+        await okRepo.changePassword(
+          currentPassword: 'oldPassword',
+          newPassword: 'newPassword1',
+        ),
+        isTrue,
+      );
+    });
+
+    test('checkUsernameExists propagates network errors instead of returning false', () async {
+      final errorDio = Dio();
+      errorDio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) => handler.reject(
+            DioException(
+              requestOptions: options,
+              type: DioExceptionType.connectionError,
+            ),
+          ),
+        ),
+      );
+      final errorRepo = AuthRepository(
+        apiClient: ApiClient(customDio: errorDio),
+        storage: mockStorage,
+      );
+      await expectLater(
+        () => errorRepo.checkUsernameExists('g123456'),
+        throwsA(isA<DioException>()),
+      );
+    });
+
+    test('signUp clears saved token when nicknameChange fails', () async {
+      final dio = Dio();
+      dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) {
+            if (options.path.contains('/user/v2/create-email-account')) {
+              return handler.resolve(
+                Response(
+                  requestOptions: options,
+                  statusCode: 200,
+                  data: {'s': true, 'jwt': 'temp_signup_jwt', 'id': 42},
+                ),
+              );
+            }
+            if (options.path.contains('/user/nickname/change')) {
+              return handler.resolve(
+                Response(
+                  requestOptions: options,
+                  statusCode: 200,
+                  data: {'s': false, 'c': '104'},
+                ),
+              );
+            }
+            return handler.next(options);
+          },
+        ),
+      );
+      final repo = AuthRepository(
+        apiClient: ApiClient(customDio: dio),
+        storage: mockStorage,
+      );
+
+      await expectLater(
+        () => repo.signUp(
+          email: 'user@example.com',
+          password: 'Password123!',
+          code: '123456',
+          nickname: 'TakenName',
+          categoryId: 1,
+          countryId: 1,
+        ),
+        throwsA(isA<ApiException>()),
+      );
+      expect(await repo.getStoredToken(), isNull);
     });
   });
   });

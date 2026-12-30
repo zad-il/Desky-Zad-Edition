@@ -68,6 +68,7 @@ class OfflineSyncNotifier extends StateNotifier<OfflineSyncState> {
     _drainInFlight = true;
     try {
       await loadPending();
+      if (!mounted) return;
       if (state.hasPending) await syncNow();
     } catch (_) {
       // A failed background attempt stays queued; the next tick retries.
@@ -84,6 +85,7 @@ class OfflineSyncNotifier extends StateNotifier<OfflineSyncState> {
 
   Future<void> loadPending() async {
     final pending = await _repository.getPendingSessions();
+    if (!mounted) return;
     state = state.copyWith(pendingSessions: pending);
   }
 
@@ -108,6 +110,7 @@ class OfflineSyncNotifier extends StateNotifier<OfflineSyncState> {
     state = state.copyWith(isSyncing: true);
     final result = await _repository.syncAllPending();
     final pending = await _repository.getPendingSessions();
+    if (!mounted) return result;
 
     final t = _ref?.read(appTranslationProvider);
     String msg;

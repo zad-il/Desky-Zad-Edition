@@ -22,10 +22,10 @@ class SelectCountryDialog extends ConsumerStatefulWidget {
 class _SelectCountryDialogState extends ConsumerState<SelectCountryDialog> {
   final TextEditingController _searchController = TextEditingController();
   String _query = '';
-  String _selectedContinent = 'Todos';
+  String _selectedContinent = 'All';
 
   static const List<String> _continents = [
-    'Todos',
+    'All',
     'South America',
     'North America',
     'Europe',
@@ -59,7 +59,7 @@ class _SelectCountryDialogState extends ConsumerState<SelectCountryDialog> {
 
   String _formatContinentLabel(String continent, AppTranslation t) {
     switch (continent) {
-      case 'Todos':
+      case 'All':
         return t.tr('all', fallback: 'All');
       case 'South America':
         return t.tr('continent_south_america', fallback: 'América do Sul');
@@ -183,7 +183,7 @@ class _SelectCountryDialogState extends ConsumerState<SelectCountryDialog> {
           c.continent.toLowerCase().contains(q) ||
           c.timezone.toLowerCase().contains(q);
 
-      final matchesContinent = _selectedContinent == 'Todos' ||
+      final matchesContinent = _selectedContinent == 'All' ||
           c.continent.toLowerCase() == _selectedContinent.toLowerCase();
 
       return matchesQuery && matchesContinent;
