@@ -95,7 +95,7 @@ void main() {
     expect(fontDropdown.items?.length, equals(12));
     expect(fontDropdown.menuMaxHeight, equals(320));
     expect(fontDropdown.focusColor, equals(Colors.transparent));
-    expect(fontDropdown.focusNode?.canRequestFocus, isFalse);
+    expect(fontDropdown.focusNode?.skipTraversal, isTrue);
 
     await tester.tap(find.byType(DropdownButton<String>));
     await tester.pumpAndSettle();
@@ -103,6 +103,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Candara'), findsWidgets);
-    expect(FocusManager.instance.primaryFocus?.hasPrimaryFocus ?? false, isFalse);
+    expect(fontDropdown.focusNode?.hasFocus ?? false, isFalse);
+    expect(fontDropdown.focusNode?.hasPrimaryFocus ?? false, isFalse);
   });
 }

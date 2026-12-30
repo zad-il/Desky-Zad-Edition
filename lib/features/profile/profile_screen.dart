@@ -951,7 +951,10 @@ class _FontPickerDropdown extends StatefulWidget {
 }
 
 class _FontPickerDropdownState extends State<_FontPickerDropdown> {
-  final FocusNode _focusNode = FocusNode(canRequestFocus: false);
+  final FocusNode _focusNode = FocusNode(
+    canRequestFocus: false,
+    skipTraversal: true,
+  );
 
   @override
   void dispose() {
@@ -1015,6 +1018,11 @@ class _FontPickerDropdownState extends State<_FontPickerDropdown> {
               widget.onChanged(val);
             }
             FocusManager.instance.primaryFocus?.unfocus();
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted) return;
+              _focusNode.unfocus();
+              FocusManager.instance.primaryFocus?.unfocus();
+            });
           },
         ),
       ),
