@@ -1,10 +1,14 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:desky/core/localization/app_translation.dart';
 import 'package:desky/data/models/subject_model.dart';
+import 'package:desky/data/repositories/offline_sync_repository.dart';
 import 'package:desky/data/repositories/subject_repository.dart';
 import 'package:desky/data/repositories/timer_repository.dart';
+import 'package:desky/features/settings/settings_notifier.dart';
+import 'package:desky/features/timer/offline_sync_notifier.dart';
 import 'package:desky/features/timer/timer_notifier.dart';
 import 'package:desky/features/timer/timer_screen.dart';
 import 'package:desky/features/timer/widgets/timer_display.dart';
@@ -16,7 +20,8 @@ class FakeTimerRepository extends TimerRepository {
     required int subjectId,
     required DateTime startAt,
     int? taskId,
-  }) async => true;
+  }) async =>
+      true;
 
   @override
   Future<StudySubmitResult> stopStudyDetailed({
@@ -60,15 +65,24 @@ class EmptySubjectRepository extends SubjectRepository {
 }
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
   testWidgets('TimerScreen renders study and rest headers and clean timer display', (tester) async {
+    final prefs = await SharedPreferences.getInstance();
     final timerRepo = FakeTimerRepository();
     final subjectRepo = FakeSubjectRepository();
+    final offlineRepo =
+        OfflineSyncRepository(timerRepository: timerRepo, prefs: prefs);
 
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
           timerRepositoryProvider.overrideWithValue(timerRepo),
           subjectRepositoryProvider.overrideWithValue(subjectRepo),
+          offlineSyncRepositoryProvider.overrideWithValue(offlineRepo),
           appTranslationProvider.overrideWith(
             (ref) => AppTranslationNotifier(ref)..state = const AppTranslation(languageCode: 'en'),
           ),
@@ -97,14 +111,19 @@ void main() {
   });
 
   testWidgets('TimerScreen start button is disabled when no subject is selected', (tester) async {
+    final prefs = await SharedPreferences.getInstance();
     final timerRepo = FakeTimerRepository();
     final emptyRepo = EmptySubjectRepository();
+    final offlineRepo =
+        OfflineSyncRepository(timerRepository: timerRepo, prefs: prefs);
 
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
           timerRepositoryProvider.overrideWithValue(timerRepo),
           subjectRepositoryProvider.overrideWithValue(emptyRepo),
+          offlineSyncRepositoryProvider.overrideWithValue(offlineRepo),
           appTranslationProvider.overrideWith(
             (ref) => AppTranslationNotifier(ref)..state = const AppTranslation(languageCode: 'en'),
           ),
@@ -112,6 +131,7 @@ void main() {
             return TimerNotifier(
               timerRepository: timerRepo,
               subjectRepository: emptyRepo,
+              offlineSyncRepository: offlineRepo,
             );
           }),
         ],
