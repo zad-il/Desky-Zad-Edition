@@ -393,6 +393,7 @@ void main() {
     final light = DeskyThemePalette.daylightLilac;
     await tester.pumpWidget(
       ProviderScope(
+        key: const ValueKey('light-change-password-scope'),
         overrides: [
           appTranslationProvider.overrideWith(
             (ref) => AppTranslationNotifier(ref)
@@ -413,6 +414,7 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
+        key: const ValueKey('light-delete-account-scope'),
         overrides: [
           appTranslationProvider.overrideWith(
             (ref) => AppTranslationNotifier(ref)
@@ -427,7 +429,7 @@ void main() {
     );
     await tester.pump();
 
-    final deleteTitle = tester.widget<Text>(find.text('Delete Account'));
+    final deleteTitle = tester.widget<Text>(find.text('Delete YPT Account'));
     expect(deleteTitle.style?.color, isNot(equals(Colors.white)));
     expect(deleteTitle.style?.color, equals(light.textPrimary));
   });
@@ -443,6 +445,7 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     await tester.pumpWidget(
       ProviderScope(
+        key: const ValueKey('select-country-440-scope'),
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
           settingsNotifierProvider.overrideWith(
@@ -464,6 +467,7 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
+        key: const ValueKey('delete-account-440-scope'),
         overrides: [
           appTranslationProvider.overrideWith(
             (ref) => AppTranslationNotifier(ref)

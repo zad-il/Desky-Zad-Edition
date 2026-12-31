@@ -311,11 +311,12 @@ void main() {
       onUpdateSubject: (_) => updateCalls++,
     );
 
+    // Sorted descending by studyMs: row 0 is História (2h), row 1 is Matemática (1h).
     await tester.tap(find.byIcon(Icons.edit_outlined).first);
     await tester.pumpAndSettle();
 
-    // Duplicate of the other subject (História) is rejected.
-    await tester.enterText(find.byType(TextField), '  história  ');
+    // Duplicate of the other subject (Matemática) is rejected.
+    await tester.enterText(find.byType(TextField), '  matemática  ');
     await tester.tap(find.widgetWithText(ElevatedButton, 'Save'));
     await tester.pumpAndSettle();
     expect(updateCalls, equals(0));

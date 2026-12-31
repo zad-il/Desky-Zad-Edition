@@ -433,6 +433,7 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
+        key: const ValueKey('group-detail-440-scope'),
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
           settingsNotifierProvider.overrideWith(
@@ -458,6 +459,7 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
+        key: const ValueKey('profile-category-440-scope'),
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
           settingsNotifierProvider.overrideWith(

@@ -46,7 +46,7 @@ void main() {
         ],
         'dl': {
           'sm': 7200000,
-          'rm': 600,
+          'rm': 600000,
         },
       };
       subjectRepo = SubjectRepository(apiClient: mockApiClient);

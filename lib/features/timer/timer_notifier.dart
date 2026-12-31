@@ -140,6 +140,9 @@ class TimerNotifier extends StateNotifier<TimerState> {
   /// Bumped whenever a start/pause/stop transition happens so late responses
   /// never overwrite a newer session's state.
   int _startGeneration = 0;
+  /// Bumped on logout / account switch so in-flight fetches from a prior
+  /// session never repopulate state afterwards.
+  int _sessionGeneration = 0;
   String _language;
   String _timezone;
   Duration _gmtOffset;
@@ -303,10 +306,11 @@ class TimerNotifier extends StateNotifier<TimerState> {
   Future<void> reconcileWithServer() async {
     if (_reconciling) return;
     _reconciling = true;
+    final sessionGen = _sessionGeneration;
     try {
       final reload =
           await _timerRepository.fetchReloadInfo(includeSubjects: false);
-      if (!mounted) return;
+      if (!mounted || sessionGen != _sessionGeneration) return;
       if (reload != null && (reload['p'] is Map || reload['dl'] is Map)) {
         final p = reload['p'] is Map
             ? Map<String, dynamic>.from(reload['p'] as Map)
@@ -370,7 +374,7 @@ class TimerNotifier extends StateNotifier<TimerState> {
         gmtOffset: _gmtOffset,
         resetHour: _dayResetHour,
       );
-      if (!mounted) return;
+      if (!mounted || sessionGen != _sessionGeneration) return;
       final dl = log?['dl'];
       if (dl is! Map) return;
 
@@ -515,6 +519,7 @@ class TimerNotifier extends StateNotifier<TimerState> {
   }
 
   void handleLogout() {
+    _sessionGeneration++;
     _ticker?.cancel();
     _cancelReconcileTimer();
     _accumulatedSessionMs = 0;
@@ -534,12 +539,25 @@ class TimerNotifier extends StateNotifier<TimerState> {
     );
   }
 
+  /// Attaches an authenticated user ID when auth hydrates after an unowned
+  /// local session is already running or paused, without resetting the timer.
+  void adoptUserId({
+    required int userId,
+    int studiconId = -1,
+  }) {
+    _ownerUserId = userId;
+    if (studiconId > 0 && state.studiconId != studiconId) {
+      state = state.copyWith(studiconId: studiconId);
+    }
+  }
+
   /// Resets in-memory state when a user signs in or switches accounts and
   /// immediately refreshes that account's subjects and active server session.
   Future<void> handleAccountChanged({
     required int userId,
     int studiconId = -1,
   }) async {
+    final sessionGen = ++_sessionGeneration;
     _ticker?.cancel();
     _cancelReconcileTimer();
     _accumulatedSessionMs = 0;
@@ -553,12 +571,13 @@ class TimerNotifier extends StateNotifier<TimerState> {
     _baseSubjects = const [];
     _ownerUserId = userId;
     await _sessionStore.clear();
-    if (!mounted) return;
+    if (!mounted || sessionGen != _sessionGeneration) return;
     state = TimerState(
       studiconId: studiconId,
       lastStudyDate: _studyDateYmd(),
     );
     await loadSubjects();
+    if (!mounted || sessionGen != _sessionGeneration) return;
     await reconcileWithServer();
   }
 
@@ -593,6 +612,7 @@ class TimerNotifier extends StateNotifier<TimerState> {
   }
 
   Future<void> loadSubjects() async {
+    final sessionGen = _sessionGeneration;
     final currentStudyDate = _studyDateYmd();
     final currentStudyDateNoPad = _studyDateNoPad();
     try {
@@ -601,10 +621,10 @@ class TimerNotifier extends StateNotifier<TimerState> {
         timezone: _timezone,
         gmtOffset: _gmtOffset,
       );
-      if (!mounted) return;
+      if (!mounted || sessionGen != _sessionGeneration) return;
 
       final pending = await _readPendingOverlay(currentStudyDateNoPad);
-      if (!mounted) return;
+      if (!mounted || sessionGen != _sessionGeneration) return;
       _pendingTodayMs = pending.totalMs;
       _pendingBySubject = pending.bySubject;
 
@@ -661,10 +681,10 @@ class TimerNotifier extends StateNotifier<TimerState> {
         lastServerSyncAt: !result.fromCache ? DateTime.now() : null,
       );
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || sessionGen != _sessionGeneration) return;
       // Do not fabricate fake offline subjects (id: 1) that can never sync.
       final pending = await _readPendingOverlay(currentStudyDateNoPad);
-      if (!mounted) return;
+      if (!mounted || sessionGen != _sessionGeneration) return;
       _pendingTodayMs = pending.totalMs;
       _pendingBySubject = pending.bySubject;
       final subjects = _baseSubjects.isNotEmpty
@@ -1220,7 +1240,13 @@ final timerNotifierProvider =
       } catch (_) {}
     } else {
       final studiconId = ref.read(authStateProvider).user?.studiconId ?? -1;
-      notifier.handleAccountChanged(userId: next, studiconId: studiconId);
+      // Preserve an active unowned session if auth hydrates late (null -> id).
+      if (prev == null &&
+          (notifier.state.isRunning || notifier.state.isPaused)) {
+        notifier.adoptUserId(userId: next, studiconId: studiconId);
+      } else {
+        notifier.handleAccountChanged(userId: next, studiconId: studiconId);
+      }
       try {
         ref.read(offlineSyncNotifierProvider.notifier).loadPending();
       } catch (_) {}
