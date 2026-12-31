@@ -346,7 +346,6 @@ void main() {
       timerRepository: _ReloadTimerRepository(),
       subjectRepository: _CountingSubjectRepository(),
     );
-    addTearDown(timerNotifier.dispose);
 
     await tester.pumpWidget(
       ProviderScope(
@@ -407,7 +406,6 @@ void main() {
       timerRepository: _ReloadTimerRepository(),
       subjectRepository: _CountingSubjectRepository(),
     );
-    addTearDown(timerNotifier.dispose);
 
     await tester.pumpWidget(
       ProviderScope(
