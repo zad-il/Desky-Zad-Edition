@@ -12,6 +12,8 @@ class SettingsState {
   final int dayResetHour;
   final bool showRestTime;
   final String appFont;
+  final String alarmSound;
+  final int alarmRepeatCount;
 
   const SettingsState({
     this.selectedCountry = SettingsRepository.defaultCountry,
@@ -23,6 +25,8 @@ class SettingsState {
     this.dayResetHour = 5,
     this.showRestTime = true,
     this.appFont = '',
+    this.alarmSound = 'default',
+    this.alarmRepeatCount = 3,
   });
 
   SettingsState copyWith({
@@ -35,6 +39,8 @@ class SettingsState {
     int? dayResetHour,
     bool? showRestTime,
     String? appFont,
+    String? alarmSound,
+    int? alarmRepeatCount,
   }) {
     return SettingsState(
       selectedCountry: selectedCountry ?? this.selectedCountry,
@@ -46,6 +52,8 @@ class SettingsState {
       dayResetHour: dayResetHour ?? this.dayResetHour,
       showRestTime: showRestTime ?? this.showRestTime,
       appFont: appFont ?? this.appFont,
+      alarmSound: alarmSound ?? this.alarmSound,
+      alarmRepeatCount: alarmRepeatCount ?? this.alarmRepeatCount,
     );
   }
 }

@@ -27,6 +27,8 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
   bool _dayResetTouched = false;
   bool _showRestTouched = false;
   bool _appFontTouched = false;
+  bool _alarmSoundTouched = false;
+  bool _alarmRepeatCountTouched = false;
 
   SettingsNotifier(this._repository)
       : super(SettingsState(
@@ -34,6 +36,8 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
           dayResetHour: _repository.getInitialDayResetHour(),
           showRestTime: _repository.getInitialShowRestTime(),
           appFont: _repository.getInitialAppFont(),
+          alarmSound: _repository.getInitialAlarmSound(),
+          alarmRepeatCount: _repository.getInitialAlarmRepeatCount(),
         )) {
     init();
   }
@@ -45,6 +49,8 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
       final manualOverride = await _repository.getDayResetHourManualOverride();
       final showRestTime = await _repository.getShowRestTime();
       final appFont = await _repository.getAppFont();
+      final alarmSound = await _repository.getAlarmSound();
+      final alarmRepeatCount = await _repository.getAlarmRepeatCount();
 
       if (!mounted) return;
       final resolvedCountry = _countryTouched ? state.selectedCountry : country;
@@ -58,6 +64,10 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
                     resolvedCountry, manualResetHour)),
         showRestTime: _showRestTouched ? state.showRestTime : showRestTime,
         appFont: _appFontTouched ? state.appFont : appFont,
+        alarmSound: _alarmSoundTouched ? state.alarmSound : alarmSound,
+        alarmRepeatCount: _alarmRepeatCountTouched
+            ? state.alarmRepeatCount
+            : alarmRepeatCount,
         countryCategories: SettingsRepository.defaultFallbackCategories,
         availableCountries: SettingsRepository.defaultFallbackCountries,
       );
@@ -174,5 +184,19 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
     _appFontTouched = true;
     state = state.copyWith(appFont: normalized);
     await _repository.saveAppFont(normalized);
+  }
+
+  Future<void> setAlarmSound(String value) async {
+    final normalized = value.trim().isEmpty ? 'default' : value.trim();
+    _alarmSoundTouched = true;
+    state = state.copyWith(alarmSound: normalized);
+    await _repository.saveAlarmSound(normalized);
+  }
+
+  Future<void> setAlarmRepeatCount(int value) async {
+    final clamped = value.clamp(1, 5).toInt();
+    _alarmRepeatCountTouched = true;
+    state = state.copyWith(alarmRepeatCount: clamped);
+    await _repository.saveAlarmRepeatCount(clamped);
   }
 }

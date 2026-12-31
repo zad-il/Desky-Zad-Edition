@@ -1,13 +1,158 @@
 #include "flutter_window.h"
 
+#include <windows.h>
+#include <mmsystem.h>
+
+#include <algorithm>
+#include <chrono>
+#include <cwctype>
 #include <optional>
+#include <string>
+#include <vector>
+
+#include <flutter/standard_method_codec.h>
 
 #include "flutter/generated_plugin_registrant.h"
+
+namespace {
+
+constexpr UINT kWmAlarmFinished = WM_APP + 101;
+
+struct CuratedAlarmSound {
+  const wchar_t* file_name;
+  const char* display_name;
+};
+
+constexpr CuratedAlarmSound kCuratedAlarmSounds[] = {
+    {L"Alarm01.wav", "Alarm 01"},
+    {L"Alarm02.wav", "Alarm 02"},
+    {L"Alarm03.wav", "Alarm 03"},
+    {L"Alarm04.wav", "Alarm 04"},
+    {L"Alarm05.wav", "Alarm 05"},
+    {L"Alarm06.wav", "Alarm 06"},
+    {L"Alarm07.wav", "Alarm 07"},
+    {L"Alarm08.wav", "Alarm 08"},
+    {L"Alarm09.wav", "Alarm 09"},
+    {L"Alarm10.wav", "Alarm 10"},
+    {L"Ring01.wav", "Ring 01"},
+    {L"Ring02.wav", "Ring 02"},
+    {L"Ring03.wav", "Ring 03"},
+    {L"Ring04.wav", "Ring 04"},
+    {L"Ring05.wav", "Ring 05"},
+    {L"Ring06.wav", "Ring 06"},
+    {L"chimes.wav", "Chimes"},
+    {L"tada.wav", "Tada"},
+    {L"notify.wav", "Notify"},
+};
+
+std::wstring GetWindowsMediaDir() {
+  wchar_t dir_buf[MAX_PATH] = {};
+  const UINT len = GetWindowsDirectoryW(dir_buf, MAX_PATH);
+  if (len == 0 || len >= MAX_PATH) {
+    return L"C:\\Windows\\Media\\";
+  }
+  std::wstring dir(dir_buf, len);
+  if (!dir.empty() && dir.back() != L'\\') {
+    dir.push_back(L'\\');
+  }
+  return dir + L"Media\\";
+}
+
+std::wstring ToLowerWide(const std::wstring& input) {
+  std::wstring out;
+  out.reserve(input.size());
+  for (wchar_t ch : input) {
+    out.push_back(static_cast<wchar_t>(std::towlower(static_cast<wint_t>(ch))));
+  }
+  return out;
+}
+
+bool FileExistsOnDisk(const std::wstring& path) {
+  const DWORD attrs = GetFileAttributesW(path.c_str());
+  return attrs != INVALID_FILE_ATTRIBUTES &&
+         (attrs & FILE_ATTRIBUTE_DIRECTORY) == 0;
+}
+
+bool IsValidMediaWavPath(const std::wstring& path) {
+  if (path.empty()) {
+    return false;
+  }
+  if (path.find(L"..") != std::wstring::npos ||
+      path.find(L'/') != std::wstring::npos) {
+    return false;
+  }
+  const std::wstring lower_path = ToLowerWide(path);
+  const std::wstring lower_media_dir = ToLowerWide(GetWindowsMediaDir());
+  if (lower_path.size() <= lower_media_dir.size() + 4) {
+    return false;
+  }
+  if (lower_path.compare(0, lower_media_dir.size(), lower_media_dir) != 0) {
+    return false;
+  }
+  const std::wstring ext = L".wav";
+  if (lower_path.compare(lower_path.size() - ext.size(), ext.size(), ext) !=
+      0) {
+    return false;
+  }
+  return FileExistsOnDisk(path);
+}
+
+std::string WideToUtf8(const std::wstring& wide) {
+  if (wide.empty()) {
+    return {};
+  }
+  const int size_needed = WideCharToMultiByte(
+      CP_UTF8, 0, wide.c_str(), static_cast<int>(wide.size()), nullptr, 0,
+      nullptr, nullptr);
+  if (size_needed <= 0) {
+    return {};
+  }
+  std::string out(static_cast<size_t>(size_needed), '\0');
+  WideCharToMultiByte(CP_UTF8, 0, wide.c_str(), static_cast<int>(wide.size()),
+                      out.data(), size_needed, nullptr, nullptr);
+  return out;
+}
+
+std::wstring Utf8ToWide(const std::string& utf8) {
+  if (utf8.empty()) {
+    return {};
+  }
+  const int size_needed = MultiByteToWideChar(
+      CP_UTF8, 0, utf8.c_str(), static_cast<int>(utf8.size()), nullptr, 0);
+  if (size_needed <= 0) {
+    return {};
+  }
+  std::wstring out(static_cast<size_t>(size_needed), L'\0');
+  MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), static_cast<int>(utf8.size()),
+                      out.data(), size_needed);
+  return out;
+}
+
+flutter::EncodableList ListExistingAlarmSounds() {
+  const std::wstring media_dir = GetWindowsMediaDir();
+  flutter::EncodableList result;
+  for (const auto& entry : kCuratedAlarmSounds) {
+    const std::wstring full_path = media_dir + entry.file_name;
+    if (FileExistsOnDisk(full_path)) {
+      flutter::EncodableMap item;
+      item[flutter::EncodableValue("name")] =
+          flutter::EncodableValue(std::string(entry.display_name));
+      item[flutter::EncodableValue("path")] =
+          flutter::EncodableValue(WideToUtf8(full_path));
+      result.push_back(flutter::EncodableValue(item));
+    }
+  }
+  return result;
+}
+
+}  // namespace
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
 
-FlutterWindow::~FlutterWindow() {}
+FlutterWindow::~FlutterWindow() {
+  StopAlarmPlayback();
+}
 
 bool FlutterWindow::OnCreate() {
   if (!Win32Window::OnCreate()) {
@@ -25,6 +170,7 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+  RegisterAlertsChannel();
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -39,7 +185,182 @@ bool FlutterWindow::OnCreate() {
   return true;
 }
 
+void FlutterWindow::RegisterAlertsChannel() {
+  alerts_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(), "desky/windows_alerts",
+          &flutter::StandardMethodCodec::GetInstance());
+
+  alerts_channel_->SetMethodCallHandler(
+      [this](const flutter::MethodCall<flutter::EncodableValue>& call,
+             std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+                 result) {
+        const std::string& method = call.method_name();
+        if (method == "listAlarmSounds") {
+          result->Success(flutter::EncodableValue(ListExistingAlarmSounds()));
+          return;
+        }
+        if (method == "playAlarm") {
+          std::wstring wide_path;
+          int repeat = 3;
+          bool fallback_beep = true;
+
+          if (const auto* args =
+                  std::get_if<flutter::EncodableMap>(call.arguments())) {
+            const auto path_it = args->find(flutter::EncodableValue("path"));
+            if (path_it != args->end()) {
+              if (const auto* path_str =
+                      std::get_if<std::string>(&path_it->second)) {
+                const std::wstring candidate = Utf8ToWide(*path_str);
+                if (IsValidMediaWavPath(candidate)) {
+                  wide_path = candidate;
+                }
+              }
+            }
+            const auto repeat_it =
+                args->find(flutter::EncodableValue("repeat"));
+            if (repeat_it != args->end()) {
+              if (const auto* rep32 = std::get_if<int32_t>(&repeat_it->second)) {
+                repeat = *rep32;
+              } else if (const auto* rep64 =
+                             std::get_if<int64_t>(&repeat_it->second)) {
+                repeat = static_cast<int>(*rep64);
+              }
+            }
+            const auto beep_it =
+                args->find(flutter::EncodableValue("fallbackBeep"));
+            if (beep_it != args->end()) {
+              if (const auto* beep_val = std::get_if<bool>(&beep_it->second)) {
+                fallback_beep = *beep_val;
+              }
+            }
+          }
+
+          if (repeat < 1) {
+            repeat = 1;
+          } else if (repeat > 5) {
+            repeat = 5;
+          }
+
+          StartAlarmPlayback(wide_path, repeat, fallback_beep);
+          result->Success(flutter::EncodableValue(true));
+          return;
+        }
+        if (method == "stopAlarm") {
+          StopAlarmPlayback();
+          result->Success(flutter::EncodableValue(true));
+          return;
+        }
+        if (method == "flashTaskbar") {
+          HWND hwnd = GetHandle();
+          if (hwnd != nullptr) {
+            FLASHWINFO fi{};
+            fi.cbSize = sizeof(FLASHWINFO);
+            fi.hwnd = hwnd;
+            fi.dwFlags = FLASHW_ALL | FLASHW_TIMERNOFG;
+            fi.uCount = 0;
+            fi.dwTimeout = 0;
+            FlashWindowEx(&fi);
+          }
+          result->Success(flutter::EncodableValue(true));
+          return;
+        }
+        if (method == "stopFlash") {
+          StopTaskbarFlash(GetHandle());
+          result->Success(flutter::EncodableValue(true));
+          return;
+        }
+        result->NotImplemented();
+      });
+}
+
+void FlutterWindow::StopAlarmPlayback() {
+  {
+    std::lock_guard<std::mutex> lock(alarm_mutex_);
+    alarm_stop_requested_ = true;
+    alarm_gen_.fetch_add(1, std::memory_order_acq_rel);
+  }
+  alarm_cv_.notify_all();
+  PlaySoundW(nullptr, nullptr, 0);
+  if (alarm_thread_.joinable()) {
+    alarm_thread_.join();
+  }
+}
+
+void FlutterWindow::StartAlarmPlayback(const std::wstring& wide_path,
+                                       int repeat, bool fallback_beep) {
+  StopAlarmPlayback();
+
+  uint64_t generation = 0;
+  {
+    std::lock_guard<std::mutex> lock(alarm_mutex_);
+    alarm_stop_requested_ = false;
+    generation = alarm_gen_.load(std::memory_order_acquire);
+  }
+  HWND hwnd = GetHandle();
+
+  alarm_thread_ =
+      std::thread([this, hwnd, wide_path, repeat, fallback_beep, generation]() {
+        bool cancelled = false;
+        for (int i = 0; i < repeat; ++i) {
+          {
+            std::lock_guard<std::mutex> lock(alarm_mutex_);
+            if (alarm_stop_requested_ ||
+                alarm_gen_.load(std::memory_order_acquire) != generation) {
+              cancelled = true;
+              break;
+            }
+          }
+
+          BOOL played = FALSE;
+          if (!wide_path.empty()) {
+            played = PlaySoundW(wide_path.c_str(), nullptr,
+                                SND_FILENAME | SND_SYNC | SND_NODEFAULT);
+          }
+          if (!played && fallback_beep) {
+            MessageBeep(MB_ICONEXCLAMATION);
+          }
+
+          if (i + 1 < repeat) {
+            std::unique_lock<std::mutex> lock(alarm_mutex_);
+            const bool stopped = alarm_cv_.wait_for(
+                lock, std::chrono::milliseconds(350), [this, generation]() {
+                  return alarm_stop_requested_ ||
+                         alarm_gen_.load(std::memory_order_acquire) !=
+                             generation;
+                });
+            if (stopped) {
+              cancelled = true;
+              break;
+            }
+          }
+        }
+
+        if (!cancelled && hwnd != nullptr &&
+            alarm_gen_.load(std::memory_order_acquire) == generation) {
+          PostMessageW(hwnd, kWmAlarmFinished, static_cast<WPARAM>(generation),
+                       0);
+        }
+      });
+}
+
+void FlutterWindow::StopTaskbarFlash(HWND hwnd) noexcept {
+  if (hwnd == nullptr) {
+    return;
+  }
+  FLASHWINFO fi{};
+  fi.cbSize = sizeof(FLASHWINFO);
+  fi.hwnd = hwnd;
+  fi.dwFlags = FLASHW_STOP;
+  fi.uCount = 0;
+  fi.dwTimeout = 0;
+  FlashWindowEx(&fi);
+}
+
 void FlutterWindow::OnDestroy() {
+  StopAlarmPlayback();
+  alerts_channel_.reset();
+
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
@@ -54,6 +375,15 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   if (message == WM_SIZE && wparam == SIZE_MINIMIZED) {
     SetProcessWorkingSetSize(GetCurrentProcess(), static_cast<SIZE_T>(-1),
                              static_cast<SIZE_T>(-1));
+  } else if (message == WM_ACTIVATE && LOWORD(wparam) != WA_INACTIVE) {
+    StopTaskbarFlash(hwnd);
+  } else if (message == kWmAlarmFinished) {
+    if (alerts_channel_ &&
+        static_cast<uint64_t>(wparam) ==
+            alarm_gen_.load(std::memory_order_acquire)) {
+      alerts_channel_->InvokeMethod("onAlarmFinished", nullptr);
+    }
+    return 0;
   }
 
   // Give Flutter, including plugins, an opportunity to handle window messages.

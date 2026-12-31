@@ -29,6 +29,8 @@ class SettingsRepository {
       'day_reset_hour_manual_override';
   static const String keyShowRestTime = 'show_rest_time';
   static const String keyAppFont = 'app_font_family';
+  static const String keyAlarmSound = 'alarm_sound_path';
+  static const String keyAlarmRepeatCount = 'alarm_repeat_count';
   static const String keyThemePreset = 'selected_theme_preset';
   static const String keyDarkThemePreset = 'selected_dark_theme_preset';
   static const String keyLightThemePreset = 'selected_light_theme_preset';
@@ -813,5 +815,56 @@ class SettingsRepository {
     final prefs = _prefs ?? await SharedPreferences.getInstance();
     await prefs.setString(keyDarkThemePreset, darkId);
     await prefs.setString(keyLightThemePreset, lightId);
+  }
+
+  String getInitialAlarmSound() {
+    try {
+      final raw = _prefs?.getString(keyAlarmSound)?.trim();
+      return (raw == null || raw.isEmpty) ? 'default' : raw;
+    } catch (_) {
+      return 'default';
+    }
+  }
+
+  Future<String> getAlarmSound() async {
+    try {
+      final prefs = _prefs ?? await SharedPreferences.getInstance();
+      final raw = prefs.getString(keyAlarmSound)?.trim();
+      return (raw == null || raw.isEmpty) ? 'default' : raw;
+    } catch (_) {
+      return 'default';
+    }
+  }
+
+  Future<void> saveAlarmSound(String value) async {
+    try {
+      final prefs = _prefs ?? await SharedPreferences.getInstance();
+      final normalized = value.trim().isEmpty ? 'default' : value.trim();
+      await prefs.setString(keyAlarmSound, normalized);
+    } catch (_) {}
+  }
+
+  int getInitialAlarmRepeatCount() {
+    try {
+      return (_prefs?.getInt(keyAlarmRepeatCount) ?? 3).clamp(1, 5).toInt();
+    } catch (_) {
+      return 3;
+    }
+  }
+
+  Future<int> getAlarmRepeatCount() async {
+    try {
+      final prefs = _prefs ?? await SharedPreferences.getInstance();
+      return (prefs.getInt(keyAlarmRepeatCount) ?? 3).clamp(1, 5).toInt();
+    } catch (_) {
+      return 3;
+    }
+  }
+
+  Future<void> saveAlarmRepeatCount(int value) async {
+    try {
+      final prefs = _prefs ?? await SharedPreferences.getInstance();
+      await prefs.setInt(keyAlarmRepeatCount, value.clamp(1, 5).toInt());
+    } catch (_) {}
   }
 }
