@@ -98,6 +98,8 @@ class _FakeGroupRepository extends GroupRepository {
     int countryId = 23,
     int categoryId = 0,
     DateTime? referenceDate,
+    Duration? gmtOffset,
+    int? resetHour,
   }) async =>
       (items: members, succeeded: true, isAuthError: false);
 }

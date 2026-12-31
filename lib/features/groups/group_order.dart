@@ -7,21 +7,39 @@ import '../auth/auth_notifier.dart';
 /// this device. Groups not in the saved order (newly joined) keep the API's
 /// order after the arranged ones.
 class GroupOrderNotifier extends StateNotifier<List<int>> {
-  GroupOrderNotifier({SharedPreferences? prefs})
+  GroupOrderNotifier({SharedPreferences? prefs, int? userId})
       : _prefs = prefs,
+        _userId = userId,
         super(const []) {
     _load();
   }
 
   static const String storageKey = 'my_groups_order';
   final SharedPreferences? _prefs;
+  int? _userId;
+
+  String get _effectiveKey =>
+      _userId != null && _userId! > 0 ? '${storageKey}_$_userId' : storageKey;
 
   Future<SharedPreferences> _p() async => _prefs ?? await SharedPreferences.getInstance();
 
+  void setUserId(int? userId) {
+    if (_userId == userId) return;
+    _userId = userId;
+    state = const [];
+    _load();
+  }
+
   Future<void> _load() async {
     try {
-      final saved = (await _p()).getStringList(storageKey);
-      if (saved != null && mounted) state = [for (final s in saved) int.tryParse(s)].whereType<int>().toList();
+      final prefs = await _p();
+      final saved = prefs.getStringList(_effectiveKey) ??
+          (_userId != null && _userId! > 0
+              ? prefs.getStringList(storageKey)
+              : null);
+      if (saved != null && mounted) {
+        state = [for (final s in saved) int.tryParse(s)].whereType<int>().toList();
+      }
     } catch (_) {}
   }
 
@@ -35,7 +53,7 @@ class GroupOrderNotifier extends StateNotifier<List<int>> {
     ids.insert(newIndex.clamp(0, ids.length), id);
     state = ids;
     try {
-      await (await _p()).setStringList(storageKey, [for (final i in ids) '$i']);
+      await (await _p()).setStringList(_effectiveKey, [for (final i in ids) '$i']);
     } catch (_) {}
   }
 }
@@ -55,7 +73,17 @@ List<GroupModel> applyGroupOrder(List<GroupModel> groups, List<int> order) {
   return [for (final e in indexed) e.$2];
 }
 
-final groupOrderProvider = StateNotifierProvider<GroupOrderNotifier, List<int>>((ref) => GroupOrderNotifier());
+final groupOrderProvider = StateNotifierProvider<GroupOrderNotifier, List<int>>((ref) {
+  final userId = ref.read(authStateProvider).user?.id;
+  final notifier = GroupOrderNotifier(userId: userId);
+  ref.listen<int?>(
+    authStateProvider.select((s) => s.user?.id),
+    (prev, next) {
+      if (prev != next) notifier.setUserId(next);
+    },
+  );
+  return notifier;
+});
 
 /// "My groups" in the user's order, used by the group list and the timer.
 final orderedMyGroupsProvider = Provider<List<GroupModel>>((ref) {

@@ -1,4 +1,5 @@
-﻿import 'package:flutter/material.dart';
+﻿import 'dart:math' as math;
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:desky/core/localization/app_translation.dart';
@@ -219,16 +220,51 @@ void main() {
     expect(find.text('2h 1m'), findsOneWidget);
   });
 
-  testWidgets('expanded color palette has 48 unique opaque colors and fits cleanly at 440x460', (tester) async {
+  testWidgets('high-distinction 24-color palette is unique, legible, perceptually separated, and fits at 440x460', (tester) async {
     final colors = ColorUtils.defaultSubjectColors;
-    expect(colors.length, equals(48));
+    expect(colors.length, equals(24));
     expect(colors.toSet().length, equals(colors.length));
+
+    double srgbToLin(int c) {
+      final v = c / 255.0;
+      return v <= 0.04045 ? v / 12.92 : math.pow((v + 0.055) / 1.055, 2.4).toDouble();
+    }
+
+    (double, double, double) toLab(int argb) {
+      final r = srgbToLin((argb >> 16) & 0xFF);
+      final g = srgbToLin((argb >> 8) & 0xFF);
+      final b = srgbToLin(argb & 0xFF);
+      final x = (r * 0.4124564 + g * 0.3575761 + b * 0.1804375) / 0.95047;
+      final y = (r * 0.2126729 + g * 0.7151522 + b * 0.0721750) / 1.00000;
+      final z = (r * 0.0193339 + g * 0.1191920 + b * 0.9503041) / 1.08883;
+      const delta = 6.0 / 29.0;
+      final threshold = delta * delta * delta;
+      double f(double t) => t > threshold
+          ? math.pow(t, 1.0 / 3.0).toDouble()
+          : t / (3.0 * delta * delta) + 4.0 / 29.0;
+      final fx = f(x), fy = f(y), fz = f(z);
+      return (116.0 * fy - 16.0, 500.0 * (fx - fy), 200.0 * (fy - fz));
+    }
+
     for (final c in colors) {
       expect((c >> 24) & 0xFF, equals(0xFF));
       final lum = ColorUtils.fromArgbInt(c).computeLuminance();
-      expect(lum, greaterThan(0.03));
-      expect(lum, lessThan(0.85));
+      expect(lum, greaterThanOrEqualTo(0.06));
+      expect(lum, lessThanOrEqualTo(0.78));
     }
+
+    final labs = colors.map(toLab).toList();
+    double minDeltaE76 = double.infinity;
+    for (var i = 0; i < labs.length; i++) {
+      for (var j = i + 1; j < labs.length; j++) {
+        final dl = labs[i].$1 - labs[j].$1;
+        final da = labs[i].$2 - labs[j].$2;
+        final db = labs[i].$3 - labs[j].$3;
+        final dE = math.sqrt(dl * dl + da * da + db * db);
+        if (dE < minDeltaE76) minDeltaE76 = dE;
+      }
+    }
+    expect(minDeltaE76, greaterThanOrEqualTo(20.0));
 
     SubjectModel? updatedSubject;
     const customMobileSubject = SubjectModel(
@@ -248,7 +284,7 @@ void main() {
     );
     expect(tester.takeException(), isNull);
 
-    // Add Subject dialog renders expanded palette without overflow at 440x460.
+    // Add Subject dialog renders 24-color palette without overflow at 440x460.
     await tester.tap(find.widgetWithText(OutlinedButton, 'New Subject'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
@@ -263,5 +299,33 @@ void main() {
     await tester.pumpAndSettle();
     expect(updatedSubject, isNotNull);
     expect(updatedSubject!.colorInt, equals(0xFF425563));
+  });
+
+  testWidgets('edit subject dialog rejects empty and duplicate names', (tester) async {
+    var updateCalls = 0;
+    await _pumpDialog(
+      tester,
+      subjects: const [_math, _history],
+      onSelectSubject: (_) {},
+      onCreateSubject: (_, __) async => null,
+      onUpdateSubject: (_) => updateCalls++,
+    );
+
+    await tester.tap(find.byIcon(Icons.edit_outlined).first);
+    await tester.pumpAndSettle();
+
+    // Duplicate of the other subject (História) is rejected.
+    await tester.enterText(find.byType(TextField), '  história  ');
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Save'));
+    await tester.pumpAndSettle();
+    expect(updateCalls, equals(0));
+    expect(find.byType(AlertDialog), findsOneWidget);
+
+    // Empty name is rejected.
+    await tester.enterText(find.byType(TextField), '   ');
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Save'));
+    await tester.pumpAndSettle();
+    expect(updateCalls, equals(0));
+    expect(find.byType(AlertDialog), findsOneWidget);
   });
 }

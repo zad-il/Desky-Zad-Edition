@@ -15,7 +15,9 @@ import 'widgets/member_sheet.dart';
 import '../../shared/widgets/offline_section_view.dart';
 import '../../shared/widgets/studicon_avatar.dart';
 import '../../core/cdn/cdn_resolver.dart';
+import '../../core/utils/study_day_helper.dart';
 import '../auth/auth_notifier.dart';
+import '../settings/settings_notifier.dart';
 import '../timer/offline_sync_notifier.dart';
 import '../timer/timer_notifier.dart';
 
@@ -59,7 +61,7 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(t.tr('joined_group_success',
-                fallback: 'Você entrou no grupo com sucesso!')),
+                fallback: 'Joined group successfully!')),
             backgroundColor: context.appPrimary,
           ),
         );
@@ -70,7 +72,7 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(t.tr('joined_group_failed',
-                fallback: 'Não foi possível entrar no grupo.')),
+                fallback: 'Could not join the group.')),
             backgroundColor: AppColors.error,
           ),
         );
@@ -84,24 +86,26 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: context.appCard,
-        title: Text(t.tr('leave_group', fallback: 'Sair do Grupo'),
+        title: Text(t.tr('leave_group', fallback: 'Leave Group'),
             style: TextStyle(color: context.appTextPrimary)),
         content: Text(
           t.tr('leave_group_confirm',
-              fallback: 'Tem certeza que deseja sair deste grupo?'),
+              fallback: 'Are you sure you want to leave this group?'),
           style: TextStyle(color: context.appTextSecondary),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: Text(t.tr('cancel', fallback: 'Cancelar'),
+            child: Text(t.tr('cancel', fallback: 'Cancel'),
                 style: TextStyle(color: context.appTextMuted)),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
-            child: Text(t.tr('leave', fallback: 'Sair'),
-                style: TextStyle(color: Colors.black)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.error,
+              foregroundColor: Theme.of(context).colorScheme.onError,
+            ),
+            child: Text(t.tr('leave', fallback: 'Leave')),
           ),
         ],
       ),
@@ -117,7 +121,7 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
                 content: Text(t.tr('left_group_success',
-                    fallback: 'Você saiu do grupo.'))),
+                    fallback: 'You left the group.'))),
           );
         }
       }
@@ -197,9 +201,13 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
     setState(() => _isLoadingRanks = true);
     try {
       final repo = ref.read(groupRepositoryProvider);
+      final settings = ref.read(settingsNotifierProvider);
       final result = await repo.fetchGroupRanksResult(
         widget.group.id,
         period: _selectedGroupRankPeriod,
+        countryId: settings.selectedCountry.id,
+        gmtOffset: StudyDayHelper.gmtOffsetFor(settings.selectedCountry),
+        resetHour: settings.dayResetHour,
       );
       if (!mounted) return;
       if (result.succeeded) {
@@ -228,7 +236,11 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
     if (!mounted || !ref.read(connectionControllerProvider).isOnline) return;
     try {
       final repo = ref.read(groupRepositoryProvider);
-      final result = await repo.fetchMembersResult(widget.group.id);
+      final settings = ref.read(settingsNotifierProvider);
+      final result = await repo.fetchMembersResult(
+        widget.group.id,
+        countryId: settings.selectedCountry.id,
+      );
       if (!mounted) return;
       if (result.succeeded) {
         setState(() {
@@ -303,7 +315,7 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(sent
-            ? '${t.tr("shake_sent_to", fallback: "Chacoalhada enviada para")} ${member.name}! 🔔'
+            ? '${t.tr("shake_sent_to", fallback: "Nudge sent to")} ${member.name}!'
             : t.tr('shake_failed', fallback: 'Could not send the nudge.')),
         backgroundColor: sent ? context.appPrimary : AppColors.error,
       ),
@@ -361,6 +373,23 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
         _loadGroupRanksSilently();
       }
     });
+    ref.listen<(int, double?, int)>(
+      settingsNotifierProvider.select(
+        (s) => (
+          s.selectedCountry.id,
+          s.selectedCountry.gmtOffset,
+          s.dayResetHour,
+        ),
+      ),
+      (previous, next) {
+        if (next != previous &&
+            mounted &&
+            ref.read(connectionControllerProvider).isOnline) {
+          _loadMembersSilently();
+          _loadGroupRanksSilently();
+        }
+      },
+    );
 
     final connStatus =
         ref.watch(connectionControllerProvider.select((s) => s.status));
@@ -403,7 +432,7 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
                 style: AppTextStyles.titleLarge
                     .copyWith(color: context.appTextPrimary)),
             Text(
-              '${studyingMembers.length} ${t.tr("studying_now", fallback: "studying now")} • ${t.tr("today_total", fallback: "Total Hoje")}: ${_formatMs(todayTotalMs)} • ${t.tr("goal", fallback: "Goal")}: ${widget.group.dailyGoalHours}h/${t.tr("day", fallback: "day")}',
+              '${studyingMembers.length} ${t.tr("studying_now", fallback: "studying now")} • ${t.tr("today_total", fallback: "Today Total")}: ${_formatMs(todayTotalMs)} • ${t.tr("goal", fallback: "Goal")}: ${widget.group.dailyGoalHours}h/${t.tr("day", fallback: "day")}',
               style: TextStyle(fontSize: 12, color: context.appTextSecondary),
             ),
           ],
@@ -412,13 +441,13 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
           if (isMember)
             IconButton(
               icon: const Icon(Icons.exit_to_app, color: AppColors.error),
-              tooltip: t.tr('leave_group', fallback: 'Sair do Grupo'),
+              tooltip: t.tr('leave_group', fallback: 'Leave Group'),
               onPressed: _leaveGroup,
             )
           else
             TextButton.icon(
               icon: Icon(Icons.group_add, color: context.appPrimary),
-              label: Text(t.tr('join', fallback: 'Entrar'),
+              label: Text(t.tr('join', fallback: 'Join'),
                   style: TextStyle(
                       color: context.appPrimary, fontWeight: FontWeight.bold)),
               onPressed: _joinGroup,
@@ -431,8 +460,8 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
           labelColor: context.appTextPrimary,
           unselectedLabelColor: palette.textSecondary,
           tabs: [
-            Tab(text: t.tr('studying_now', fallback: 'Estudando Agora')),
-            Tab(text: t.tr('group_ranking', fallback: 'Ranking do Grupo')),
+            Tab(text: t.tr('studying_now', fallback: 'Studying Now')),
+            Tab(text: t.tr('group_ranking', fallback: 'Group Ranking')),
           ],
         ),
       ),
@@ -460,75 +489,94 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
             return Column(
               children: [
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                  width: double.infinity,
+                  padding: EdgeInsets.symmetric(
+                    horizontal:
+                        MediaQuery.sizeOf(context).width < 520 ? 12 : 24,
+                    vertical: 12,
+                  ),
                   color: palette.surface,
-                  child: Row(
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      ChoiceChip(
-                        label: Text(t.tr('today', fallback: 'Hoje')),
-                        selected: _selectedGroupRankPeriod == 'day',
-                        selectedColor: palette.primary,
-                        backgroundColor: palette.card,
-                        labelStyle: TextStyle(
-                            color: _selectedGroupRankPeriod == 'day'
-                                ? Theme.of(context).colorScheme.onPrimary
-                                : context.appTextMuted),
-                        onSelected: (_) {
-                          setState(() => _selectedGroupRankPeriod = 'day');
-                          _loadGroupRanksSilently();
-                        },
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          ChoiceChip(
+                            label: Text(t.tr('today', fallback: 'Today')),
+                            selected: _selectedGroupRankPeriod == 'day',
+                            selectedColor: palette.primary,
+                            backgroundColor: palette.card,
+                            labelStyle: TextStyle(
+                                color: _selectedGroupRankPeriod == 'day'
+                                    ? Theme.of(context).colorScheme.onPrimary
+                                    : context.appTextMuted),
+                            onSelected: (_) {
+                              setState(() => _selectedGroupRankPeriod = 'day');
+                              _loadGroupRanksSilently();
+                            },
+                          ),
+                          ChoiceChip(
+                            label:
+                                Text(t.tr('this_week', fallback: 'This Week')),
+                            selected: _selectedGroupRankPeriod == 'week',
+                            selectedColor: palette.primary,
+                            backgroundColor: palette.card,
+                            labelStyle: TextStyle(
+                                color: _selectedGroupRankPeriod == 'week'
+                                    ? Theme.of(context).colorScheme.onPrimary
+                                    : context.appTextMuted),
+                            onSelected: (_) {
+                              setState(() => _selectedGroupRankPeriod = 'week');
+                              _loadGroupRanksSilently();
+                            },
+                          ),
+                          ChoiceChip(
+                            label: Text(
+                                t.tr('this_month', fallback: 'This Month')),
+                            selected: _selectedGroupRankPeriod == 'month',
+                            selectedColor: palette.primary,
+                            backgroundColor: palette.card,
+                            labelStyle: TextStyle(
+                                color: _selectedGroupRankPeriod == 'month'
+                                    ? Theme.of(context).colorScheme.onPrimary
+                                    : context.appTextMuted),
+                            onSelected: (_) {
+                              setState(
+                                  () => _selectedGroupRankPeriod = 'month');
+                              _loadGroupRanksSilently();
+                            },
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 8),
-                      ChoiceChip(
-                        label: Text(t.tr('this_week', fallback: 'Esta Semana')),
-                        selected: _selectedGroupRankPeriod == 'week',
-                        selectedColor: palette.primary,
-                        backgroundColor: palette.card,
-                        labelStyle: TextStyle(
-                            color: _selectedGroupRankPeriod == 'week'
-                                ? Theme.of(context).colorScheme.onPrimary
-                                : context.appTextMuted),
-                        onSelected: (_) {
-                          setState(() => _selectedGroupRankPeriod = 'week');
-                          _loadGroupRanksSilently();
-                        },
-                      ),
-                      const SizedBox(width: 8),
-                      ChoiceChip(
-                        label: Text(t.tr('this_month', fallback: 'Este Mês')),
-                        selected: _selectedGroupRankPeriod == 'month',
-                        selectedColor: palette.primary,
-                        backgroundColor: palette.card,
-                        labelStyle: TextStyle(
-                            color: _selectedGroupRankPeriod == 'month'
-                                ? Theme.of(context).colorScheme.onPrimary
-                                : context.appTextMuted),
-                        onSelected: (_) {
-                          setState(() => _selectedGroupRankPeriod = 'month');
-                          _loadGroupRanksSilently();
-                        },
-                      ),
-                      const Spacer(),
-                      Text(
-                        _selectedGroupRankPeriod == 'day'
-                            ? t.tr('today_total', fallback: 'Total Hoje')
-                            : _selectedGroupRankPeriod == 'week'
-                                ? t.tr('weekly_total',
-                                    fallback: 'Total Semanal')
-                                : t.tr('monthly_total',
-                                    fallback: 'Total Mensal'),
-                        style: TextStyle(
-                            color: context.appTextMuted, fontSize: 12),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        _formatMs(periodTotalMs),
-                        style: TextStyle(
-                          color: context.appPrimary,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 14,
-                        ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            _selectedGroupRankPeriod == 'day'
+                                ? t.tr('today_total', fallback: 'Today Total')
+                                : _selectedGroupRankPeriod == 'week'
+                                    ? t.tr('weekly_total',
+                                        fallback: 'Weekly Total')
+                                    : t.tr('monthly_total',
+                                        fallback: 'Monthly Total'),
+                            style: TextStyle(
+                                color: context.appTextMuted, fontSize: 12),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            _formatMs(periodTotalMs),
+                            style: TextStyle(
+                              color: context.appPrimary,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14,
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -545,7 +593,7 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
                               child: Text(
                                 t.tr('no_records',
                                     fallback:
-                                        'Nenhum registro encontrado para este período.'),
+                                        'No records found for this period.'),
                                 style: TextStyle(color: context.appTextMuted),
                               ),
                             )
@@ -680,7 +728,7 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
     if (_members.isEmpty) {
       return Center(
         child: Text(
-          t.tr('no_group_members', fallback: 'Nenhum membro no grupo ainda.'),
+          t.tr('no_group_members', fallback: 'No members in this group yet.'),
           style: TextStyle(color: context.appTextMuted),
         ),
       );
@@ -708,7 +756,7 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    '${t.tr("studying_now", fallback: "Estudando Agora")} (${studyingMembers.length})',
+                    '${t.tr("studying_now", fallback: "Studying Now")} (${studyingMembers.length})',
                     style: TextStyle(
                       color: context.appTextPrimary,
                       fontSize: 16,
@@ -751,7 +799,7 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    '${t.tr("resting_inactive", fallback: "Descansando / Inativos")} (${restingMembers.length})',
+                    '${t.tr("resting_inactive", fallback: "Resting / Inactive")} (${restingMembers.length})',
                     style: TextStyle(
                       color: context.appTextSecondary,
                       fontSize: 16,
@@ -882,9 +930,9 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
                 isPaused: isPaused,
                 sessionStartedAt: sessionStartedAt,
                 baseMs: member.studyMs,
-                activePrefix: t.tr("studying", fallback: "Estudando"),
+                activePrefix: t.tr("studying", fallback: "Studying"),
                 staticLabel:
-                    '${t.tr("studying", fallback: "Estudando")} (${_formatMs(member.studyMs)})',
+                    '${t.tr("studying", fallback: "Studying")} (${_formatMs(member.studyMs)})',
                 style: TextStyle(
                   fontSize: 12,
                   color: context.appPrimary,
@@ -893,7 +941,7 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
             else
               Text(
                 isPaused
-                    ? '${t.tr("paused", fallback: "Pausado")} (${_formatMs(member.studyMs)})'
+                    ? '${t.tr("paused", fallback: "Paused")} (${_formatMs(member.studyMs)})'
                     : '${t.tr("resting", fallback: "Resting")} (${_formatMs(member.studyMs)})',
                 style: TextStyle(
                   fontSize: 12,

@@ -77,6 +77,7 @@ class AuthRepository {
       await prefs.remove(AuthInterceptor.keyJwtToken);
       await prefs.remove(keyCachedUser);
       await prefs.remove(keyUserEquippedStudiconId);
+      await prefs.remove(SubjectRepository.keyCachedSubjects);
     } catch (_) {}
   }
 
@@ -868,19 +869,23 @@ class AuthRepository {
       }
     } catch (_) {}
 
+    var splashSucceeded = false;
     try {
       final splashData = await splashLogin().timeout(const Duration(seconds: 4));
       if (splashData != null) {
+        splashSucceeded = true;
         final groupsRaw = splashData['gs'] ?? splashData['groups'] ?? splashData['userGroups'];
         List<GroupModel>? groups;
         if (groupsRaw is List) {
           groups = groupsRaw
-              .whereType<Map<String, dynamic>>()
-              .map((g) => GroupModel.fromJson(g))
+              .whereType<Map>()
+              .map((g) => GroupModel.fromJson(Map<String, dynamic>.from(g)))
               .toList();
         }
 
-        final p = splashData['p'] is Map ? splashData['p'] as Map<String, dynamic> : null;
+        final p = splashData['p'] is Map
+            ? Map<String, dynamic>.from(splashData['p'] as Map)
+            : null;
         final serverSd = UserModel.extractStudiconId(p, splashData);
         final prefs = await SharedPreferences.getInstance();
         final userSavedSd = (user != null && user.id > 0)
@@ -917,6 +922,11 @@ class AuthRepository {
         await cacheUser(user);
       }
     } catch (_) {}
+
+    // Avoid a redundant second timeout when offline or splashLogin failed.
+    if (!splashSucceeded) {
+      return user;
+    }
 
     try {
       final response = await _apiClient.post(

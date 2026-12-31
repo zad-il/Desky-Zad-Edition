@@ -111,6 +111,7 @@ class SubjectRepository {
     String language = ApiConstants.defaultLanguage,
     String timezone = ApiConstants.defaultTimezone,
     int version = ApiConstants.defaultVersion,
+    Duration? gmtOffset,
   }) async {
     try {
       final response = await _apiClient.post(
@@ -306,7 +307,7 @@ class SubjectRepository {
       final rm = dl['rm'] ?? dl['rt'] ?? dl['rest'] ?? dl['restMs'] ?? dl['rest_ms'];
       if (rm is num) {
         final rmInt = rm.toInt();
-        todayRestMs = (rmInt > 0 && rmInt < 500000000) ? rmInt * 1000 : rmInt;
+        todayRestMs = rmInt > 0 ? rmInt : 0;
       }
     }
 

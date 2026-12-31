@@ -12,8 +12,15 @@ class _Repo extends GroupRepository {
   final member = GroupMemberModel.fromJson({'ud': 10, 'n': 'Colega', 'sm': 3600000, 'sd': 5});
 
   @override
-  Future<List<GroupMemberModel>> fetchGroupRanks(int groupId,
-          {String period = 'week', int countryId = 23, int categoryId = 0, DateTime? referenceDate}) async =>
+  Future<List<GroupMemberModel>> fetchGroupRanks(
+    int groupId, {
+    String period = 'week',
+    int countryId = 23,
+    int categoryId = 0,
+    DateTime? referenceDate,
+    Duration? gmtOffset,
+    int? resetHour,
+  }) async =>
       [GroupMemberModel.fromJson({'ud': 7, 'n': 'Top', 'sm': 9000000, 'sd': 5}), member];
 
   @override

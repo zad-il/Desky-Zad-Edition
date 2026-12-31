@@ -1075,6 +1075,7 @@ class AppTranslation {
     'account_delete_failed_retry': {'en': 'Failed to delete the account. Please try again.'},
     'signup_failed_retry': {'en': 'Sign-up failed.'},
     'sync_no_pending': {'en': 'No pending sessions.'},
+    'app_font': {'en': 'Font'},
   };
 
   String tr(String key, {List<String>? args, String? fallback}) {

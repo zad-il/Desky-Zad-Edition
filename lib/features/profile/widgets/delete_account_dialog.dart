@@ -55,7 +55,7 @@ class _DeleteAccountDialogState extends ConsumerState<DeleteAccountDialog> {
       } else {
         setState(() {
           _errorMessage = ref.read(authStateProvider).errorMessage ??
-              trMsg('account_delete_failed', fallback: 'Falha ao excluir a conta. Verifique sua conexão.');
+              trMsg('account_delete_failed', fallback: 'Failed to delete account. Check your connection.');
         });
       }
     }
@@ -68,17 +68,20 @@ class _DeleteAccountDialogState extends ConsumerState<DeleteAccountDialog> {
 
     return AlertDialog(
       backgroundColor: context.appCard,
+      insetPadding: const EdgeInsets.all(16),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       title: Row(
         children: [
           const Icon(Icons.warning_amber_rounded, color: AppColors.error, size: 28),
           const SizedBox(width: 10),
-          Text(
-            t.tr('delete_account_title', fallback: 'Excluir Conta'),
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
-              fontSize: 20,
+          Expanded(
+            child: Text(
+              t.tr('delete_account_title', fallback: 'Delete Account'),
+              style: TextStyle(
+                color: context.appTextPrimary,
+                fontWeight: FontWeight.bold,
+                fontSize: 20,
+              ),
             ),
           ),
         ],
@@ -91,24 +94,24 @@ class _DeleteAccountDialogState extends ConsumerState<DeleteAccountDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                t.tr('delete_account_warning_intro', fallback: 'Esta ação é permanente e irreversível. Ao excluir sua conta:'),
+                t.tr('delete_account_warning_intro', fallback: 'This action is permanent and irreversible. Deleting your account will:'),
                 style: TextStyle(color: context.appTextSecondary, fontSize: 14),
               ),
               const SizedBox(height: 16),
 
               _buildBullet(
                 icon: Icons.delete_forever_outlined,
-                text: t.tr('delete_account_warning_1', fallback: 'Todos os seus registros de estudo, matérias, metas e histórico de tempo serão permanentemente apagados.'),
+                text: t.tr('delete_account_warning_1', fallback: 'Permanently erase all study logs, subjects, goals, and time history.'),
               ),
               const SizedBox(height: 12),
               _buildBullet(
                 icon: Icons.group_off_outlined,
-                text: t.tr('delete_account_warning_2', fallback: 'Você será removido de todos os grupos de estudo, desafios e rankings comunitários.'),
+                text: t.tr('delete_account_warning_2', fallback: 'Remove you from all study groups, challenges, and community rankings.'),
               ),
               const SizedBox(height: 12),
               _buildBullet(
                 icon: Icons.person_off_outlined,
-                text: t.tr('delete_account_warning_3', fallback: 'Todos os avatares adquiridos, itens e conquistas serão perdidos sem reembolso.'),
+                text: t.tr('delete_account_warning_3', fallback: 'Delete all acquired avatars, items, and achievements without refund.'),
               ),
               const SizedBox(height: 20),
 
@@ -149,9 +152,9 @@ class _DeleteAccountDialogState extends ConsumerState<DeleteAccountDialog> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          t.tr('delete_account_consent', fallback: 'Compreendo as consequências e confirmo que desejo excluir minha conta de forma permanente.'),
-                          style: const TextStyle(
-                            color: Colors.white,
+                          t.tr('delete_account_consent', fallback: 'I understand the consequences and confirm I want to permanently delete my account.'),
+                          style: TextStyle(
+                            color: context.appTextPrimary,
                             fontSize: 13,
                             fontWeight: FontWeight.w500,
                           ),
@@ -165,7 +168,7 @@ class _DeleteAccountDialogState extends ConsumerState<DeleteAccountDialog> {
 
               // Confirmation Phrase Input
               Text(
-                '${t.tr("type_to_confirm", fallback: "Digite exatamente")} "$requiredPhrase" ${t.tr("to_confirm", fallback: "para confirmar:")}',
+                '${t.tr("type_to_confirm", fallback: "Type exactly")} "$requiredPhrase" ${t.tr("to_confirm", fallback: "to confirm:")}',
                 style: TextStyle(
                   color: context.appTextSecondary,
                   fontSize: 13,
@@ -175,7 +178,7 @@ class _DeleteAccountDialogState extends ConsumerState<DeleteAccountDialog> {
               const SizedBox(height: 8),
               TextField(
                 controller: _confirmationController,
-                style: const TextStyle(color: Colors.white),
+                style: TextStyle(color: context.appTextPrimary),
                 decoration: InputDecoration(
                   hintText: requiredPhrase,
                   hintStyle: TextStyle(color: context.appTextMuted),
@@ -200,7 +203,7 @@ class _DeleteAccountDialogState extends ConsumerState<DeleteAccountDialog> {
         TextButton(
           onPressed: _isLoading ? null : () => Navigator.of(context).pop(),
           child: Text(
-            t.tr('cancel', fallback: 'Cancelar'),
+            t.tr('cancel', fallback: 'Cancel'),
             style: TextStyle(color: context.appTextMuted),
           ),
         ),
@@ -208,21 +211,22 @@ class _DeleteAccountDialogState extends ConsumerState<DeleteAccountDialog> {
           onPressed: _canDelete(requiredPhrase) && !_isLoading ? _handleDeleteAccount : null,
           style: ElevatedButton.styleFrom(
             backgroundColor: AppColors.error,
+            foregroundColor: Theme.of(context).colorScheme.onError,
             disabledBackgroundColor: AppColors.error.withValues(alpha: 0.3),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           ),
           child: _isLoading
-              ? const SizedBox(
+              ? SizedBox(
                   width: 20,
                   height: 20,
                   child: CircularProgressIndicator(
-                    color: Colors.white,
+                    color: Theme.of(context).colorScheme.onError,
                     strokeWidth: 2,
                   ),
                 )
               : Text(
-                  t.tr('delete_account', fallback: 'Excluir Conta Definitivamente'),
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                  t.tr('delete_account', fallback: 'Permanently Delete Account'),
+                  style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
         ),
       ],

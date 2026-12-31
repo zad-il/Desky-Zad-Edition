@@ -111,12 +111,14 @@ class ProfileScreen extends ConsumerWidget {
       backgroundColor: activeTheme.background,
       appBar: AppBar(
         title: Text(
-            '${t.tr('profile', fallback: 'Perfil')} & ${t.tr('settings', fallback: 'Configurações')}',
+            '${t.tr('profile', fallback: 'Profile')} & ${t.tr('settings', fallback: 'Settings')}',
             style: AppTextStyles.titleLarge
                 .copyWith(color: context.appTextPrimary)),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(32),
+        padding: EdgeInsets.all(
+          MediaQuery.sizeOf(context).width < 520 ? 16 : 32,
+        ),
         child: Column(
           children: [
             Container(
@@ -125,32 +127,41 @@ class ProfileScreen extends ConsumerWidget {
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: activeTheme.border),
               ),
-              padding: const EdgeInsets.all(24),
+              padding: EdgeInsets.all(
+                MediaQuery.sizeOf(context).width < 520 ? 16 : 24,
+              ),
               child: Row(
                 children: [
                   StudiconAvatar(
                     studiconId: user?.studiconId ?? -1,
-                    size: 80,
+                    customAvatarUrl: user?.profilePhotoUrl,
+                    size: MediaQuery.sizeOf(context).width < 520 ? 64 : 80,
                   ),
-                  const SizedBox(width: 24),
+                  SizedBox(
+                    width: MediaQuery.sizeOf(context).width < 520 ? 14 : 24,
+                  ),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
                           children: [
-                            Text(
-                              user?.name ?? 'Estudante YPT',
-                              style: TextStyle(
-                                color: context.appTextPrimary,
-                                fontSize: 22,
-                                fontWeight: FontWeight.w800,
+                            Flexible(
+                              child: Text(
+                                user?.name ?? 'YPT Student',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: context.appTextPrimary,
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w800,
+                                ),
                               ),
                             ),
                             IconButton(
                               icon: Icon(Icons.edit,
                                   size: 18, color: context.appPrimary),
-                              tooltip: t.tr('edit', fallback: 'Editar Apelido'),
+                              tooltip: t.tr('edit', fallback: 'Edit Nickname'),
                               onPressed: () => _showEditNicknameDialog(
                                 context,
                                 ref,
@@ -167,7 +178,7 @@ class ProfileScreen extends ConsumerWidget {
                                 user?.statusMessage.isNotEmpty == true
                                     ? '"${user!.statusMessage}"'
                                     : t.tr('no_status_msg',
-                                        fallback: 'Sem mensagem de status'),
+                                        fallback: 'No status message'),
                                 style: TextStyle(
                                   color: context.appTextSecondary,
                                   fontSize: 13,
@@ -179,7 +190,7 @@ class ProfileScreen extends ConsumerWidget {
                               icon: Icon(Icons.mode_comment_outlined,
                                   size: 16, color: context.appTextMuted),
                               tooltip: t.tr('edit',
-                                  fallback: 'Editar Mensagem de Status'),
+                                  fallback: 'Edit Status Message'),
                               onPressed: () => _showEditStatusMsgDialog(
                                 context,
                                 ref,
@@ -190,14 +201,19 @@ class ProfileScreen extends ConsumerWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          user?.email ?? 'contato@tgclab.com',
+                          user?.email ?? 'contact@tgclab.com',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: context.appTextMuted,
                             fontSize: 13,
                           ),
                         ),
                         const SizedBox(height: 8),
-                        Row(
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             Container(
                               padding: const EdgeInsets.symmetric(
@@ -216,7 +232,6 @@ class ProfileScreen extends ConsumerWidget {
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 8),
                             ActionChip(
                               backgroundColor: context.appSurface,
                               side: BorderSide(color: context.appBorder),
@@ -225,7 +240,9 @@ class ProfileScreen extends ConsumerWidget {
                               label: Text(
                                 user?.categoryName.isNotEmpty == true
                                     ? user!.categoryName
-                                    : t.tr('graduation', fallback: 'Graduação'),
+                                    : t.tr('graduation', fallback: 'Undergraduate'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                     color: context.appTextPrimary,
                                     fontSize: 12),
@@ -249,24 +266,33 @@ class ProfileScreen extends ConsumerWidget {
                                           .countryCategories;
                                       return AlertDialog(
                                         backgroundColor: context.appCard,
+                                        insetPadding: const EdgeInsets.all(16),
                                         title: Text(
                                           t.tr('category',
                                               fallback:
-                                                  'Selecionar Categoria / Objetivo'),
+                                                  'Select Category / Goal'),
                                           style: TextStyle(
                                               color: context.appTextPrimary,
                                               fontSize: 18,
                                               fontWeight: FontWeight.bold),
                                         ),
                                         content: SizedBox(
-                                          width: 420,
-                                          height: 480,
+                                          width: (MediaQuery.sizeOf(context)
+                                                      .width -
+                                                  48)
+                                              .clamp(260.0, 420.0)
+                                              .toDouble(),
+                                          height: (MediaQuery.sizeOf(context)
+                                                      .height -
+                                                  190)
+                                              .clamp(180.0, 480.0)
+                                              .toDouble(),
                                           child: cats.isEmpty
                                               ? Center(
                                                   child: Text(
                                                     t.tr('loading_categories',
                                                         fallback:
-                                                            'Carregando categorias da região...'),
+                                                            'Loading region categories...'),
                                                     style: TextStyle(
                                                         color: context
                                                             .appTextMuted),
@@ -332,8 +358,8 @@ class ProfileScreen extends ConsumerWidget {
                                                               color: isSelected
                                                                   ? context
                                                                       .appPrimary
-                                                                  : Colors
-                                                                      .white,
+                                                                  : context
+                                                                      .appTextPrimary,
                                                               fontSize: 14,
                                                               fontWeight: isSelected
                                                                   ? FontWeight
@@ -449,7 +475,7 @@ class ProfileScreen extends ConsumerWidget {
                         const SizedBox(height: 4),
                         Text(
                             t.tr('today_total_study_time',
-                                fallback: 'Estudados Hoje'),
+                                fallback: 'Studied Today'),
                             style: TextStyle(
                                 color: context.appTextMuted, fontSize: 12)),
                       ],
@@ -486,7 +512,7 @@ class ProfileScreen extends ConsumerWidget {
                           },
                         ),
                         const SizedBox(height: 4),
-                        Text(t.tr('subjects', fallback: 'Matérias'),
+                        Text(t.tr('subjects', fallback: 'Subjects'),
                             style: TextStyle(
                                 color: context.appTextMuted, fontSize: 12)),
                       ],
@@ -515,7 +541,7 @@ class ProfileScreen extends ConsumerWidget {
                               fontWeight: FontWeight.bold),
                         ),
                         const SizedBox(height: 4),
-                        Text(t.tr('my_groups', fallback: 'Meus Grupos'),
+                        Text(t.tr('my_groups', fallback: 'My Groups'),
                             style: TextStyle(
                                 color: context.appTextMuted, fontSize: 12)),
                       ],
@@ -530,7 +556,7 @@ class ProfileScreen extends ConsumerWidget {
             Align(
               alignment: Alignment.centerLeft,
               child: Text(
-                  '${t.tr('settings', fallback: 'Configurações')} & ${t.tr('device', fallback: 'Dispositivo')}',
+                  '${t.tr('settings', fallback: 'Settings')} & ${t.tr('device', fallback: 'Device')}',
                   style: AppTextStyles.titleMedium
                       .copyWith(color: context.appTextPrimary)),
             ),
@@ -551,7 +577,7 @@ class ProfileScreen extends ConsumerWidget {
                   children: [
                     ListTile(
                       leading: Icon(Icons.public, color: context.appPrimary),
-                      title: Text(t.tr('region', fallback: 'Região / País'),
+                      title: Text(t.tr('region', fallback: 'Region / Country'),
                           style: TextStyle(color: context.appTextPrimary)),
                       subtitle: Text(
                         '${country.formattedName} (${country.code})',
@@ -566,7 +592,7 @@ class ProfileScreen extends ConsumerWidget {
                       leading:
                           Icon(Icons.access_time, color: context.appPrimary),
                       title: Text(
-                          t.tr('timezone', fallback: 'Fuso Horário da Região'),
+                          t.tr('timezone', fallback: 'Region Timezone'),
                           style: TextStyle(color: context.appTextPrimary)),
                       subtitle: Text(
                         '${country.timezone} (${country.gmtDisplay})',
@@ -577,7 +603,7 @@ class ProfileScreen extends ConsumerWidget {
                     ListTile(
                       leading:
                           Icon(_getPlatformIcon(), color: context.appPrimary),
-                      title: Text(t.tr('platform', fallback: 'Plataforma'),
+                      title: Text(t.tr('platform', fallback: 'Platform'),
                           style: TextStyle(color: context.appTextPrimary)),
                       subtitle: Text(_getPlatformDisplay(),
                           style: TextStyle(color: context.appTextSecondary)),
@@ -587,7 +613,7 @@ class ProfileScreen extends ConsumerWidget {
                       leading:
                           Icon(Icons.info_outline, color: context.appPrimary),
                       title: Text(
-                          t.tr('version', fallback: 'Versão do Cliente API'),
+                          t.tr('version', fallback: 'Client Version'),
                           style: TextStyle(color: context.appTextPrimary)),
                       subtitle: Text('v${AppConstants.appVersion} (API v8.1.0)',
                           style: TextStyle(color: context.appTextSecondary)),
@@ -603,7 +629,7 @@ class ProfileScreen extends ConsumerWidget {
               alignment: Alignment.centerLeft,
               child: Text(
                 t.tr('study_preferences',
-                    fallback: 'Preferências de Estudo & Rotina'),
+                    fallback: 'Study & Routine Preferences'),
                 style: AppTextStyles.titleMedium
                     .copyWith(color: context.appTextPrimary),
               ),
@@ -623,7 +649,7 @@ class ProfileScreen extends ConsumerWidget {
                     leading:
                         Icon(Icons.palette_outlined, color: context.appPrimary),
                     title: Text(
-                        t.tr('theme_appearance', fallback: 'Aparência & Tema'),
+                        t.tr('theme_appearance', fallback: 'Appearance & Theme'),
                         style: TextStyle(color: context.appTextPrimary)),
                     subtitle: Text(
                       t.tr(activeTheme.nameKey, fallback: activeTheme.id),
@@ -684,26 +710,42 @@ class ProfileScreen extends ConsumerWidget {
                             style: TextStyle(
                                 color: context.appTextSecondary, fontSize: 12),
                           ),
-                          trailing: DropdownButton<int>(
-                            value: dayResetHour,
-                            dropdownColor: context.appSurface,
-                            style: TextStyle(
-                                color: context.appTextPrimary, fontSize: 14),
-                            underline: const SizedBox(),
-                            items: List.generate(7, (i) => i).map((h) {
-                              final label =
-                                  '${h.toString().padLeft(2, '0')}:00 AM';
-                              return DropdownMenuItem<int>(
-                                value: h,
-                                child: Text(label),
-                              );
-                            }).toList(),
-                            onChanged: (val) {
-                              if (val != null) {
-                                settingsNotifier.setDayResetHour(val);
-                              }
-                            },
-                          ),
+                          trailing: () {
+                            final hours = <int>{
+                              for (var i = 0; i < 12; i++) i,
+                              if (dayResetHour >= 0 && dayResetHour <= 23)
+                                dayResetHour,
+                            }.toList()
+                              ..sort();
+                            final safeValue = hours.contains(dayResetHour)
+                                ? dayResetHour
+                                : hours.first;
+                            return DropdownButton<int>(
+                              key: const ValueKey('day-reset-hour-dropdown'),
+                              value: safeValue,
+                              dropdownColor: context.appSurface,
+                              style: TextStyle(
+                                  color: context.appTextPrimary, fontSize: 14),
+                              underline: const SizedBox(),
+                              items: hours.map((h) {
+                                final hour12 = h == 0
+                                    ? 12
+                                    : (h > 12 ? h - 12 : h);
+                                final suffix = h < 12 ? 'AM' : 'PM';
+                                final label =
+                                    '${hour12.toString().padLeft(2, '0')}:00 $suffix';
+                                return DropdownMenuItem<int>(
+                                  value: h,
+                                  child: Text(label),
+                                );
+                              }).toList(),
+                              onChanged: (val) {
+                                if (val != null) {
+                                  settingsNotifier.setDayResetHour(val);
+                                }
+                              },
+                            );
+                          }(),
                         ),
                         Divider(color: context.appBorder, height: 1),
                         SwitchListTile(
@@ -736,7 +778,7 @@ class ProfileScreen extends ConsumerWidget {
             Align(
               alignment: Alignment.centerLeft,
               child: Text(
-                t.tr('account_security', fallback: 'Segurança da Conta'),
+                t.tr('account_security', fallback: 'Account Security'),
                 style: AppTextStyles.titleMedium
                     .copyWith(color: context.appTextPrimary),
               ),
@@ -761,7 +803,7 @@ class ProfileScreen extends ConsumerWidget {
                         style: TextStyle(color: context.appTextPrimary)),
                     subtitle: Text(
                       t.tr('change_password_subtitle',
-                          fallback: 'Atualizar sua credencial de acesso'),
+                          fallback: 'Update your sign-in password'),
                       style: TextStyle(
                           color: context.appTextSecondary, fontSize: 12),
                     ),
@@ -778,7 +820,7 @@ class ProfileScreen extends ConsumerWidget {
             Align(
               alignment: Alignment.centerLeft,
               child: Text(
-                t.tr('danger_zone', fallback: 'Zona de Perigo'),
+                t.tr('danger_zone', fallback: 'Danger Zone'),
                 style: TextStyle(
                   color: errorTextColor,
                   fontSize: 16,
@@ -819,7 +861,7 @@ class ProfileScreen extends ConsumerWidget {
                     leading:
                         const Icon(Icons.delete_forever, color: AppColors.error),
                     title: Text(
-                      t.tr('delete_account', fallback: 'Excluir Minha Conta'),
+                      t.tr('delete_account', fallback: 'Delete My Account'),
                       style: TextStyle(
                         color: errorTextColor,
                         fontWeight: FontWeight.w600,
@@ -828,7 +870,7 @@ class ProfileScreen extends ConsumerWidget {
                     subtitle: Text(
                       t.tr('delete_account_desc',
                           fallback:
-                              'Apagar permanentemente seus dados, histórico e desvincular grupos'),
+                              'Permanently delete your data, history, and leave all groups'),
                       style: TextStyle(
                           color: context.appTextSecondary, fontSize: 12),
                     ),

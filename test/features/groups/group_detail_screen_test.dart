@@ -32,6 +32,8 @@ class FakeGroupDetailRepository extends GroupRepository {
     int countryId = 23,
     int categoryId = 0,
     DateTime? referenceDate,
+    Duration? gmtOffset,
+    int? resetHour,
   }) async =>
       (items: mockMembers, succeeded: true, isAuthError: false);
 }

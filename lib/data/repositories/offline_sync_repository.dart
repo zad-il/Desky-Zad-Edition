@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../core/utils/study_day_helper.dart';
 import '../models/offline_session_model.dart';
 import 'timer_repository.dart';
 
@@ -127,8 +128,17 @@ class OfflineSyncRepository {
     await prefs.setStringList(_storageKey, stringList);
   }
 
-  Future<List<OfflineSessionModel>> getPendingSessions() {
-    return _withStorageLock(_readPendingUnlocked);
+  static bool _matchesOwner(OfflineSessionModel session, int? userId) {
+    if (userId == null) return true;
+    return session.ownerUserId == null || session.ownerUserId == userId;
+  }
+
+  Future<List<OfflineSessionModel>> getPendingSessions({int? userId}) {
+    return _withStorageLock(() async {
+      final all = await _readPendingUnlocked();
+      if (userId == null) return all;
+      return all.where((s) => _matchesOwner(s, userId)).toList();
+    });
   }
 
   Future<void> enqueueSession({
@@ -139,6 +149,7 @@ class OfflineSyncRepository {
     required int studyMs,
     bool serverStarted = false,
     String? studyDate,
+    int? ownerUserId,
   }) {
     return _withStorageLock(() async {
       final currentList = await _readPendingUnlocked();
@@ -152,6 +163,7 @@ class OfflineSyncRepository {
         createdAt: DateTime.now(),
         serverStarted: serverStarted,
         studyDate: studyDate ?? formatStudyDateNoPad(startAt),
+        ownerUserId: ownerUserId,
       );
       await _writePendingUnlocked([...currentList, newSession]);
     });
@@ -167,10 +179,12 @@ class OfflineSyncRepository {
 
   Future<void> discardSession(String id) => removeSession(id);
 
-  Future<void> discardAllNeedsAttention() {
+  Future<void> discardAllNeedsAttention({int? userId}) {
     return _withStorageLock(() async {
       final currentList = await _readPendingUnlocked();
-      final updated = currentList.where((s) => !s.needsAttention).toList();
+      final updated = currentList
+          .where((s) => !(s.needsAttention && _matchesOwner(s, userId)))
+          .toList();
       await _writePendingUnlocked(updated);
     });
   }
@@ -190,7 +204,11 @@ class OfflineSyncRepository {
       if (sb != session.subjectTitle) continue;
       final rawSt = entry['st'];
       if (rawSt is! String || rawSt.trim().isEmpty) continue;
-      final parsed = DateTime.tryParse(rawSt.trim());
+      // Treat naive timestamps without an explicit zone as UTC.
+      final parsed = StudyDayHelper.parseInstant(
+        rawSt,
+        gmtOffset: Duration.zero,
+      );
       if (parsed == null) continue;
       if ((parsed.toUtc().millisecondsSinceEpoch - targetMs).abs() <= 10000) {
         return true;
@@ -240,9 +258,13 @@ class OfflineSyncRepository {
     );
   }
 
-  Future<SyncResult> syncAllPending({bool includeNeedsAttention = false}) {
+  Future<SyncResult> syncAllPending({
+    bool includeNeedsAttention = false,
+    int? userId,
+  }) {
     return _withSyncLock(() async {
-      final pending = await _withStorageLock(_readPendingUnlocked);
+      final allPending = await _withStorageLock(_readPendingUnlocked);
+      final pending = allPending.where((s) => _matchesOwner(s, userId)).toList();
       if (pending.isEmpty) {
         return const SyncResult(totalSynced: 0, totalFailed: 0, remaining: 0);
       }
@@ -338,8 +360,9 @@ class OfflineSyncRepository {
           merged.add(updatedById[item.id] ?? item);
         }
         await _writePendingUnlocked(merged);
-        final attention = merged.where((s) => s.needsAttention).length;
-        return (remaining: merged.length, attention: attention);
+        final visible = merged.where((s) => _matchesOwner(s, userId));
+        final attention = visible.where((s) => s.needsAttention).length;
+        return (remaining: visible.length, attention: attention);
       });
 
       return SyncResult(

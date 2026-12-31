@@ -50,6 +50,7 @@ class _FakeSubjectRepository extends SubjectRepository {
     String language = 'pt',
     String timezone = 'UTC',
     int version = 1,
+    Duration? gmtOffset,
   }) async {
     return const SubjectFetchResult(
       subjects: [SubjectModel(id: 1, title: 'Matemática', colorInt: 4292557552)],

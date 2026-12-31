@@ -66,6 +66,7 @@ class MockSubjectRepository extends SubjectRepository {
     String? language,
     String? timezone,
     int? version,
+    Duration? gmtOffset,
   }) async {
     return const SubjectFetchResult(
       subjects: [
@@ -89,6 +90,7 @@ class MockOfflineSyncRepository extends Fake implements OfflineSyncRepository {
     required int studyMs,
     bool serverStarted = false,
     String? studyDate,
+    int? ownerUserId,
   }) async {
     enqueued = true;
     enqueuedStudyMs = studyMs;

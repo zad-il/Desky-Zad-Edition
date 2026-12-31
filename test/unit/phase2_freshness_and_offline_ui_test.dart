@@ -94,6 +94,8 @@ class _FlakyGroupRepository extends GroupRepository {
     int countryId = 23,
     int categoryId = 0,
     DateTime? referenceDate,
+    Duration? gmtOffset,
+    int? resetHour,
   }) async {
     rankCalls++;
     if (fail) {
@@ -162,6 +164,7 @@ class _CountingSubjectRepository extends SubjectRepository {
     String language = 'en',
     String timezone = 'UTC',
     int version = 810041,
+    Duration? gmtOffset,
   }) async {
     fetchCalls++;
     return SubjectFetchResult(

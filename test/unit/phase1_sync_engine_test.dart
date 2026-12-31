@@ -73,6 +73,7 @@ class _FlakySubjectRepo extends SubjectRepository {
     String language = 'en',
     String timezone = 'UTC',
     int version = 1,
+    Duration? gmtOffset,
   }) async {
     if (offline) {
       return const SubjectFetchResult(

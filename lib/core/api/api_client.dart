@@ -65,7 +65,7 @@ class ApiClient {
             final status = response.statusCode ?? 0;
             if (status >= 500) {
               _onOffline?.call('HTTP $status');
-            } else if (status >= 200 && status < 300) {
+            } else if (status >= 200 && status < 300 && response.data is Map) {
               _onOnline?.call();
             }
             handler.next(response);

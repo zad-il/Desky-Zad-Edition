@@ -55,13 +55,13 @@ class StudyCalendar extends ConsumerWidget {
     final heatmapL4Foreground = Theme.of(context).colorScheme.onPrimary;
 
     final dayLabels = [
-      t.tr('mon', fallback: 'Seg'),
-      t.tr('tue', fallback: 'Ter'),
-      t.tr('wed', fallback: 'Qua'),
-      t.tr('thu', fallback: 'Qui'),
-      t.tr('fri', fallback: 'Sex'),
-      t.tr('sat', fallback: 'Sáb'),
-      t.tr('sun', fallback: 'Dom'),
+      t.tr('mon', fallback: 'Mon'),
+      t.tr('tue', fallback: 'Tue'),
+      t.tr('wed', fallback: 'Wed'),
+      t.tr('thu', fallback: 'Thu'),
+      t.tr('fri', fallback: 'Fri'),
+      t.tr('sat', fallback: 'Sat'),
+      t.tr('sun', fallback: 'Sun'),
     ];
 
     final monthHeader = () {
@@ -94,7 +94,7 @@ class StudyCalendar extends ConsumerWidget {
           children: [
             Expanded(
               child: Text(
-                '${t.tr("presence_calendar", fallback: "Calendário de Presença")} — $monthHeader',
+                '${t.tr("presence_calendar", fallback: "Attendance Calendar")} — $monthHeader',
                 style: TextStyle(
                   color: context.appTextPrimary,
                   fontWeight: FontWeight.bold,
@@ -104,7 +104,7 @@ class StudyCalendar extends ConsumerWidget {
             ),
             IconButton(
               onPressed: () => onMonthChanged(DateTime(shown.year, shown.month - 1)),
-              tooltip: t.tr('back', fallback: 'Mês anterior'),
+              tooltip: t.tr('back', fallback: 'Previous month'),
               icon: Icon(Icons.chevron_left, color: context.appTextPrimary),
             ),
             IconButton(
@@ -163,11 +163,11 @@ class StudyCalendar extends ConsumerWidget {
                   context: context,
                   builder: (context) => AlertDialog(
                     backgroundColor: context.appCard,
-                    title: Text('${t.tr("studies_on", fallback: "Estudos em")} $dateStr', style: TextStyle(color: context.appTextPrimary)),
+                    title: Text('${t.tr("studies_on", fallback: "Studies on")} $dateStr', style: TextStyle(color: context.appTextPrimary)),
                     content: Text(
                       studyMs > 0
-                          ? '${t.tr("total_time_studied", fallback: "Tempo total estudado")}: ${_formatMs(studyMs)}'
-                          : t.tr('no_study_on_day', fallback: 'Nenhum estudo registrado neste dia.'),
+                          ? '${t.tr("total_time_studied", fallback: "Total time studied")}: ${_formatMs(studyMs)}'
+                          : t.tr('no_study_on_day', fallback: 'No study recorded on this day.'),
                       style: TextStyle(color: context.appTextSecondary),
                     ),
                     actions: [

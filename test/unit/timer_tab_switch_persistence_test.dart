@@ -40,6 +40,7 @@ class MockSubjectRepository extends SubjectRepository {
     String language = 'pt',
     String timezone = 'UTC',
     int version = 1,
+    Duration? gmtOffset,
   }) async {
     return const SubjectFetchResult(
       subjects: [

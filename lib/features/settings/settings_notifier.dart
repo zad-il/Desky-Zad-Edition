@@ -29,7 +29,12 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
   bool _appFontTouched = false;
 
   SettingsNotifier(this._repository)
-      : super(SettingsState(appFont: _repository.getInitialAppFont())) {
+      : super(SettingsState(
+          selectedCountry: _repository.getInitialCountry(),
+          dayResetHour: _repository.getInitialDayResetHour(),
+          showRestTime: _repository.getInitialShowRestTime(),
+          appFont: _repository.getInitialAppFont(),
+        )) {
     init();
   }
 
@@ -37,6 +42,7 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
     try {
       final country = await _repository.getSavedCountry();
       final manualResetHour = await _repository.getDayResetHour();
+      final manualOverride = await _repository.getDayResetHourManualOverride();
       final showRestTime = await _repository.getShowRestTime();
       final appFont = await _repository.getAppFont();
 
@@ -46,7 +52,10 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
         selectedCountry: resolvedCountry,
         dayResetHour: _dayResetTouched
             ? state.dayResetHour
-            : StudyDayHelper.resetHourFor(resolvedCountry, manualResetHour),
+            : (manualOverride
+                ? manualResetHour
+                : StudyDayHelper.resetHourFor(
+                    resolvedCountry, manualResetHour)),
         showRestTime: _showRestTouched ? state.showRestTime : showRestTime,
         appFont: _appFontTouched ? state.appFont : appFont,
         countryCategories: SettingsRepository.defaultFallbackCategories,
@@ -137,6 +146,7 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
   Future<void> selectCountry(CountryModel country) async {
     _countryTouched = true;
     final manualResetHour = await _repository.getDayResetHour();
+    await _repository.saveDayResetHourManualOverride(false);
     await _repository.saveCountry(country);
     if (!mounted) return;
     state = state.copyWith(
@@ -150,6 +160,7 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
     _dayResetTouched = true;
     state = state.copyWith(dayResetHour: hour);
     await _repository.saveDayResetHour(hour);
+    await _repository.saveDayResetHourManualOverride(true);
   }
 
   Future<void> toggleShowRestTime(bool value) async {

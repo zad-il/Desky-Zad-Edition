@@ -202,8 +202,8 @@ class _SubjectManagementDialogState
     bool isSubmitting = false;
     showDialog(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
           backgroundColor: context.appCard,
           insetPadding:
               const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
@@ -253,7 +253,7 @@ class _SubjectManagementDialogState
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context),
+              onPressed: isSubmitting ? null : () => Navigator.pop(dialogContext),
               child: Text(t.tr('cancel', fallback: 'Cancel'),
                   style: TextStyle(color: context.appTextMuted)),
             ),
@@ -261,7 +261,7 @@ class _SubjectManagementDialogState
               onPressed: isSubmitting
                   ? null
                   : () async {
-                      final navigator = Navigator.of(context);
+                      final navigator = Navigator.of(dialogContext);
                       final title = _titleController.text.trim();
                       if (title.isEmpty) {
                         setDialogState(() => errorText = t.tr(
@@ -289,6 +289,7 @@ class _SubjectManagementDialogState
                         setState(
                             () => _localSubjects = [..._localSubjects, created]);
                       }
+                      if (!dialogContext.mounted) return;
                       navigator.pop();
                     },
               style: ElevatedButton.styleFrom(
@@ -311,11 +312,12 @@ class _SubjectManagementDialogState
     _titleController.text = subject.title;
     int editColorInt = subject.colorInt;
     final initialCustomColor = subject.colorInt;
+    String? errorText;
 
     showDialog(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
           backgroundColor: context.appCard,
           insetPadding:
               const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
@@ -337,6 +339,7 @@ class _SubjectManagementDialogState
                       labelText:
                           t.tr('subject_title', fallback: 'Subject Name'),
                       labelStyle: TextStyle(color: context.appTextSecondary),
+                      errorText: errorText,
                       filled: true,
                       fillColor: context.appSurface,
                       border: OutlineInputBorder(
@@ -365,24 +368,40 @@ class _SubjectManagementDialogState
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context),
+              onPressed: () => Navigator.pop(dialogContext),
               child: Text(t.tr('cancel', fallback: 'Cancel'),
                   style: TextStyle(color: context.appTextMuted)),
             ),
             ElevatedButton(
               onPressed: () {
                 final newTitle = _titleController.text.trim();
-                if (newTitle.isNotEmpty) {
-                  final updated =
-                      subject.copyWith(title: newTitle, colorInt: editColorInt);
-                  setState(() {
-                    _localSubjects = _localSubjects
-                        .map((s) => s.id == subject.id ? updated : s)
-                        .toList();
-                  });
-                  widget.onUpdateSubject(updated);
-                  Navigator.pop(context);
+                if (newTitle.isEmpty) {
+                  setDialogState(() => errorText = t.tr(
+                      'subject_add_dialog_error_short',
+                      fallback: 'Must be at least 1 character.'));
+                  return;
                 }
+                final normalized = newTitle.toLowerCase();
+                final isDuplicate = _localSubjects.any(
+                  (s) =>
+                      s.id != subject.id &&
+                      s.title.trim().toLowerCase() == normalized,
+                );
+                if (isDuplicate) {
+                  setDialogState(() => errorText = t.tr(
+                      'subject_add_dialog_error_duplicate',
+                      fallback: 'This subject already exists.'));
+                  return;
+                }
+                final updated =
+                    subject.copyWith(title: newTitle, colorInt: editColorInt);
+                setState(() {
+                  _localSubjects = _localSubjects
+                      .map((s) => s.id == subject.id ? updated : s)
+                      .toList();
+                });
+                widget.onUpdateSubject(updated);
+                Navigator.pop(dialogContext);
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: context.appPrimary,

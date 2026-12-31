@@ -64,6 +64,7 @@ class _NoopSubjectRepository extends SubjectRepository {
     String language = 'en',
     String timezone = 'UTC',
     int version = 1,
+    Duration? gmtOffset,
   }) async =>
       const SubjectFetchResult(subjects: [], todayTotalMs: 0);
 

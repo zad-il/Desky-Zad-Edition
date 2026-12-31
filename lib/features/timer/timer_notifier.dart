@@ -143,6 +143,7 @@ class TimerNotifier extends StateNotifier<TimerState> {
   String _language;
   String _timezone;
   Duration _gmtOffset;
+  int? _ownerUserId;
 
   /// Completes once the persisted session (if any) has been restored and the
   /// first server reconciliation finished.
@@ -156,6 +157,7 @@ class TimerNotifier extends StateNotifier<TimerState> {
     VoidCallback? onSessionEnqueued,
     Duration syncStopTimeout = const Duration(seconds: 12),
     int userStudiconId = -1,
+    int? ownerUserId,
     int dayResetHour = 5,
     String? initialSubjectTitle,
     String language = 'en',
@@ -167,6 +169,7 @@ class TimerNotifier extends StateNotifier<TimerState> {
         _sessionStore = sessionStore ?? TimerSessionStore(),
         _onSessionEnqueued = onSessionEnqueued,
         _syncStopTimeout = syncStopTimeout,
+        _ownerUserId = ownerUserId,
         _dayResetHour = dayResetHour,
         _language = language,
         _timezone = timezone,
@@ -201,7 +204,7 @@ class TimerNotifier extends StateNotifier<TimerState> {
     final repo = _offlineSyncRepository;
     if (repo == null) return (totalMs: 0, bySubject: const <int, int>{});
     try {
-      final pending = await repo.getPendingSessions();
+      final pending = await repo.getPendingSessions(userId: _ownerUserId);
       int total = 0;
       final bySubject = <int, int>{};
       for (final s in pending) {
@@ -523,11 +526,40 @@ class TimerNotifier extends StateNotifier<TimerState> {
     _pendingTodayMs = 0;
     _pendingBySubject = {};
     _baseSubjects = const [];
+    _ownerUserId = null;
     _sessionStore.clear();
     state = TimerState(
       studiconId: -1,
       lastStudyDate: _studyDateYmd(),
     );
+  }
+
+  /// Resets in-memory state when a user signs in or switches accounts and
+  /// immediately refreshes that account's subjects and active server session.
+  Future<void> handleAccountChanged({
+    required int userId,
+    int studiconId = -1,
+  }) async {
+    _ticker?.cancel();
+    _cancelReconcileTimer();
+    _accumulatedSessionMs = 0;
+    _accumulatedRestMs = 0;
+    _serverConfirmedSession = false;
+    _hasLoadedServerOnce = false;
+    _serverTodayTotalMs = 0;
+    _serverTodayRestMs = 0;
+    _pendingTodayMs = 0;
+    _pendingBySubject = {};
+    _baseSubjects = const [];
+    _ownerUserId = userId;
+    await _sessionStore.clear();
+    if (!mounted) return;
+    state = TimerState(
+      studiconId: studiconId,
+      lastStudyDate: _studyDateYmd(),
+    );
+    await loadSubjects();
+    await reconcileWithServer();
   }
 
   void setDayResetHour(int hour) {
@@ -567,6 +599,7 @@ class TimerNotifier extends StateNotifier<TimerState> {
       final result = await _subjectRepository.fetchSubjectsData(
         language: _language,
         timezone: _timezone,
+        gmtOffset: _gmtOffset,
       );
       if (!mounted) return;
 
@@ -799,6 +832,7 @@ class TimerNotifier extends StateNotifier<TimerState> {
       studyMs: capture.studyMs,
       serverStarted: serverStarted,
       studyDate: studyDateNoPad,
+      ownerUserId: _ownerUserId,
     );
 
     if (studyDateNoPad == _studyDateNoPad()) {
@@ -1042,6 +1076,9 @@ class TimerNotifier extends StateNotifier<TimerState> {
     );
 
     try {
+      await _subjectRepository.cacheSubjects(
+        _baseSubjects.isNotEmpty ? _baseSubjects : updatedList,
+      );
       await _subjectRepository.deleteSubject(subjectId);
     } catch (_) {}
   }
@@ -1060,6 +1097,9 @@ class TimerNotifier extends StateNotifier<TimerState> {
     );
 
     try {
+      await _subjectRepository.cacheSubjects(
+        _baseSubjects.isNotEmpty ? _baseSubjects : updatedList,
+      );
       await _subjectRepository.updateSubject(subject);
     } catch (_) {}
   }
@@ -1091,6 +1131,9 @@ class TimerNotifier extends StateNotifier<TimerState> {
     );
 
     try {
+      await _subjectRepository.cacheSubjects(
+        _baseSubjects.isNotEmpty ? _baseSubjects : updatedList,
+      );
       await _subjectRepository.archiveSubject(subjectId, isArchived);
     } catch (_) {}
   }
@@ -1125,6 +1168,7 @@ final timerNotifierProvider =
       } catch (_) {}
     },
     userStudiconId: initialUser?.studiconId ?? -1,
+    ownerUserId: initialUser?.id,
     dayResetHour: dayResetHour,
     gmtOffset: settings.selectedCountry.gmtOffsetDuration ??
         DateTime.now().timeZoneOffset,
@@ -1166,10 +1210,20 @@ final timerNotifierProvider =
     }
   });
 
-  ref.listen<bool>(authStateProvider.select((s) => s.isAuthenticated),
+  ref.listen<int?>(authStateProvider.select((s) => s.user?.id),
       (prev, next) {
-    if (prev == true && next == false) {
+    if (prev == next) return;
+    if (next == null) {
       notifier.handleLogout();
+      try {
+        ref.read(offlineSyncNotifierProvider.notifier).loadPending();
+      } catch (_) {}
+    } else {
+      final studiconId = ref.read(authStateProvider).user?.studiconId ?? -1;
+      notifier.handleAccountChanged(userId: next, studiconId: studiconId);
+      try {
+        ref.read(offlineSyncNotifierProvider.notifier).loadPending();
+      } catch (_) {}
     }
   });
 

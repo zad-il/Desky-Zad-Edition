@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/api/api_client.dart';
 import '../../core/constants/api_constants.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/utils/study_day_helper.dart';
 import '../models/category_model.dart';
 import '../models/country_model.dart';
 
@@ -24,6 +25,8 @@ class SettingsRepository {
   static const String keyGmtOffset = 'selected_gmt_offset';
   static const String keyStartTime = 'selected_start_time';
   static const String keyDayResetHour = 'day_reset_hour';
+  static const String keyDayResetHourManualOverride =
+      'day_reset_hour_manual_override';
   static const String keyShowRestTime = 'show_rest_time';
   static const String keyAppFont = 'app_font_family';
   static const String keyThemePreset = 'selected_theme_preset';
@@ -438,112 +441,112 @@ class SettingsRepository {
   static const List<CategoryModel> defaultFallbackCategories = [
     CategoryModel(
         id: 198,
-        title: 'Ensino Fundamental I',
-        shortTitle: 'EF1',
+        title: 'Elementary School I',
+        shortTitle: 'ES1',
         order: 1,
-        section: 'Estudantes'),
+        section: 'Students'),
     CategoryModel(
         id: 199,
-        title: 'Ensino Fundamental II',
-        shortTitle: 'EF2',
+        title: 'Elementary School II',
+        shortTitle: 'ES2',
         order: 2,
-        section: 'Estudantes'),
+        section: 'Students'),
     CategoryModel(
         id: 432,
-        title: 'Ensino Médio – 1º ano',
-        shortTitle: 'EM1',
+        title: 'High School - Year 1',
+        shortTitle: 'HS1',
         order: 3,
-        section: 'Estudantes'),
+        section: 'Students'),
     CategoryModel(
         id: 433,
-        title: 'Ensino Médio – 2º ano',
-        shortTitle: 'EM2',
+        title: 'High School - Year 2',
+        shortTitle: 'HS2',
         order: 4,
-        section: 'Estudantes'),
+        section: 'Students'),
     CategoryModel(
         id: 200,
-        title: 'Ensino Médio – 3º ano (ENEM/Vestibular)',
-        shortTitle: 'EM3-ENEM',
+        title: 'High School - Year 3 (Entrance Exams)',
+        shortTitle: 'HS3',
         order: 11,
-        section: 'Estudantes'),
+        section: 'Students'),
     CategoryModel(
         id: 434,
-        title: 'Ensino Médio – 3º ano (ITA/IME)',
-        shortTitle: 'EM3-ITA/IME',
+        title: 'High School - Year 3 (STEM Track)',
+        shortTitle: 'HS3-STEM',
         order: 11,
-        section: 'Estudantes'),
+        section: 'Students'),
     CategoryModel(
         id: 435,
-        title: 'Repetente – ENEM/Vestibular',
-        shortTitle: 'REP-ENEM',
+        title: 'Gap Year - Entrance Exams',
+        shortTitle: 'GAP',
         order: 12,
-        section: 'Estudantes'),
+        section: 'Students'),
     CategoryModel(
         id: 436,
-        title: 'Repetente – ITA/IME',
-        shortTitle: 'REP-ITA/IME',
+        title: 'Gap Year - STEM Track',
+        shortTitle: 'GAP-STEM',
         order: 13,
-        section: 'Estudantes'),
+        section: 'Students'),
     CategoryModel(
         id: 201,
-        title: 'Estudante de Graduação',
-        shortTitle: 'Graduação',
+        title: 'Undergraduate Student',
+        shortTitle: 'Undergrad',
         order: 21,
-        section: 'Universidade e Carreira'),
+        section: 'University & Career'),
     CategoryModel(
         id: 438,
-        title: 'Estudante de Pós-graduação',
-        shortTitle: 'Pós-graduação',
+        title: 'Graduate Student',
+        shortTitle: 'Graduate',
         order: 22,
-        section: 'Universidade e Carreira'),
+        section: 'University & Career'),
     CategoryModel(
         id: 439,
-        title: 'Concurso Público',
-        shortTitle: 'Concurso',
+        title: 'Civil Service Exams',
+        shortTitle: 'Civil',
         order: 31,
-        section: 'Concursos Públicos'),
+        section: 'Public Exams'),
     CategoryModel(
         id: 440,
-        title: 'Magistério',
-        shortTitle: 'Magistério',
+        title: 'Teaching Exams',
+        shortTitle: 'Teaching',
         order: 32,
-        section: 'Concursos Públicos'),
+        section: 'Public Exams'),
     CategoryModel(
         id: 441,
-        title: 'Ordem dos Advogados do Brasil',
-        shortTitle: 'OAB',
+        title: 'Bar Exam',
+        shortTitle: 'Bar',
         order: 41,
-        section: 'Exames Profissionais'),
+        section: 'Professional Exams'),
     CategoryModel(
         id: 442,
-        title: 'Exame do CFC',
-        shortTitle: 'CFC',
+        title: 'Accounting Exam',
+        shortTitle: 'CPA',
         order: 42,
-        section: 'Exames Profissionais'),
+        section: 'Professional Exams'),
     CategoryModel(
         id: 202,
-        title: 'Estudo de Idiomas',
-        shortTitle: 'Idiomas',
+        title: 'Language Learning',
+        shortTitle: 'Languages',
         order: 52,
-        section: 'Outros'),
+        section: 'Other'),
     CategoryModel(
         id: 443,
-        title: 'Leitura',
-        shortTitle: 'Leitura',
+        title: 'Reading',
+        shortTitle: 'Reading',
         order: 53,
-        section: 'Outros'),
+        section: 'Other'),
     CategoryModel(
         id: 444,
-        title: 'Preparação para Certificação',
-        shortTitle: 'Certificação',
+        title: 'Certification Prep',
+        shortTitle: 'Cert',
         order: 54,
-        section: 'Outros'),
+        section: 'Other'),
     CategoryModel(
         id: 203,
-        title: 'Outros',
-        shortTitle: 'Outros',
+        title: 'Other',
+        shortTitle: 'Other',
         order: 55,
-        section: 'Outros'),
+        section: 'Other'),
   ];
 
   Future<List<CategoryModel>> fetchCategoriesByCountry({
@@ -596,38 +599,53 @@ class SettingsRepository {
     return defaultFallbackCategories;
   }
 
+  ({CountryModel country, bool needsMigration}) _countryFromPrefs(
+    SharedPreferences prefs,
+  ) {
+    final id = prefs.getInt(keyCountryId);
+    if (id == null) return (country: defaultCountry, needsMigration: false);
+
+    final code = prefs.getString(keyCountryCode) ?? defaultCountry.code;
+    // Repair an id saved from the old calling-code list: a country-scoped
+    // request (rankings, group discovery, categories) answers HTTP 500 with
+    // it, which surfaced as empty screens. The code is authoritative.
+    final canonicalId = canonicalCountryIdByCode[code.toUpperCase()] ?? id;
+
+    final country = CountryModel(
+      id: canonicalId,
+      name: prefs.getString(keyCountryName) ?? defaultCountry.name,
+      code: code,
+      timezone: prefs.getString(keyTimezone) ?? defaultCountry.timezone,
+      continent: '',
+      gmtOffset: prefs.getDouble(keyGmtOffset) ??
+          (canonicalId == defaultCountry.id
+              ? defaultCountry.gmtOffset
+              : null),
+      startTime: prefs.getString(keyStartTime) ??
+          (canonicalId == defaultCountry.id
+              ? defaultCountry.startTime
+              : null),
+    );
+    return (country: country, needsMigration: canonicalId != id);
+  }
+
+  CountryModel getInitialCountry() {
+    final prefs = _prefs;
+    if (prefs == null) return defaultCountry;
+    try {
+      return _countryFromPrefs(prefs).country;
+    } catch (_) {
+      return defaultCountry;
+    }
+  }
+
   Future<CountryModel> getSavedCountry() async {
     try {
       final prefs = _prefs ?? await SharedPreferences.getInstance();
-      final id = prefs.getInt(keyCountryId);
-      if (id == null) return defaultCountry;
-
-      final code = prefs.getString(keyCountryCode) ?? defaultCountry.code;
-      // Repair an id saved from the old calling-code list: a country-scoped
-      // request (rankings, group discovery, categories) answers HTTP 500 with
-      // it, which surfaced as empty screens. The code is authoritative.
-      final canonicalId = canonicalCountryIdByCode[code.toUpperCase()] ?? id;
-
-      final country = CountryModel(
-        id: canonicalId,
-        name: prefs.getString(keyCountryName) ?? defaultCountry.name,
-        code: code,
-        timezone: prefs.getString(keyTimezone) ?? defaultCountry.timezone,
-        continent: '',
-        gmtOffset: prefs.getDouble(keyGmtOffset) ??
-            (canonicalId == defaultCountry.id
-                ? defaultCountry.gmtOffset
-                : null),
-        startTime: prefs.getString(keyStartTime) ??
-            (canonicalId == defaultCountry.id
-                ? defaultCountry.startTime
-                : null),
-      );
-
+      final resolved = _countryFromPrefs(prefs);
       // Persist the migration once so every later read is already correct.
-      if (canonicalId != id) await saveCountry(country);
-
-      return country;
+      if (resolved.needsMigration) await saveCountry(resolved.country);
+      return resolved.country;
     } catch (_) {
       return defaultCountry;
     }
@@ -653,6 +671,43 @@ class SettingsRepository {
     } catch (_) {}
   }
 
+  int getInitialDayResetHour() {
+    final prefs = _prefs;
+    if (prefs == null) return 5;
+    try {
+      final manualHour = prefs.getInt(keyDayResetHour) ?? 5;
+      final hasOverride = prefs.getBool(keyDayResetHourManualOverride) ?? false;
+      if (hasOverride) return manualHour;
+      return StudyDayHelper.resetHourFor(getInitialCountry(), manualHour);
+    } catch (_) {
+      return 5;
+    }
+  }
+
+  bool getInitialDayResetHourManualOverride() {
+    try {
+      return _prefs?.getBool(keyDayResetHourManualOverride) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> getDayResetHourManualOverride() async {
+    try {
+      final prefs = _prefs ?? await SharedPreferences.getInstance();
+      return prefs.getBool(keyDayResetHourManualOverride) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> saveDayResetHourManualOverride(bool value) async {
+    try {
+      final prefs = _prefs ?? await SharedPreferences.getInstance();
+      await prefs.setBool(keyDayResetHourManualOverride, value);
+    } catch (_) {}
+  }
+
   Future<int> getDayResetHour() async {
     try {
       final prefs = _prefs ?? await SharedPreferences.getInstance();
@@ -667,6 +722,14 @@ class SettingsRepository {
       final prefs = _prefs ?? await SharedPreferences.getInstance();
       await prefs.setInt(keyDayResetHour, hour);
     } catch (_) {}
+  }
+
+  bool getInitialShowRestTime() {
+    try {
+      return _prefs?.getBool(keyShowRestTime) ?? true;
+    } catch (_) {
+      return true;
+    }
   }
 
   Future<bool> getShowRestTime() async {

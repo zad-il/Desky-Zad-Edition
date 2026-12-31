@@ -40,6 +40,7 @@ class FakeSubjectRepository extends SubjectRepository {
     String? language,
     String? timezone,
     int? version,
+    Duration? gmtOffset,
   }) async {
     return const SubjectFetchResult(
       subjects: [
@@ -56,6 +57,7 @@ class EmptySubjectRepository extends SubjectRepository {
     String? language,
     String? timezone,
     int? version,
+    Duration? gmtOffset,
   }) async {
     return const SubjectFetchResult(
       subjects: [],

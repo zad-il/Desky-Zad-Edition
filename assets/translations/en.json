@@ -3587,5 +3587,6 @@
     "theme_export_failed":  "Failed to export theme: {}",
     "theme_warm_graphite":  "Warm Graphite",
     "theme_warm_parchment":  "Warm Parchment",
-    "theme_sage_linen":  "Sage Linen"
+    "theme_sage_linen":  "Sage Linen",
+    "app_font":  "Font"
 }

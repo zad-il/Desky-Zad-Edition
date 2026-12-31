@@ -55,7 +55,9 @@ class UserModel {
   }
 
   factory UserModel.fromJson(Map<String, dynamic> json, String token) {
-    final p = json['p'] is Map<String, dynamic> ? json['p'] as Map<String, dynamic> : null;
+    final p = json['p'] is Map
+        ? Map<String, dynamic>.from(json['p'] as Map)
+        : null;
     final userId = safeInt(json['id'] ?? json['ud'] ?? json['userId']);
     final int studiconId = extractStudiconId(p, json);
     final hasCustomAvatar = safeBool(json['hasCustomAvatar']);
@@ -63,8 +65,8 @@ class UserModel {
     final groupsRaw = json['gs'] ?? json['groups'] ?? json['userGroups'];
     final List<GroupModel> groups = (groupsRaw is List)
         ? groupsRaw
-            .whereType<Map<String, dynamic>>()
-            .map((g) => GroupModel.fromJson(g))
+            .whereType<Map>()
+            .map((g) => GroupModel.fromJson(Map<String, dynamic>.from(g)))
             .toList()
         : const [];
 

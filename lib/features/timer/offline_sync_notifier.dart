@@ -5,6 +5,7 @@ import '../../core/network/connection_controller.dart';
 import '../../data/models/offline_session_model.dart';
 import '../../data/repositories/offline_sync_repository.dart';
 import '../../data/repositories/timer_repository.dart';
+import '../auth/auth_notifier.dart';
 import '../settings/settings_notifier.dart';
 
 final offlineSyncRepositoryProvider = Provider<OfflineSyncRepository>((ref) {
@@ -61,27 +62,39 @@ class OfflineSyncState {
 
 class OfflineSyncNotifier extends StateNotifier<OfflineSyncState> {
   final OfflineSyncRepository _repository;
+  final Ref? _ref;
   final ConnectionStatus Function()? _connectionStatusReader;
+  final int? Function()? _userIdReader;
   Timer? _autoDrainTimer;
-  bool _drainInFlight = false;
+  Future<SyncResult>? _activeDrainFuture;
+  bool _activeDrainIncludesAttention = false;
 
   OfflineSyncNotifier({
     required OfflineSyncRepository repository,
     Ref? ref,
     ConnectionStatus Function()? connectionStatusReader,
+    int? Function()? userIdReader,
     Duration autoDrainInterval = const Duration(minutes: 1),
   })  : _repository = repository,
+        _ref = ref,
         _connectionStatusReader = connectionStatusReader ??
             (ref != null
                 ? () => ref.read(connectionControllerProvider).status
                 : null),
+        _userIdReader = userIdReader ??
+            (ref != null ? () => ref.read(authStateProvider).user?.id : null),
         super(const OfflineSyncState()) {
     loadPending();
     _autoDrainTimer =
         Timer.periodic(autoDrainInterval, (_) => _autoDrainPending());
   }
 
+  int? get _activeUserId => _userIdReader?.call();
+
+  bool get _isLoggedOut => _ref != null && _activeUserId == null;
+
   bool get _canAutoDrain {
+    if (_isLoggedOut) return false;
     final status = _connectionStatusReader?.call() ?? ConnectionStatus.online;
     return status == ConnectionStatus.online;
   }
@@ -99,19 +112,20 @@ class OfflineSyncNotifier extends StateNotifier<OfflineSyncState> {
   /// Re-reads the queue and syncs eligible pending items. Runs even when an
   /// enqueue came directly from `TimerNotifier`.
   Future<void> _autoDrainPending() async {
-    if (_drainInFlight || state.isSyncing || !_canAutoDrain) return;
-    _drainInFlight = true;
+    if (!_canAutoDrain) return;
+    if (_activeDrainFuture != null) {
+      await _activeDrainFuture;
+      return;
+    }
     try {
       await loadPending();
-      if (!mounted) return;
+      if (!mounted || !_canAutoDrain) return;
       final hasEligible = state.pendingSessions.any((s) => !s.needsAttention);
       if (hasEligible) {
-        await _runSync(includeNeedsAttention: false);
+        await _startDrain(includeNeedsAttention: false);
       }
     } catch (_) {
       // Failed background attempts remain queued for the next tick/reconnect.
-    } finally {
-      _drainInFlight = false;
     }
   }
 
@@ -122,7 +136,12 @@ class OfflineSyncNotifier extends StateNotifier<OfflineSyncState> {
   }
 
   Future<void> loadPending() async {
-    final pending = await _repository.getPendingSessions();
+    if (_isLoggedOut) {
+      if (!mounted) return;
+      state = state.copyWith(pendingSessions: const []);
+      return;
+    }
+    final pending = await _repository.getPendingSessions(userId: _activeUserId);
     if (!mounted) return;
     state = state.copyWith(pendingSessions: pending);
   }
@@ -135,6 +154,7 @@ class OfflineSyncNotifier extends StateNotifier<OfflineSyncState> {
     required int studyMs,
     bool serverStarted = false,
     String? studyDate,
+    int? ownerUserId,
   }) async {
     await _repository.enqueueSession(
       subjectId: subjectId,
@@ -144,6 +164,7 @@ class OfflineSyncNotifier extends StateNotifier<OfflineSyncState> {
       studyMs: studyMs,
       serverStarted: serverStarted,
       studyDate: studyDate,
+      ownerUserId: ownerUserId ?? _activeUserId,
     );
     await loadPending();
   }
@@ -154,33 +175,56 @@ class OfflineSyncNotifier extends StateNotifier<OfflineSyncState> {
   }
 
   Future<void> discardAllNeedsAttention() async {
-    await _repository.discardAllNeedsAttention();
+    await _repository.discardAllNeedsAttention(userId: _activeUserId);
     await loadPending();
   }
 
+  /// Awaits any already in-flight drain so callers (such as
+  /// `AppFreshnessCoordinator`) never read stale server totals ahead of an
+  /// active upload. If an explicit retry (`includeNeedsAttention: true`) runs
+  /// during a background auto-drain that skipped attention items, waits for the
+  /// background pass and then runs a retry pass for those items.
   Future<SyncResult> syncNow({bool includeNeedsAttention = false}) async {
-    if (_drainInFlight || state.isSyncing) {
-      return SyncResult(
-        totalSynced: 0,
-        totalFailed: 0,
-        remaining: state.pendingCount,
-        needsAttentionCount: state.needsAttentionCount,
-      );
+    if (_isLoggedOut) {
+      return const SyncResult(totalSynced: 0, totalFailed: 0, remaining: 0);
     }
-    _drainInFlight = true;
-    try {
-      return await _runSync(includeNeedsAttention: includeNeedsAttention);
-    } finally {
-      _drainInFlight = false;
+    final inFlight = _activeDrainFuture;
+    if (inFlight != null) {
+      if (!includeNeedsAttention || _activeDrainIncludesAttention) {
+        return inFlight;
+      }
+      await inFlight;
+      if (!mounted || _isLoggedOut) {
+        return const SyncResult(totalSynced: 0, totalFailed: 0, remaining: 0);
+      }
     }
+    final retryInFlight = _activeDrainFuture;
+    if (retryInFlight != null) {
+      return retryInFlight;
+    }
+    return _startDrain(includeNeedsAttention: includeNeedsAttention);
+  }
+
+  Future<SyncResult> _startDrain({required bool includeNeedsAttention}) {
+    _activeDrainIncludesAttention = includeNeedsAttention;
+    final future = _runSync(includeNeedsAttention: includeNeedsAttention);
+    _activeDrainFuture = future;
+    return future.whenComplete(() {
+      if (identical(_activeDrainFuture, future)) {
+        _activeDrainFuture = null;
+        _activeDrainIncludesAttention = false;
+      }
+    });
   }
 
   Future<SyncResult> _runSync({required bool includeNeedsAttention}) async {
+    final userId = _activeUserId;
     state = state.copyWith(isSyncing: true);
     final result = await _repository.syncAllPending(
       includeNeedsAttention: includeNeedsAttention,
+      userId: userId,
     );
-    final pending = await _repository.getPendingSessions();
+    final pending = await _repository.getPendingSessions(userId: userId);
     if (!mounted) return result;
 
     String msg;
@@ -224,9 +268,13 @@ final offlineSyncNotifierProvider =
     StateNotifierProvider<OfflineSyncNotifier, OfflineSyncState>((ref) {
   final repo = ref.watch(offlineSyncRepositoryProvider);
   final notifier = OfflineSyncNotifier(repository: repo, ref: ref);
-  ref.listen<ConnectionStatus>(
-    connectionControllerProvider.select((s) => s.status),
-    (prev, next) => notifier.handleConnectionStatusChange(prev, next),
+  ref.listen<int?>(
+    authStateProvider.select((s) => s.user?.id),
+    (prev, next) {
+      if (prev != next) {
+        notifier.loadPending();
+      }
+    },
   );
   return notifier;
 });

@@ -144,8 +144,8 @@ class _AppTitleBarState extends ConsumerState<AppTitleBar> with WindowListener {
             _TitleBarButton(
               height: widget.height,
               tooltip: _isMaximized
-                  ? t.tr('restore', fallback: 'Restaurar')
-                  : t.tr('maximize', fallback: 'Maximizar'),
+                  ? t.tr('restore', fallback: 'Restore')
+                  : t.tr('maximize', fallback: 'Maximize'),
               onTap: _toggleMaximize,
               child: _MaximizeRestoreIcon(
                 isMaximized: _isMaximized,
@@ -154,7 +154,7 @@ class _AppTitleBarState extends ConsumerState<AppTitleBar> with WindowListener {
             ),
             _TitleBarButton(
               height: widget.height,
-              tooltip: t.tr('close', fallback: 'Fechar'),
+              tooltip: t.tr('close', fallback: 'Close'),
               hoverColor: const Color(0xFFE81123),
               onTap: () => windowManager.close(),
               child: _CloseIcon(color: palette.textSecondary),

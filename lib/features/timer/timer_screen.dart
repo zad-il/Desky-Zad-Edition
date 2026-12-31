@@ -4,6 +4,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/localization/app_translation.dart';
 import '../../core/network/connection_controller.dart';
+import '../settings/settings_notifier.dart';
 import 'timer_notifier.dart';
 import 'widgets/timer_display.dart';
 import 'widgets/subject_management_dialog.dart';
@@ -40,6 +41,8 @@ class TimerScreen extends ConsumerWidget {
         ref.watch(timerNotifierProvider.select((s) => s.currentSubject));
     final subjects =
         ref.watch(timerNotifierProvider.select((s) => s.subjects));
+    final showRestTime =
+        ref.watch(settingsNotifierProvider.select((s) => s.showRestTime));
     final notifier = ref.read(timerNotifierProvider.notifier);
     final t = ref.watch(appTranslationProvider);
     final palette = context.palette;
@@ -434,9 +437,10 @@ class TimerScreen extends ConsumerWidget {
             // Center Timer Area
             Expanded(
               child: Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
                     Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -446,7 +450,9 @@ class TimerScreen extends ConsumerWidget {
                             builder: (context, ref, _) {
                               final elapsedMs = ref.watch(
                                 timerNotifierProvider.select((s) => s.isPaused
-                                    ? s.sessionRestMs
+                                    ? (showRestTime
+                                        ? s.sessionRestMs
+                                        : s.sessionElapsedMs)
                                     : s.sessionElapsedMs),
                               );
                               return TimerDisplay(
@@ -462,8 +468,9 @@ class TimerScreen extends ConsumerWidget {
                         SizedBox(
                           height: 44,
                           child: Center(
-                            child: isPaused
+                            child: isPaused && showRestTime
                                 ? Container(
+                                    key: const ValueKey('timer-resting-badge'),
                                     padding: const EdgeInsets.symmetric(
                                         horizontal: 16, vertical: 6),
                                     decoration: BoxDecoration(
@@ -492,7 +499,7 @@ class TimerScreen extends ConsumerWidget {
                                       ],
                                     ),
                                   )
-                                : currentSubject != null
+                                : !isPaused && currentSubject != null
                                     // Bounded so a long name cannot push the
                                     // timer block wider than the window.
                                     ? ConstrainedBox(
@@ -655,6 +662,7 @@ class TimerScreen extends ConsumerWidget {
                       ),
                     ),
                   ],
+                ),
                 ),
               ),
             ),

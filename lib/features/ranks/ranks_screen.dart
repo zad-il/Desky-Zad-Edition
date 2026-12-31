@@ -4,9 +4,11 @@ import 'package:intl/intl.dart';
 import '../../core/network/app_freshness_coordinator.dart';
 import '../../core/network/connection_controller.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/study_day_helper.dart';
 import '../../data/repositories/rank_repository.dart';
 import '../../shared/widgets/offline_section_view.dart';
 import '../auth/auth_notifier.dart';
+import '../settings/settings_notifier.dart';
 import '../timer/offline_sync_notifier.dart';
 import '../timer/timer_notifier.dart';
 import 'widgets/study_calendar.dart';
@@ -23,16 +25,29 @@ class RanksScreen extends ConsumerStatefulWidget {
 }
 
 class _RanksScreenState extends ConsumerState<RanksScreen> {
-  DateTime _calendarMonth = DateTime.now();
+  late DateTime _calendarMonth;
+  late String _lastEffectiveStudyDate;
   Map<String, int> _calendarStudyMs = {};
   final Map<String, Map<String, int>> _quarterCache = {};
   bool _isLoadingCalendar = true;
   bool _refreshFailed = false;
   int _calendarRequest = 0;
 
+  DateTime _effectiveToday() {
+    final settings = ref.read(settingsNotifierProvider);
+    final ymd = StudyDayHelper.todayYmd(
+      gmtOffset: StudyDayHelper.gmtOffsetFor(settings.selectedCountry),
+      resetHour: settings.dayResetHour,
+    );
+    return DateTime.parse(ymd);
+  }
+
   @override
   void initState() {
     super.initState();
+    final today = _effectiveToday();
+    _calendarMonth = DateTime(today.year, today.month);
+    _lastEffectiveStudyDate = StudyDayHelper.formatYmd(today);
     if (ref.read(connectionControllerProvider).isOnline) {
       _loadCalendarMonth();
     } else {
@@ -57,7 +72,7 @@ class _RanksScreenState extends ConsumerState<RanksScreen> {
   }
 
   bool _isCurrentQuarter(DateTime month) {
-    final now = DateTime.now();
+    final now = _effectiveToday();
     final currentQ = ((now.month - 1) ~/ 3);
     final shownQ = ((month.month - 1) ~/ 3);
     return now.year == month.year && currentQ == shownQ;
@@ -163,6 +178,49 @@ class _RanksScreenState extends ConsumerState<RanksScreen> {
         _refreshCurrentQuarterSilently();
       }
     });
+    ref.listen<(int, double?, int)>(
+      settingsNotifierProvider.select(
+        (s) => (
+          s.selectedCountry.id,
+          s.selectedCountry.gmtOffset,
+          s.dayResetHour,
+        ),
+      ),
+      (prev, next) {
+        if (next == prev) return;
+        final today = _effectiveToday();
+        final ymd = StudyDayHelper.formatYmd(today);
+        if (ymd != _lastEffectiveStudyDate) {
+          _lastEffectiveStudyDate = ymd;
+          setState(() => _calendarMonth = DateTime(today.year, today.month));
+          _refreshCurrentQuarterSilently();
+        }
+      },
+    );
+    ref.listen<String>(
+      timerNotifierProvider.select((s) => s.lastStudyDate),
+      (prev, next) {
+        if (next.isEmpty || next == prev || next == _lastEffectiveStudyDate) {
+          return;
+        }
+        if (ref.read(authStateProvider).user == null ||
+            !ref.read(connectionControllerProvider).isOnline) {
+          return;
+        }
+        final rolled = DateTime.tryParse(next);
+        if (rolled == null) return;
+        _lastEffectiveStudyDate = next;
+        final currentShown = _calendarMonth;
+        final wasShowingOldToday =
+            prev != null && prev.startsWith('${currentShown.year}-${currentShown.month.toString().padLeft(2, '0')}');
+        if (wasShowingOldToday &&
+            (rolled.year != currentShown.year ||
+                rolled.month != currentShown.month)) {
+          setState(() => _calendarMonth = DateTime(rolled.year, rolled.month));
+        }
+        _refreshCurrentQuarterSilently();
+      },
+    );
 
     final connStatus =
         ref.watch(connectionControllerProvider.select((s) => s.status));

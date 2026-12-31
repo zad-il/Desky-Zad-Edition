@@ -1,6 +1,7 @@
 import '../../core/api/api_client.dart';
 import '../../core/constants/api_constants.dart';
 import '../../core/utils/study_date_helper.dart';
+import '../../core/utils/study_day_helper.dart';
 import '../models/group_member_model.dart';
 import '../../core/localization/app_translation.dart';
 
@@ -143,16 +144,29 @@ class GroupRepository {
     int countryId = ApiConstants.defaultCountryId,
     int categoryId = 0,
     DateTime? referenceDate,
+    Duration? gmtOffset,
+    int? resetHour,
   }) async {
     final now = referenceDate ?? DateTime.now();
+    final useCountryRule = gmtOffset != null || resetHour != null;
+    final DateTime effectiveDay = useCountryRule
+        ? DateTime.parse(
+            StudyDayHelper.studyDateYmd(
+              now,
+              gmtOffset: gmtOffset ?? now.timeZoneOffset,
+              resetHour: resetHour ?? StudyDayHelper.defaultResetHour,
+            ),
+          )
+        : (period == 'day' ? StudyDateHelper.getStudyDate(now) : now);
     final DateTime refDate;
     if (period == 'month') {
-      refDate = DateTime(now.year, now.month, 1);
+      refDate = DateTime(effectiveDay.year, effectiveDay.month, 1);
     } else if (period == 'week') {
-      final monday = now.subtract(Duration(days: now.weekday - 1));
+      final monday =
+          effectiveDay.subtract(Duration(days: effectiveDay.weekday - 1));
       refDate = DateTime(monday.year, monday.month, monday.day);
     } else {
-      refDate = StudyDateHelper.getStudyDate(now);
+      refDate = effectiveDay;
     }
     final dateStr = '${refDate.year}-${refDate.month}-${refDate.day}';
     final query = 'type=$period&countryID=$countryId&categoryID=$categoryId'
@@ -173,6 +187,8 @@ class GroupRepository {
     int countryId = ApiConstants.defaultCountryId,
     int categoryId = 0,
     DateTime? referenceDate,
+    Duration? gmtOffset,
+    int? resetHour,
   }) async {
     final result = await fetchGroupRanksResult(
       groupId,
@@ -180,6 +196,8 @@ class GroupRepository {
       countryId: countryId,
       categoryId: categoryId,
       referenceDate: referenceDate,
+      gmtOffset: gmtOffset,
+      resetHour: resetHour,
     );
     return result.items;
   }
@@ -188,9 +206,17 @@ class GroupRepository {
     int groupId, {
     int countryId = ApiConstants.defaultCountryId,
     int categoryId = 0,
+    Duration? gmtOffset,
+    int? resetHour,
   }) =>
-      fetchGroupRanks(groupId,
-          period: 'week', countryId: countryId, categoryId: categoryId);
+      fetchGroupRanks(
+        groupId,
+        period: 'week',
+        countryId: countryId,
+        categoryId: categoryId,
+        gmtOffset: gmtOffset,
+        resetHour: resetHour,
+      );
 
   Future<bool> shakeMember({
     required int groupId,

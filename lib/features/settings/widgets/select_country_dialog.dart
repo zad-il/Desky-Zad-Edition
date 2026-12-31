@@ -62,21 +62,21 @@ class _SelectCountryDialogState extends ConsumerState<SelectCountryDialog> {
       case 'All':
         return t.tr('all', fallback: 'All');
       case 'South America':
-        return t.tr('continent_south_america', fallback: 'América do Sul');
+        return t.tr('continent_south_america', fallback: 'South America');
       case 'North America':
-        return t.tr('continent_north_america', fallback: 'América do Norte');
+        return t.tr('continent_north_america', fallback: 'North America');
       case 'Europe':
-        return t.tr('continent_europe', fallback: 'Europa');
+        return t.tr('continent_europe', fallback: 'Europe');
       case 'Asia':
-        return t.tr('continent_asia', fallback: 'Ásia');
+        return t.tr('continent_asia', fallback: 'Asia');
       case 'Africa':
-        return t.tr('continent_africa', fallback: 'África');
+        return t.tr('continent_africa', fallback: 'Africa');
       case 'Oceania':
         return t.tr('continent_oceania', fallback: 'Oceania');
       case 'Middle East':
-        return t.tr('continent_middle_east', fallback: 'Oriente Médio');
+        return t.tr('continent_middle_east', fallback: 'Middle East');
       case 'Central Asia':
-        return t.tr('continent_central_asia', fallback: 'Ásia Central');
+        return t.tr('continent_central_asia', fallback: 'Central Asia');
       default:
         return continent;
     }
@@ -98,7 +98,7 @@ class _SelectCountryDialogState extends ConsumerState<SelectCountryDialog> {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                t.tr('region', fallback: 'Alterar Região / País'),
+                t.tr('region', fallback: 'Change Region / Country'),
                 style: TextStyle(color: context.appTextPrimary, fontSize: 18, fontWeight: FontWeight.bold),
               ),
             ),
@@ -109,7 +109,7 @@ class _SelectCountryDialogState extends ConsumerState<SelectCountryDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '${t.tr("change_region_confirm", fallback: "Deseja alterar sua região para")} ${country.formattedName} (${country.code})?',
+              '${t.tr("change_region_confirm", fallback: "Change your region to")} ${country.formattedName} (${country.code})?',
               style: TextStyle(color: context.appTextPrimary, fontSize: 14, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 12),
@@ -123,17 +123,15 @@ class _SelectCountryDialogState extends ConsumerState<SelectCountryDialog> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('• ${t.tr("timezone", fallback: "Fuso Horário")}: ${country.timezone} (${country.gmtDisplay})',
+                  Text('• ${t.tr("timezone", fallback: "Timezone")}: ${country.timezone} (${country.gmtDisplay})',
                       style: TextStyle(color: context.appTextSecondary, fontSize: 12)),
                   const SizedBox(height: 4),
-                  Text('• ${t.tr("day_reset_time", fallback: "Reinício do dia de estudo")}: ${country.startTime ?? "5:00 AM"}',
+                  Text('• ${t.tr("day_reset_time", fallback: "Study day reset")}: ${country.startTime ?? "5:00 AM"}',
                       style: TextStyle(color: context.appTextSecondary, fontSize: 12)),
                   const SizedBox(height: 4),
-                  Text('• ${t.tr("sync_region_desc", fallback: "As matérias e rankings serão sincronizados com esta região.")}',
+                  Text('• ${t.tr("sync_region_desc", fallback: "Subjects and rankings will sync with this region.")}',
                       style: TextStyle(color: context.appPrimary, fontSize: 12)),
                   const SizedBox(height: 4),
-                  // Deixa explicito que nao existe etapa de senha: a troca e
-                  // aplicada na hora, neste dispositivo, como no app oficial.
                   Text('• ${t.tr("change_region_no_password", fallback: "The change applies right away on this device, without a password.")}',
                       style: TextStyle(color: context.appTextMuted, fontSize: 12)),
                 ],
@@ -144,7 +142,7 @@ class _SelectCountryDialogState extends ConsumerState<SelectCountryDialog> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(t.tr('cancel', fallback: 'Cancelar'), style: TextStyle(color: context.appTextMuted)),
+            child: Text(t.tr('cancel', fallback: 'Cancel'), style: TextStyle(color: context.appTextMuted)),
           ),
           ElevatedButton(
             onPressed: () async {
@@ -154,14 +152,14 @@ class _SelectCountryDialogState extends ConsumerState<SelectCountryDialog> {
               if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text('${t.tr("region", fallback: "Região")} ${country.formattedName} ${t.tr("success", fallback: "alterada com sucesso!")} 🌍'),
+                    content: Text('${t.tr("region", fallback: "Region")} ${country.formattedName} ${t.tr("success", fallback: "updated successfully!")}'),
                     backgroundColor: context.appPrimary,
                   ),
                 );
               }
             },
             style: ElevatedButton.styleFrom(backgroundColor: context.appPrimary),
-            child: Text(t.tr('confirm', fallback: 'Confirmar'), style: TextStyle(color: Theme.of(context).colorScheme.onPrimary)),
+            child: Text(t.tr('confirm', fallback: 'Confirm'), style: TextStyle(color: Theme.of(context).colorScheme.onPrimary)),
           ),
         ],
       ),
@@ -189,8 +187,13 @@ class _SelectCountryDialogState extends ConsumerState<SelectCountryDialog> {
       return matchesQuery && matchesContinent;
     }).toList();
 
+    final availableHeight = MediaQuery.sizeOf(context).height;
+    final dialogContentHeight =
+        (availableHeight - 190).clamp(200.0, 520.0).toDouble();
+
     return AlertDialog(
       backgroundColor: context.appCard,
+      insetPadding: const EdgeInsets.all(16),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(color: context.appBorder),
@@ -198,10 +201,15 @@ class _SelectCountryDialogState extends ConsumerState<SelectCountryDialog> {
       title: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            t.tr('region', fallback: 'Região & País'),
-            style: TextStyle(color: context.appTextPrimary, fontSize: 18, fontWeight: FontWeight.bold),
+          Expanded(
+            child: Text(
+              t.tr('region', fallback: 'Region & Country'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: context.appTextPrimary, fontSize: 18, fontWeight: FontWeight.bold),
+            ),
           ),
+          const SizedBox(width: 8),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
@@ -210,17 +218,22 @@ class _SelectCountryDialogState extends ConsumerState<SelectCountryDialog> {
               border: Border.all(color: context.appBorder),
             ),
             child: Text(
-              '${allCountries.length} ${t.tr("countries", fallback: "Países")}',
+              '${allCountries.length} ${t.tr("countries", fallback: "Countries")}',
               style: TextStyle(color: context.appPrimary, fontSize: 12, fontWeight: FontWeight.w700),
             ),
           ),
         ],
       ),
-      content: SizedBox(
-        width: 480,
-        height: 560,
-        child: Column(
-          children: [
+      content: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: 480,
+          maxHeight: dialogContentHeight,
+        ),
+        child: SizedBox(
+          width: 480,
+          height: dialogContentHeight,
+          child: Column(
+            children: [
             // Current Region Active Banner
             Container(
               padding: const EdgeInsets.all(12),
@@ -240,9 +253,13 @@ class _SelectCountryDialogState extends ConsumerState<SelectCountryDialog> {
                       children: [
                         Row(
                           children: [
-                            Text(
-                              selectedCountry.formattedName,
-                              style: TextStyle(color: context.appTextPrimary, fontWeight: FontWeight.bold, fontSize: 15),
+                            Expanded(
+                              child: Text(
+                                selectedCountry.formattedName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(color: context.appTextPrimary, fontWeight: FontWeight.bold, fontSize: 15),
+                              ),
                             ),
                             const SizedBox(width: 8),
                             Container(
@@ -261,6 +278,8 @@ class _SelectCountryDialogState extends ConsumerState<SelectCountryDialog> {
                         const SizedBox(height: 2),
                         Text(
                           '${selectedCountry.timezone} (${selectedCountry.gmtDisplay}) • ${t.tr('reset', fallback: 'Reset')}: ${selectedCountry.startTime ?? "5 AM"}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(color: context.appTextSecondary, fontSize: 11),
                         ),
                       ],
@@ -277,7 +296,7 @@ class _SelectCountryDialogState extends ConsumerState<SelectCountryDialog> {
               onChanged: (val) => setState(() => _query = val),
               style: TextStyle(color: context.appTextPrimary),
               decoration: InputDecoration(
-                hintText: t.tr('search_country_hint', fallback: 'Pesquisar país, código (BR, US) ou fuso horário...'),
+                hintText: t.tr('search_country_hint', fallback: 'Search country, code (BR, US), or timezone...'),
                 hintStyle: TextStyle(color: context.appTextMuted, fontSize: 13),
                 prefixIcon: Icon(Icons.search, color: context.appTextMuted),
                 suffixIcon: _query.isNotEmpty
@@ -343,7 +362,7 @@ class _SelectCountryDialogState extends ConsumerState<SelectCountryDialog> {
                   : filtered.isEmpty
                       ? Center(
                           child: Text(
-                            t.tr('no_countries_found', fallback: 'Nenhum país encontrado para esta busca'),
+                            t.tr('no_countries_found', fallback: 'No countries found for this search'),
                             style: TextStyle(color: context.appTextMuted),
                           ),
                         )
@@ -403,12 +422,13 @@ class _SelectCountryDialogState extends ConsumerState<SelectCountryDialog> {
                         ),
             ),
           ],
+          ),
         ),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: Text(t.tr('close', fallback: 'Fechar'), style: TextStyle(color: context.appTextMuted)),
+          child: Text(t.tr('close', fallback: 'Close'), style: TextStyle(color: context.appTextMuted)),
         ),
       ],
     );

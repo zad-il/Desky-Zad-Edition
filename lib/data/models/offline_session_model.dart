@@ -12,6 +12,7 @@ class OfflineSessionModel {
   final bool needsAttention;
   final String? errorCode;
   final String? studyDate;
+  final int? ownerUserId;
 
   const OfflineSessionModel({
     required this.id,
@@ -27,9 +28,11 @@ class OfflineSessionModel {
     this.needsAttention = false,
     this.errorCode,
     this.studyDate,
+    this.ownerUserId,
   });
 
   factory OfflineSessionModel.fromJson(Map<String, dynamic> json) {
+    final rawOwner = json['ownerUserId'];
     return OfflineSessionModel(
       id: json['id'] as String,
       subjectId: json['subjectId'] as int,
@@ -44,6 +47,7 @@ class OfflineSessionModel {
       needsAttention: json['needsAttention'] as bool? ?? false,
       errorCode: json['errorCode'] as String?,
       studyDate: json['studyDate'] as String?,
+      ownerUserId: rawOwner is num ? rawOwner.toInt() : null,
     );
   }
 
@@ -62,6 +66,7 @@ class OfflineSessionModel {
       'needsAttention': needsAttention,
       'errorCode': errorCode,
       'studyDate': studyDate,
+      if (ownerUserId != null) 'ownerUserId': ownerUserId,
     };
   }
 
@@ -79,6 +84,7 @@ class OfflineSessionModel {
     bool? needsAttention,
     String? errorCode,
     String? studyDate,
+    int? ownerUserId,
     bool clearError = false,
   }) {
     return OfflineSessionModel(
@@ -95,6 +101,7 @@ class OfflineSessionModel {
       needsAttention: needsAttention ?? this.needsAttention,
       errorCode: clearError ? null : (errorCode ?? this.errorCode),
       studyDate: studyDate ?? this.studyDate,
+      ownerUserId: ownerUserId ?? this.ownerUserId,
     );
   }
 }

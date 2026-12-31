@@ -3,74 +3,36 @@ import 'package:flutter/material.dart';
 class ColorUtils {
   ColorUtils._();
 
-  /// Curated, hue-ordered spectrum of 48 distinct opaque ARGB subject colors.
-  /// Spans vivid tones, soft pastels, deep jewel tones, earthy/warm tones, and
-  /// balanced neutrals while avoiding near-black and near-white extremes so
-  /// dots and borders remain legible across both dark and light themes.
+  /// Curated, high-distinction palette of 24 opaque ARGB subject colors.
+  /// Every pair across all 276 combinations is separated by at least
+  /// CIELAB ΔE76 >= 22.03 and CIEDE2000 >= 13.93, with relative luminance in
+  /// [0.0699, 0.6852] so swatches stay clearly distinct and legible on all
+  /// Dark, Dim, and Light themes.
   static const List<int> defaultSubjectColors = [
-    // Reds, Crimsons, Corals & Rose (6)
-    0xFFA82032, // Ruby Jewel
-    0xFFD9383A, // Classic Red
-    0xFFC93A5A, // Crimson Rose
-    0xFFFF6F59, // Vivid Coral
-    0xFFF09283, // Soft Salmon Pastel
-    0xFFE85D88, // Rose Pink
-
-    // Oranges, Terracotta, Amber & Gold (6)
-    0xFFC9512A, // Burnt Terracotta
-    0xFFF57C20, // Vivid Orange
-    0xFFE89056, // Warm Peach
-    0xFFF0A202, // Rich Amber
-    0xFFD4A017, // Antique Gold
-    0xFFB38632, // Ochre Earth
-
-    // Warm Yellows, Chartreuse, Lime & Olive (6)
-    0xFFE8D16B, // Butter Yellow Pastel
-    0xFFE3C636, // Warm Yellow
-    0xFFAFC438, // Chartreuse
-    0xFF8BC34A, // Fresh Lime
-    0xFF7A8F3A, // Olive Green
-    0xFF5D7A42, // Moss Earth
-
-    // Emerald, Forest, Mint & Teal (6)
-    0xFF2D6A4F, // Forest Jewel
-    0xFF2EA043, // Emerald Green
-    0xFF72C282, // Soft Sage Pastel
-    0xFF34C49B, // Vivid Mint
-    0xFF6BC7B8, // Seafoam Pastel
-    0xFF00897B, // Deep Teal
-
-    // Cyan, Sky, Azure, Cobalt & Royal Blue (6)
-    0xFF0E7490, // Deep Cyan Jewel
-    0xFF00A8C6, // Vivid Cyan
-    0xFF6EC4DE, // Soft Aqua Pastel
-    0xFF3DA5E0, // Sky Blue
-    0xFF2F64D4, // Cobalt Blue
-    0xFF24479C, // Royal Sapphire
-
-    // Indigo, Violet, Purple, Plum & Lavender (6)
-    0xFF4C4BB8, // Indigo Jewel
-    0xFF6E6CD9, // Soft Periwinkle
-    0xFF7C4DFF, // Vivid Violet
-    0xFF9B3FC4, // Royal Purple
-    0xFF6F3585, // Deep Plum Jewel
-    0xFFA78BFA, // Lavender Pastel
-
-    // Magenta, Orchid, Berry & Pink (6)
-    0xFF9E2B6B, // Berry Jewel
-    0xFFC9388D, // Vivid Magenta
-    0xFFBA68C8, // Soft Orchid
-    0xFFF06CA8, // Bubblegum Pink
-    0xFFEBA0C1, // Blush Pastel
-    0xFFB55D7A, // Dusty Rose
-
-    // Balanced Mid-Tone Neutrals (6)
-    0xFF8D6E63, // Dusty Brown
-    0xFFA1816E, // Warm Clay
-    0xFF9C8978, // Warm Taupe
-    0xFF7E8476, // Stone Olive
-    0xFF6B7F82, // Muted Sage-Slate
-    0xFF607D8B, // Slate Blue-Gray (YPT default 4284513675)
+    0xFFE52222, // Crimson Red
+    0xFF961D4A, // Deep Wine
+    0xFFFF9E8A, // Soft Coral
+    0xFFFF268B, // Hot Pink
+    0xFFFF7700, // Vivid Orange
+    0xFFA03E14, // Burnt Rust
+    0xFFF5D800, // Golden Yellow
+    0xFFD9911E, // Warm Caramel
+    0xFF745240, // Cocoa Brown
+    0xFF7CE600, // Fresh Lime
+    0xFF00B871, // Emerald Green
+    0xFF1B613B, // Forest Green
+    0xFF00838F, // Deep Teal
+    0xFF18D8F5, // Sky Cyan
+    0xFF1A6BFF, // Cobalt Blue
+    0xFF264B82, // Steel Navy
+    0xFF9EB2FF, // Periwinkle
+    0xFF4530C2, // Royal Indigo
+    0xFFA024E8, // Vivid Violet
+    0xFF752C7A, // Deep Plum
+    0xFFF25CE8, // Orchid Magenta
+    0xFF8F8A24, // Olive Gold
+    0xFF647782, // Slate Gray
+    0xFFC2B8AA, // Warm Stone
   ];
 
   static Color fromArgbInt(int argb) {

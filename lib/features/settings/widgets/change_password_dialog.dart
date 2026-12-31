@@ -45,17 +45,17 @@ class _ChangePasswordDialogState extends ConsumerState<ChangePasswordDialog> {
     final confirm = _confirmPasswordController.text;
 
     if (current.isEmpty || newPass.isEmpty || confirm.isEmpty) {
-      setState(() => _errorMessage = t.tr('fill_all_fields', fallback: 'Por favor, preencha todos os campos.'));
+      setState(() => _errorMessage = t.tr('fill_all_fields', fallback: 'Please fill in all fields.'));
       return;
     }
 
     if (newPass.length < 6) {
-      setState(() => _errorMessage = t.tr('password_min_length', fallback: 'A nova senha deve ter pelo menos 6 caracteres.'));
+      setState(() => _errorMessage = t.tr('password_min_length', fallback: 'New password must be at least 6 characters.'));
       return;
     }
 
     if (newPass != confirm) {
-      setState(() => _errorMessage = t.tr('passwords_dont_match', fallback: 'A confirmação não coincide com a nova senha.'));
+      setState(() => _errorMessage = t.tr('passwords_dont_match', fallback: 'Confirmation does not match the new password.'));
       return;
     }
 
@@ -75,7 +75,7 @@ class _ChangePasswordDialogState extends ConsumerState<ChangePasswordDialog> {
           Navigator.of(context).pop();
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(t.tr('password_changed_success', fallback: 'Senha alterada com sucesso!')),
+              content: Text(t.tr('password_changed_success', fallback: 'Password changed successfully!')),
               backgroundColor: AppColors.success,
             ),
           );
@@ -117,7 +117,7 @@ class _ChangePasswordDialogState extends ConsumerState<ChangePasswordDialog> {
                 Expanded(
                   child: Text(
                     t.tr('drawer_settings_reset_password_title', fallback: 'Change password'),
-                    style: AppTextStyles.titleMedium.copyWith(color: Colors.white, fontWeight: FontWeight.bold),
+                    style: AppTextStyles.titleMedium.copyWith(color: context.appTextPrimary, fontWeight: FontWeight.bold),
                   ),
                 ),
                 IconButton(
@@ -178,19 +178,27 @@ class _ChangePasswordDialogState extends ConsumerState<ChangePasswordDialog> {
               children: [
                 TextButton(
                   onPressed: _isLoading ? null : () => Navigator.of(context).pop(),
-                  child: Text(t.tr('cancel', fallback: 'Cancelar'), style: TextStyle(color: context.appTextMuted)),
+                  child: Text(t.tr('cancel', fallback: 'Cancel'), style: TextStyle(color: context.appTextMuted)),
                 ),
                 const SizedBox(width: 12),
                 ElevatedButton(
                   onPressed: _isLoading ? null : _handleSubmit,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: context.appPrimary,
+                    foregroundColor: Theme.of(context).colorScheme.onPrimary,
                     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
                   child: _isLoading
-                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                      : Text(t.tr('save', fallback: 'Salvar'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                      ? SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Theme.of(context).colorScheme.onPrimary,
+                          ),
+                        )
+                      : Text(t.tr('save', fallback: 'Save'), style: const TextStyle(fontWeight: FontWeight.bold)),
                 ),
               ],
             ),
@@ -209,7 +217,7 @@ class _ChangePasswordDialogState extends ConsumerState<ChangePasswordDialog> {
     return TextField(
       controller: controller,
       obscureText: obscure,
-      style: const TextStyle(color: Colors.white, fontSize: 14),
+      style: TextStyle(color: context.appTextPrimary, fontSize: 14),
       decoration: InputDecoration(
         labelText: label,
         labelStyle: TextStyle(color: context.appTextMuted, fontSize: 13),
