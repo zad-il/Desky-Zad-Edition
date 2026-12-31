@@ -463,11 +463,11 @@ class TimerNotifier extends StateNotifier<TimerState> {
     final now = DateTime.now();
     final currentSub = state.currentSubject;
     final captured = _captureFocusSync();
-    final liveElapsed = captured != null
-        ? math.max(state.sessionElapsedMs, captured.studyMs)
+    final int liveElapsed = captured != null
+        ? math.max<int>(state.sessionElapsedMs, captured.studyMs)
         : state.sessionElapsedMs;
-    final liveTodayTotal = state.todayTotalMs +
-        math.max(0, liveElapsed - state.sessionElapsedMs);
+    final int liveTodayTotal = state.todayTotalMs +
+        math.max<int>(0, liveElapsed - state.sessionElapsedMs);
 
     _ticker?.cancel();
     _cancelReconcileTimer();
@@ -514,8 +514,8 @@ class TimerNotifier extends StateNotifier<TimerState> {
     }
 
     if (!mounted) return;
-    final nextTodayTotal = serverTotalMs != null || hadDisconnect
-        ? math.max(
+    final int nextTodayTotal = serverTotalMs != null || hadDisconnect
+        ? math.max<int>(
             _serverTodayTotalMs + _pendingTodayMs,
             hadDisconnect ? liveTodayTotal : 0,
           )
@@ -1034,7 +1034,7 @@ class TimerNotifier extends StateNotifier<TimerState> {
       final hasAd = dl?['ad'] != null;
       final int? serverTotalMs = dl != null && (hasSm || hasAd)
           ? safeInt(dl['sm']) + safeInt(dl['ad'])
-          : (dl?['tp'] != null ? safeInt(dl['tp']) : null);
+          : (dl?['tp'] != null ? safeInt(dl?['tp']) : null);
 
       final shortfallMs =
           serverTotalMs != null ? expectedServerTotalMs - serverTotalMs : 0;

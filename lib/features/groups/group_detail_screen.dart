@@ -411,13 +411,17 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
     // card sits in the "studying" section while the card itself says resting.
     // Watch only running/paused status so the entire 2-tab screen does not
     // rebuild every second while the local timer ticks.
-    ref.watch(
+    final localTimerStatus = ref.watch(
       timerNotifierProvider.select((s) => (isRunning: s.isRunning, isPaused: s.isPaused)),
     );
-    final studyingMembers =
-        _members.where((m) => _rowIsStudying(m) && !_rowIsPaused(m)).toList();
-    final todayTotalMs = _members.fold<int>(0, (sum, m) => sum + m.studyMs);
     final activeUser = ref.watch(authStateProvider).user;
+    final studyingMembers = _members.where((m) {
+      final isMe = activeUser != null && m.userId == activeUser.id;
+      final isStudying = isMe ? localTimerStatus.isRunning : m.isStudying;
+      final isPaused = isMe ? localTimerStatus.isPaused : m.isPaused;
+      return isStudying && !isPaused;
+    }).toList();
+    final todayTotalMs = _members.fold<int>(0, (sum, m) => sum + m.studyMs);
     final t = ref.watch(appTranslationProvider);
     final palette = context.palette;
     final isMember = activeUser != null &&
