@@ -64,6 +64,14 @@ class _Phase5TimerRepository extends TimerRepository {
     int version = 810041,
   }) async =>
       reloadPayload;
+
+  @override
+  Future<Map<String, dynamic>?> fetchDailyLog(
+    DateTime date, {
+    Duration? gmtOffset,
+    int resetHour = 5,
+  }) async =>
+      null;
 }
 
 class _Phase5SubjectRepository extends SubjectRepository {
