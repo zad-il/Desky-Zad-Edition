@@ -1,13 +1,16 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/cdn/cdn_resolver.dart';
 import '../../../core/localization/app_translation.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/color_utils.dart';
 import '../../../core/utils/study_day_helper.dart';
 import '../../../data/models/group_member_model.dart';
 import '../../../shared/widgets/studicon_avatar.dart';
 import '../../auth/auth_notifier.dart';
 import '../../settings/settings_notifier.dart';
+import '../../timer/timer_notifier.dart';
 import '../group_detail_screen.dart' show groupRepositoryProvider;
 import 'member_live_timer.dart';
 
@@ -75,13 +78,47 @@ class _MemberSheetState extends ConsumerState<MemberSheet> {
     final palette = context.palette;
     final m = widget.member;
     final me = ref.watch(authStateProvider.select((s) => s.user?.id)) == m.userId;
-    final active = m.isStudying && !m.isPaused;
+    final localTimer = me
+        ? ref.watch(
+            timerNotifierProvider.select(
+              (s) => (
+                isRunning: s.isRunning,
+                isPaused: s.isPaused,
+                sessionStartAt: s.sessionStartAt,
+                todayTotalMs: s.todayTotalMs,
+                dailyGoalMinutes: s.dailyGoalMinutes,
+              ),
+            ),
+          )
+        : null;
+    final isStudying = me ? localTimer!.isRunning : m.isStudying;
+    final isPaused = me ? localTimer!.isPaused : m.isPaused;
+    final sessionStartedAt =
+        me ? localTimer!.sessionStartAt : m.sessionStartedAt;
+    final active = isStudying && !isPaused;
+    final now = DateTime.now();
+    final effectiveStudyMs =
+        me ? localTimer!.todayTotalMs : m.effectiveStudyMs(now);
+    final currentSegmentMs = me && localTimer!.sessionStartAt != null
+        ? math.max(0, now.difference(localTimer.sessionStartAt!).inMilliseconds)
+        : 0;
+    final todayBaseMs = me
+        ? math.max(0, localTimer!.todayTotalMs - currentSegmentMs)
+        : m.studyMs;
+    final dailyGoalMs = me ? localTimer!.dailyGoalMinutes * 60000 : 0;
     final status = active
         ? t.tr('studying', fallback: 'Studying')
-        : m.isPaused
+        : isPaused
             ? t.tr('paused', fallback: 'Paused')
             : t.tr('resting', fallback: 'Resting');
-    final statusColor = active ? const Color(0xFFFF6B1A) : (m.isPaused ? AppColors.warning : palette.textMuted);
+    final statusColor = active
+        ? palette.primary
+        : (isPaused ? AppColors.warning : palette.textMuted);
+    final nudgeBg = AppColors.warning;
+    final nudgeFg =
+        ThemeData.estimateBrightnessForColor(nudgeBg) == Brightness.dark
+            ? Colors.white
+            : const Color(0xFF14121B);
 
     Widget stat(String label, Widget value) => Expanded(
           child: Column(
@@ -115,12 +152,13 @@ class _MemberSheetState extends ConsumerState<MemberSheet> {
                 studiconId: m.studiconId,
                 customAvatarUrl: m.hasCustomAvatar ? m.avatarUrl : null,
                 pose: CdnResolver.resolvePose(
-                  isStudying: m.isStudying,
-                  isPaused: m.isPaused,
-                  studyMs: m.studyMs,
+                  isStudying: isStudying,
+                  isPaused: isPaused,
+                  studyMs: effectiveStudyMs,
+                  dailyGoalMs: dailyGoalMs,
                 ),
                 size: 96,
-                isStudying: m.isStudying && !m.isPaused,
+                isStudying: active,
               ),
               const SizedBox(height: 10),
               Text(m.name,
@@ -139,23 +177,57 @@ class _MemberSheetState extends ConsumerState<MemberSheet> {
                   if (active && (m.currentSubject ?? '').isNotEmpty) ...[
                     Text('  ·  ', style: TextStyle(color: palette.textMuted)),
                     if (m.subjectColor != null)
-                      Container(width: 3, height: 12, color: Color(m.subjectColor!)),
+                      Container(
+                        width: 3,
+                        height: 12,
+                        color: ColorUtils.fromArgbInt(m.subjectColor!),
+                      ),
                     const SizedBox(width: 4),
-                    Text(m.currentSubject!, style: TextStyle(fontSize: 13, color: palette.textSecondary)),
+                    Flexible(
+                      child: Text(
+                        m.currentSubject!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 13, color: palette.textSecondary),
+                      ),
+                    ),
                   ],
                 ],
               ),
               const SizedBox(height: 18),
               Row(
                 children: [
-                  stat(t.tr('classic_today', fallback: 'Today'), Text(formatElapsed(Duration(milliseconds: m.studyMs)))),
+                  stat(
+                    t.tr('classic_today', fallback: 'Today'),
+                    active && sessionStartedAt != null
+                        ? MemberLiveTimer(
+                            isStudying: isStudying,
+                            isPaused: isPaused,
+                            sessionStartedAt: sessionStartedAt,
+                            baseMs: todayBaseMs,
+                            activePrefix: '',
+                            staticLabel: formatElapsed(
+                              Duration(milliseconds: effectiveStudyMs),
+                            ),
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w600,
+                              color: palette.textPrimary,
+                            ),
+                          )
+                        : Text(
+                            formatElapsed(
+                              Duration(milliseconds: effectiveStudyMs),
+                            ),
+                          ),
+                  ),
                   stat(
                     t.tr('classic_current_session', fallback: 'Current session'),
                     active
                         ? MemberLiveTimer(
-                            isStudying: m.isStudying,
-                            isPaused: m.isPaused,
-                            sessionStartedAt: m.sessionStartedAt,
+                            isStudying: isStudying,
+                            isPaused: isPaused,
+                            sessionStartedAt: sessionStartedAt,
                             activePrefix: '',
                             staticLabel: '—',
                             style: TextStyle(
@@ -191,7 +263,8 @@ class _MemberSheetState extends ConsumerState<MemberSheet> {
                   child: FilledButton.icon(
                     key: const ValueKey('member-nudge'),
                     style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFFFF6B1A),
+                      backgroundColor: nudgeBg,
+                      foregroundColor: nudgeFg,
                       padding: const EdgeInsets.symmetric(vertical: 12),
                     ),
                     onPressed: _sending || _sent == true ? null : _nudge,

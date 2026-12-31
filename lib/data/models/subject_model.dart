@@ -25,7 +25,7 @@ class SubjectModel {
   factory SubjectModel.fromJson(Map<String, dynamic> json) {
     return SubjectModel(
       id: json['id'] as int? ?? 0,
-      title: json['tt'] as String? ?? 'Sem nome',
+      title: json['tt'] as String? ?? 'Untitled',
       studyMs: json['sm'] as int? ?? 0,
       order: json['or'] as int? ?? 100,
       colorInt: json['co'] as int? ?? 4292557552,

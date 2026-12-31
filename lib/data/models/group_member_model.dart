@@ -1,5 +1,7 @@
+import 'dart:math' as math;
 import '../../core/cdn/cdn_resolver.dart';
 import '../../core/utils/json_utils.dart';
+import '../../core/utils/study_day_helper.dart';
 
 class GroupMemberModel {
   final int userId;
@@ -32,6 +34,16 @@ class GroupMemberModel {
     this.subjectColor,
   });
 
+  /// Total study time including live elapsed time for an actively studying
+  /// member with a parseable session start timestamp.
+  int effectiveStudyMs(DateTime now) {
+    if (isStudying && !isPaused && sessionStartedAt != null) {
+      return studyMs +
+          math.max(0, now.difference(sessionStartedAt!).inMilliseconds);
+    }
+    return studyMs;
+  }
+
   String get avatarUrl => CdnResolver.userAvatarUrl(
         userId: userId,
         hasCustomAvatar: hasCustomAvatar,
@@ -49,13 +61,13 @@ class GroupMemberModel {
     final isPaused = safeBool(dl?['ia'] ?? dl?['ip'] ?? json['isPaused'] ?? json['ia'] ?? json['ip']);
 
     final studiconCandidates = [
-      json['pv'],
       json['sd'],
       json['csd'],
       json['ssd'],
       json['si'],
       json['studiconID'],
       json['studiconId'],
+      json['pv'],
       if (json['sm'] != null && json['st'] != null) json['st'],
     ];
     int studiconId = -1;
@@ -69,9 +81,14 @@ class GroupMemberModel {
     }
 
     int studyMs;
-    if (dl != null && (dl['sm'] != null || dl['tp'] != null)) {
-      studyMs = safeInt(dl['sm'] ?? dl['tp'], 0);
-    } else if (json['studyMs'] != null || json['sm'] != null || json['totalMs'] != null) {
+    if (dl != null &&
+        (dl['sm'] != null || dl['ad'] != null || dl['tp'] != null)) {
+      studyMs = (dl['sm'] != null || dl['ad'] != null)
+          ? safeInt(dl['sm'], 0) + safeInt(dl['ad'], 0)
+          : safeInt(dl['tp'], 0);
+    } else if (json['studyMs'] != null ||
+        json['sm'] != null ||
+        json['totalMs'] != null) {
       studyMs = safeInt(json['studyMs'] ?? json['sm'] ?? json['totalMs'], 0);
     } else if (json['tm'] != null) {
       studyMs = safeInt(json['tm'], 0);
@@ -79,28 +96,32 @@ class GroupMemberModel {
       final rawSt = safeInt(json['st'], 0);
       studyMs = (rawSt > 0 && rawSt < 500000000) ? rawSt * 1000 : rawSt;
     } else {
-      final rawTime = safeInt(
-        json['tp'] ?? json['time'] ?? json['totalTime'] ?? json['cnt'] ?? json['duration'],
+      studyMs = safeInt(
+        json['tp'] ??
+            json['time'] ??
+            json['totalTime'] ??
+            json['cnt'] ??
+            json['duration'],
         0,
       );
-      studyMs = (rawTime > 0 && rawTime < 500000000) ? rawTime * 1000 : rawTime;
     }
 
     final sessionStart = dl?['ss'] != null ? safeInt(dl?['ss']) : null;
 
     // `dl.st` is an ISO timestamp with a UTC offset (verified against the live
-    // API); it carries the wall-clock start of the running session and is the
-    // only field a local elapsed-time counter can rely on. Anything that is not
-    // a parseable timestamp stays null so the UI falls back to a static value.
+    // API); offset-less values are parsed as UTC rather than local time.
     final rawSessionStart = dl?['st'];
     final sessionStartedAt =
-        rawSessionStart is String && rawSessionStart.isNotEmpty
-            ? DateTime.tryParse(rawSessionStart)
+        rawSessionStart is String && rawSessionStart.trim().isNotEmpty
+            ? StudyDayHelper.parseInstant(
+                rawSessionStart.trim(),
+                gmtOffset: Duration.zero,
+              )
             : null;
 
     return GroupMemberModel(
       userId: safeInt(json['ud'] ?? json['userId'] ?? json['id']),
-      name: safeString(json['n'] ?? json['name'] ?? json['nickname'], 'Membro').trim(),
+      name: safeString(json['n'] ?? json['name'] ?? json['nickname'], 'Member').trim(),
       studiconId: studiconId,
       isStudying: isStudying,
       isPaused: isPaused,

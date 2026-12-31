@@ -90,7 +90,7 @@ class SubjectRepository {
     final raw = response.data;
     final data = raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
     if (data['s'] != true) {
-      throw Exception(data['m'] ?? trMsg('subject_create_failed', fallback: 'Falha ao criar matéria'));
+      throw Exception(data['m'] ?? trMsg('subject_create_failed', fallback: 'Failed to create subject'));
     }
 
     final rawSb = data['sb'] ?? data['subject'];
@@ -175,6 +175,7 @@ class SubjectRepository {
               subjects: merged,
               todayTotalMs: result.todayTotalMs,
               todayRestMs: result.todayRestMs,
+              fromCache: true,
             );
           }
         }
@@ -352,7 +353,7 @@ class SubjectRepository {
         data: {'id': subjectId},
       );
       final data = response.data;
-      return data is Map<String, dynamic> && data['s'] == true;
+      return data is Map && data['s'] == true;
     } catch (_) {}
     return false;
   }
@@ -369,7 +370,7 @@ class SubjectRepository {
         },
       );
       final data = response.data;
-      return data is Map<String, dynamic> && data['s'] == true;
+      return data is Map && data['s'] == true;
     } catch (_) {}
     return false;
   }
@@ -385,7 +386,7 @@ class SubjectRepository {
         },
       );
       final data = response.data;
-      return data is Map<String, dynamic> && data['s'] == true;
+      return data is Map && data['s'] == true;
     } catch (_) {}
     return false;
   }
@@ -401,7 +402,7 @@ class SubjectRepository {
         data: {'orders': orders},
       );
       final data = response.data;
-      return data is Map<String, dynamic> && data['s'] == true;
+      return data is Map && data['s'] == true;
     } catch (_) {}
     return false;
   }

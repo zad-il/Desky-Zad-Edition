@@ -203,12 +203,18 @@ class OfflineSyncRepository {
       final sb = entry['sb']?.toString() ?? '';
       if (sb != session.subjectTitle) continue;
       final rawSt = entry['st'];
-      if (rawSt is! String || rawSt.trim().isEmpty) continue;
-      // Treat naive timestamps without an explicit zone as UTC.
-      final parsed = StudyDayHelper.parseInstant(
-        rawSt,
-        gmtOffset: Duration.zero,
-      );
+      DateTime? parsed;
+      if (rawSt is num && rawSt > 0) {
+        final intVal = rawSt.toInt();
+        final ms = intVal < 100000000000 ? intVal * 1000 : intVal;
+        parsed = DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
+      } else if (rawSt is String && rawSt.trim().isNotEmpty) {
+        // Treat naive timestamps without an explicit zone as UTC.
+        parsed = StudyDayHelper.parseInstant(
+          rawSt.trim(),
+          gmtOffset: Duration.zero,
+        );
+      }
       if (parsed == null) continue;
       if ((parsed.toUtc().millisecondsSinceEpoch - targetMs).abs() <= 10000) {
         return true;
@@ -246,6 +252,12 @@ class OfflineSyncRepository {
     // duplicating a session that actually committed on the server.
     final reloadData =
         await _timerRepository.fetchReloadInfo(includeSubjects: false);
+    if (reloadData == null) {
+      return const StudySubmitResult.transientError(
+        code: 'DEDUP_CHECK_FAILED',
+        message: 'Could not verify server log before retry; will retry later.',
+      );
+    }
     if (_sessionAlreadyInDailyLog(reloadData, session)) {
       return const StudySubmitResult.success({'s': true, 'deduplicated': true});
     }

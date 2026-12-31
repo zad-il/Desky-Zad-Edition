@@ -31,8 +31,27 @@ class TimerScreen extends ConsumerWidget {
     return '${s}s';
   }
 
+  Color _foregroundFor(Color background) =>
+      ThemeData.estimateBrightnessForColor(background) == Brightness.dark
+          ? Colors.white
+          : const Color(0xFF14121B);
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen<String?>(
+      timerNotifierProvider.select((s) => s.lastError),
+      (prev, next) {
+        if (next != null && next.isNotEmpty && next != prev) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(next),
+              backgroundColor: AppColors.error,
+            ),
+          );
+          ref.read(timerNotifierProvider.notifier).clearLastError();
+        }
+      },
+    );
     final isRunning =
         ref.watch(timerNotifierProvider.select((s) => s.isRunning));
     final isPaused =
@@ -229,7 +248,11 @@ class TimerScreen extends ConsumerWidget {
                 final attentionItem = syncState.firstAttentionSession;
                 final hasAttention = syncState.hasNeedsAttention;
                 final useErrorTone = isExpired || hasAttention;
-                final accent = useErrorTone ? AppColors.error : AppColors.warning;
+                final isLight =
+                    Theme.of(context).brightness == Brightness.light;
+                final accent = useErrorTone
+                    ? (isLight ? const Color(0xFFB3263E) : AppColors.error)
+                    : (isLight ? const Color(0xFF9A6700) : AppColors.warning);
                 final word = syncState.pendingCount == 1 ? 'session' : 'sessions';
 
                 final String headline;
@@ -288,7 +311,7 @@ class TimerScreen extends ConsumerWidget {
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                color: accent,
+                                color: context.appTextPrimary,
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -556,7 +579,7 @@ class TimerScreen extends ConsumerWidget {
                                   Icons.play_arrow_rounded,
                                   color: currentSubject == null
                                       ? context.appTextMuted
-                                      : Theme.of(context).colorScheme.onPrimary,
+                                      : _foregroundFor(currentSubjectColor),
                                   size: 28,
                                 ),
                                 label: Text(
@@ -568,9 +591,7 @@ class TimerScreen extends ConsumerWidget {
                                     fontWeight: FontWeight.w800,
                                     color: currentSubject == null
                                         ? context.appTextMuted
-                                        : Theme.of(context)
-                                            .colorScheme
-                                            .onPrimary,
+                                        : _foregroundFor(currentSubjectColor),
                                   ),
                                 ),
                               ),
@@ -585,14 +606,16 @@ class TimerScreen extends ConsumerWidget {
                                   shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(30)),
                                 ),
-                                icon: const Icon(Icons.pause_rounded,
-                                    color: Colors.white, size: 24),
+                                icon: Icon(Icons.pause_rounded,
+                                    color: _foregroundFor(AppColors.resting),
+                                    size: 24),
                                 label: Text(
                                     t
                                         .tr('pause', fallback: 'PAUSE')
                                         .toUpperCase(),
-                                    style: const TextStyle(
-                                        color: Colors.white,
+                                    style: TextStyle(
+                                        color:
+                                            _foregroundFor(AppColors.resting),
                                         fontWeight: FontWeight.w700)),
                               ),
                               const SizedBox(width: 16),
@@ -605,14 +628,15 @@ class TimerScreen extends ConsumerWidget {
                                   shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(30)),
                                 ),
-                                icon: const Icon(Icons.stop_rounded,
-                                    color: Colors.white, size: 24),
+                                icon: Icon(Icons.stop_rounded,
+                                    color: _foregroundFor(AppColors.error),
+                                    size: 24),
                                 label: Text(
                                     t
                                         .tr('stop', fallback: 'STOP')
                                         .toUpperCase(),
-                                    style: const TextStyle(
-                                        color: Colors.white,
+                                    style: TextStyle(
+                                        color: _foregroundFor(AppColors.error),
                                         fontWeight: FontWeight.w700)),
                               ),
                             ],
@@ -626,14 +650,16 @@ class TimerScreen extends ConsumerWidget {
                                   shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(30)),
                                 ),
-                                icon: const Icon(Icons.play_arrow_rounded,
-                                    color: Colors.white, size: 24),
+                                icon: Icon(Icons.play_arrow_rounded,
+                                    color: _foregroundFor(currentSubjectColor),
+                                    size: 24),
                                 label: Text(
                                     t
                                         .tr('restart', fallback: 'RESUME')
                                         .toUpperCase(),
-                                    style: const TextStyle(
-                                        color: Colors.white,
+                                    style: TextStyle(
+                                        color: _foregroundFor(
+                                            currentSubjectColor),
                                         fontWeight: FontWeight.w700)),
                               ),
                               const SizedBox(width: 16),
@@ -646,14 +672,15 @@ class TimerScreen extends ConsumerWidget {
                                   shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(30)),
                                 ),
-                                icon: const Icon(Icons.stop_rounded,
-                                    color: Colors.white, size: 24),
+                                icon: Icon(Icons.stop_rounded,
+                                    color: _foregroundFor(AppColors.error),
+                                    size: 24),
                                 label: Text(
                                     t
                                         .tr('stop', fallback: 'STOP')
                                         .toUpperCase(),
-                                    style: const TextStyle(
-                                        color: Colors.white,
+                                    style: TextStyle(
+                                        color: _foregroundFor(AppColors.error),
                                         fontWeight: FontWeight.w700)),
                               ),
                             ],

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/network/app_freshness_coordinator.dart';
@@ -689,40 +690,41 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
     );
   }
 
-  /// The server row lags behind the local timer by up to one poll interval, so
-  /// the current user's own row is always resolved locally. Without this their
-  /// card can sit in the "studying" section while the card itself says resting.
-  bool _rowIsStudying(GroupMemberModel member) {
-    final me = ref.read(authStateProvider).user?.id;
-    if (me != null && member.userId == me) {
-      return ref.read(timerNotifierProvider).isRunning;
-    }
-    return member.isStudying;
-  }
-
-  bool _rowIsPaused(GroupMemberModel member) {
-    final me = ref.read(authStateProvider).user?.id;
-    if (me != null && member.userId == me) {
-      return ref.read(timerNotifierProvider).isPaused;
-    }
-    return member.isPaused;
-  }
-
   Widget _buildMembersGridTab(AppTranslation t) {
+    final currentUserId = ref.watch(authStateProvider.select((s) => s.user?.id));
+    final localTimer = ref.watch(
+      timerNotifierProvider.select(
+        (s) => (
+          isRunning: s.isRunning,
+          isPaused: s.isPaused,
+          todayTotalMs: s.todayTotalMs,
+        ),
+      ),
+    );
+    final now = DateTime.now();
+    bool isMeMember(GroupMemberModel m) =>
+        currentUserId != null && m.userId == currentUserId;
+    bool rowIsStudying(GroupMemberModel m) =>
+        isMeMember(m) ? localTimer.isRunning : m.isStudying;
+    bool rowIsPaused(GroupMemberModel m) =>
+        isMeMember(m) ? localTimer.isPaused : m.isPaused;
+    int effectiveMs(GroupMemberModel m) =>
+        isMeMember(m) ? localTimer.todayTotalMs : m.effectiveStudyMs(now);
+
     final studyingMembers =
-        _members.where((m) => _rowIsStudying(m) && !_rowIsPaused(m)).toList()
+        _members.where((m) => rowIsStudying(m) && !rowIsPaused(m)).toList()
           ..sort((a, b) {
-            final cmp = b.studyMs.compareTo(a.studyMs);
+            final cmp = effectiveMs(b).compareTo(effectiveMs(a));
             if (cmp != 0) return cmp;
-            return a.name.compareTo(b.name);
+            return a.name.toLowerCase().compareTo(b.name.toLowerCase());
           });
 
     final restingMembers =
-        _members.where((m) => !_rowIsStudying(m) || _rowIsPaused(m)).toList()
+        _members.where((m) => !rowIsStudying(m) || rowIsPaused(m)).toList()
           ..sort((a, b) {
-            final cmp = b.studyMs.compareTo(a.studyMs);
+            final cmp = effectiveMs(b).compareTo(effectiveMs(a));
             if (cmp != 0) return cmp;
-            return a.name.compareTo(b.name);
+            return a.name.toLowerCase().compareTo(b.name.toLowerCase());
           });
 
     if (_members.isEmpty) {
@@ -844,6 +846,8 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
                 isRunning: s.isRunning,
                 isPaused: s.isPaused,
                 sessionStartAt: s.sessionStartAt,
+                todayTotalMs: s.todayTotalMs,
+                dailyGoalMinutes: s.dailyGoalMinutes,
               ),
             ),
           )
@@ -855,10 +859,21 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
         isMe ? localTimer!.sessionStartAt : member.sessionStartedAt;
 
     final isActivelyStudying = isStudying && !isPaused;
+    final now = DateTime.now();
+    final effectiveTotalMs = isMe
+        ? localTimer!.todayTotalMs
+        : member.effectiveStudyMs(now);
+    final currentSegmentMs = isMe && localTimer!.sessionStartAt != null
+        ? math.max(0, now.difference(localTimer.sessionStartAt!).inMilliseconds)
+        : 0;
+    final displayBaseMs = isMe
+        ? math.max(0, localTimer!.todayTotalMs - currentSegmentMs)
+        : member.studyMs;
     final pose = CdnResolver.resolvePose(
       isStudying: isStudying,
       isPaused: isPaused,
-      studyMs: member.studyMs,
+      studyMs: effectiveTotalMs,
+      dailyGoalMs: isMe ? localTimer!.dailyGoalMinutes * 60000 : 0,
     );
 
     return InkWell(
@@ -929,10 +944,10 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
                 isStudying: isStudying,
                 isPaused: isPaused,
                 sessionStartedAt: sessionStartedAt,
-                baseMs: member.studyMs,
+                baseMs: displayBaseMs,
                 activePrefix: t.tr("studying", fallback: "Studying"),
                 staticLabel:
-                    '${t.tr("studying", fallback: "Studying")} (${_formatMs(member.studyMs)})',
+                    '${t.tr("studying", fallback: "Studying")} (${_formatMs(effectiveTotalMs)})',
                 style: TextStyle(
                   fontSize: 12,
                   color: context.appPrimary,
@@ -941,14 +956,14 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
             else
               Text(
                 isPaused
-                    ? '${t.tr("paused", fallback: "Paused")} (${_formatMs(member.studyMs)})'
-                    : '${t.tr("resting", fallback: "Resting")} (${_formatMs(member.studyMs)})',
+                    ? '${t.tr("paused", fallback: "Paused")} (${_formatMs(effectiveTotalMs)})'
+                    : '${t.tr("resting", fallback: "Resting")} (${_formatMs(effectiveTotalMs)})',
                 style: TextStyle(
                   fontSize: 12,
                   color: isPaused ? AppColors.warning : context.appTextMuted,
                 ),
               ),
-            if (!isActivelyStudying) ...[
+            if (!isActivelyStudying && !isMe) ...[
               const SizedBox(height: 8),
               InkWell(
                 onTap: () => _shakeUser(member),

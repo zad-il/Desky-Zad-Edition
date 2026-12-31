@@ -311,10 +311,35 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
   }
 
+  Future<void>? _refreshGroupsInFlight;
+  DateTime? _lastGroupsRefreshAt;
+
   Future<void> refreshUserGroups() async {
+    final inFlight = _refreshGroupsInFlight;
+    if (inFlight != null) {
+      return inFlight;
+    }
+    if (_lastGroupsRefreshAt != null &&
+        DateTime.now().difference(_lastGroupsRefreshAt!) <
+            const Duration(milliseconds: 1500)) {
+      return;
+    }
+    final future = _doRefreshUserGroups();
+    _refreshGroupsInFlight = future;
+    try {
+      await future;
+    } finally {
+      if (identical(_refreshGroupsInFlight, future)) {
+        _refreshGroupsInFlight = null;
+      }
+    }
+  }
+
+  Future<void> _doRefreshUserGroups() async {
     try {
       final result = await _repository.fetchUserGroupsStrict();
       if (state.user != null && result.succeeded) {
+        _lastGroupsRefreshAt = DateTime.now();
         final updatedUser = state.user!.copyWith(userGroups: result.groups);
         state = state.copyWith(user: updatedUser);
         await _repository.cacheUser(updatedUser);

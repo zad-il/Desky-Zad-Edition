@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/network/connection_controller.dart';
 import '../../core/utils/json_utils.dart';
 import '../../core/utils/study_day_helper.dart';
 import '../../data/models/subject_model.dart';
@@ -37,6 +38,7 @@ class TimerState {
   final String lastStudyDate;
   final int studiconId;
   final DateTime? lastServerSyncAt;
+  final String? lastError;
 
   const TimerState({
     this.isRunning = false,
@@ -54,6 +56,7 @@ class TimerState {
     this.lastStudyDate = '',
     this.studiconId = -1,
     this.lastServerSyncAt,
+    this.lastError,
   });
 
   TimerState copyWith({
@@ -72,9 +75,11 @@ class TimerState {
     String? lastStudyDate,
     int? studiconId,
     DateTime? lastServerSyncAt,
+    String? lastError,
     bool clearSessionStartAt = false,
     bool clearRestStartAt = false,
     bool clearCurrentSubject = false,
+    bool clearLastError = false,
   }) {
     return TimerState(
       isRunning: isRunning ?? this.isRunning,
@@ -95,6 +100,7 @@ class TimerState {
       lastStudyDate: lastStudyDate ?? this.lastStudyDate,
       studiconId: studiconId ?? this.studiconId,
       lastServerSyncAt: lastServerSyncAt ?? this.lastServerSyncAt,
+      lastError: clearLastError ? null : (lastError ?? this.lastError),
     );
   }
 }
@@ -119,6 +125,7 @@ class TimerNotifier extends StateNotifier<TimerState> {
   final OfflineSyncRepository? _offlineSyncRepository;
   final TimerSessionStore _sessionStore;
   final VoidCallback? _onSessionEnqueued;
+  final VoidCallback? _onRequestSync;
   final Duration _syncStopTimeout;
   Timer? _ticker;
   Timer? _dayResetTimer;
@@ -136,6 +143,11 @@ class TimerNotifier extends StateNotifier<TimerState> {
 
   /// Whether the server has ever confirmed this session as running.
   bool _serverConfirmedSession = false;
+
+  /// Whether connectivity dropped while the current session was running.
+  /// Prevents server reconciliation or truncated `/study/stop` responses from
+  /// silently discarding offline study minutes.
+  bool _disconnectedDuringSession = false;
 
   /// Bumped whenever a start/pause/stop transition happens so late responses
   /// never overwrite a newer session's state.
@@ -158,6 +170,7 @@ class TimerNotifier extends StateNotifier<TimerState> {
     OfflineSyncRepository? offlineSyncRepository,
     TimerSessionStore? sessionStore,
     VoidCallback? onSessionEnqueued,
+    VoidCallback? onRequestSync,
     Duration syncStopTimeout = const Duration(seconds: 12),
     int userStudiconId = -1,
     int? ownerUserId,
@@ -171,6 +184,7 @@ class TimerNotifier extends StateNotifier<TimerState> {
         _offlineSyncRepository = offlineSyncRepository,
         _sessionStore = sessionStore ?? TimerSessionStore(),
         _onSessionEnqueued = onSessionEnqueued,
+        _onRequestSync = onRequestSync,
         _syncStopTimeout = syncStopTimeout,
         _ownerUserId = ownerUserId,
         _dayResetHour = dayResetHour,
@@ -275,6 +289,7 @@ class TimerNotifier extends StateNotifier<TimerState> {
       currentSubject: subject ?? state.currentSubject,
     );
     _serverConfirmedSession = false;
+    _disconnectedDuringSession = snapshot.disconnectedDuringSession;
     _startTicker();
     debugPrint(
         '[timer] restored local session started at ${snapshot.startAt.toIso8601String()}');
@@ -321,16 +336,16 @@ class TimerNotifier extends StateNotifier<TimerState> {
         final rawIsStudying = p?['is'] ?? dl?['is'];
         final hasSm = dl?['sm'] != null;
         final hasAd = dl?['ad'] != null;
-        final serverTotalMs = dl != null && (hasSm || hasAd)
+        final int? serverTotalMs = dl != null && (hasSm || hasAd)
             ? safeInt(dl['sm']) + safeInt(dl['ad'])
             : (dl?['tp'] != null
                 ? safeInt(dl?['tp'])
-                : safeInt(p?['tm']));
+                : (p?['tm'] != null ? safeInt(p!['tm']) : null));
 
         if (rawIsStudying is bool) {
           if (rawIsStudying && !state.isRunning) {
             if (state.isPaused) return;
-            if (serverTotalMs > _serverTodayTotalMs) {
+            if (serverTotalMs != null && serverTotalMs > _serverTodayTotalMs) {
               _serverTodayTotalMs = serverTotalMs;
             }
             final mergedDl = <String, dynamic>{
@@ -346,8 +361,10 @@ class TimerNotifier extends StateNotifier<TimerState> {
             final serverSawTheStop = serverStop != null &&
                 startAt != null &&
                 serverStop.isAfter(startAt);
-            if (_serverConfirmedSession || serverSawTheStop) {
-              await _stopFromServer();
+            if (_serverConfirmedSession ||
+                serverSawTheStop ||
+                _disconnectedDuringSession) {
+              await _stopFromServer(serverTotalMs: serverTotalMs);
             } else {
               debugPrint(
                 '[timer] reload/info reports no active session; keeping local '
@@ -356,8 +373,7 @@ class TimerNotifier extends StateNotifier<TimerState> {
             }
             return;
           } else if (!rawIsStudying && !state.isRunning && !state.isPaused) {
-            if ((dl != null || p?['tm'] != null) &&
-                serverTotalMs != _serverTodayTotalMs) {
+            if (serverTotalMs != null && serverTotalMs != _serverTodayTotalMs) {
               _serverTodayTotalMs = serverTotalMs;
               await loadSubjects();
             }
@@ -377,22 +393,30 @@ class TimerNotifier extends StateNotifier<TimerState> {
       if (!mounted || sessionGen != _sessionGeneration) return;
       final dl = log?['dl'];
       if (dl is! Map) return;
+      final dlMap = Map<String, dynamic>.from(dl);
 
-      final isStudying = dl['is'];
+      final isStudying = dlMap['is'];
       if (isStudying is! bool) return;
+      final hasSm = dlMap['sm'] != null;
+      final hasAd = dlMap['ad'] != null;
+      final int? serverTotalMs = (hasSm || hasAd)
+          ? safeInt(dlMap['sm']) + safeInt(dlMap['ad'])
+          : (dlMap['tp'] != null ? safeInt(dlMap['tp']) : null);
 
       if (isStudying && !state.isRunning) {
         if (state.isPaused) return;
-        await _adoptServerSession(Map<String, dynamic>.from(dl));
+        await _adoptServerSession(dlMap);
       } else if (!isStudying && state.isRunning) {
-        final serverStop = _parseServerInstant(dl['sp']);
+        final serverStop = _parseServerInstant(dlMap['sp']);
         final startAt = state.sessionStartAt;
         final serverSawTheStop = serverStop != null &&
             startAt != null &&
             serverStop.isAfter(startAt);
 
-        if (_serverConfirmedSession || serverSawTheStop) {
-          await _stopFromServer();
+        if (_serverConfirmedSession ||
+            serverSawTheStop ||
+            _disconnectedDuringSession) {
+          await _stopFromServer(serverTotalMs: serverTotalMs);
         } else {
           debugPrint(
             '[timer] day log still reports no active session; keeping the local '
@@ -426,38 +450,83 @@ class TimerNotifier extends StateNotifier<TimerState> {
       currentSubject: subject ?? state.currentSubject,
     );
     _serverConfirmedSession = true;
+    _disconnectedDuringSession = false;
     _startTicker();
     await _saveSnapshot();
     debugPrint(
         '[timer] adopted active ypt session started at ${startAt.toIso8601String()}');
   }
 
-  Future<void> _stopFromServer() async {
+  Future<void> _stopFromServer({int? serverTotalMs}) async {
     final wasServerConfirmed = _serverConfirmedSession;
-    final unsynced = wasServerConfirmed ? null : _captureFocusSync();
+    final hadDisconnect = _disconnectedDuringSession;
+    final now = DateTime.now();
+    final currentSub = state.currentSubject;
+    final captured = _captureFocusSync();
+    final liveElapsed = captured != null
+        ? math.max(state.sessionElapsedMs, captured.studyMs)
+        : state.sessionElapsedMs;
+    final liveTodayTotal = state.todayTotalMs +
+        math.max(0, liveElapsed - state.sessionElapsedMs);
 
     _ticker?.cancel();
     _cancelReconcileTimer();
     _accumulatedSessionMs = 0;
     _accumulatedRestMs = 0;
     _serverConfirmedSession = false;
+    _disconnectedDuringSession = false;
 
-    if (unsynced != null &&
-        unsynced.studyMs > 0 &&
-        _offlineSyncRepository != null) {
-      await _enqueueOfflineSlice(
-        capture: unsynced,
-        serverStarted: false,
-      );
+    if (hadDisconnect) {
+      final int missingMs = serverTotalMs != null
+          ? (liveTodayTotal - _pendingTodayMs - serverTotalMs)
+              .clamp(0, math.max(0, liveElapsed))
+              .toInt()
+          : math.max(0, liveElapsed);
+      if (serverTotalMs != null) {
+        _serverTodayTotalMs = serverTotalMs;
+      }
+      if (missingMs >= 10000 &&
+          currentSub != null &&
+          _offlineSyncRepository != null) {
+        await _enqueueOfflineSlice(
+          capture: _FocusCapture(
+            studyMs: missingMs,
+            startAt: now.subtract(Duration(milliseconds: missingMs)),
+            subject: currentSub,
+          ),
+          serverStarted: false,
+        );
+        _onRequestSync?.call();
+      }
+    } else {
+      final unsynced = wasServerConfirmed ? null : captured;
+      if (serverTotalMs != null) {
+        _serverTodayTotalMs = serverTotalMs;
+      }
+      if (unsynced != null &&
+          unsynced.studyMs > 0 &&
+          _offlineSyncRepository != null) {
+        await _enqueueOfflineSlice(
+          capture: unsynced,
+          serverStarted: false,
+        );
+      }
     }
 
     if (!mounted) return;
+    final nextTodayTotal = serverTotalMs != null || hadDisconnect
+        ? math.max(
+            _serverTodayTotalMs + _pendingTodayMs,
+            hadDisconnect ? liveTodayTotal : 0,
+          )
+        : state.todayTotalMs;
     state = state.copyWith(
       isRunning: false,
       isPaused: false,
       sessionElapsedMs: 0,
       lastSyncedSessionElapsedMs: 0,
       sessionRestMs: 0,
+      todayTotalMs: nextTodayTotal,
       clearSessionStartAt: true,
       clearRestStartAt: true,
     );
@@ -489,6 +558,7 @@ class TimerNotifier extends StateNotifier<TimerState> {
       subjectId: subject.id,
       subjectTitle: subject.title,
       startAt: startAt.toUtc(),
+      disconnectedDuringSession: _disconnectedDuringSession,
     ));
   }
 
@@ -525,6 +595,7 @@ class TimerNotifier extends StateNotifier<TimerState> {
     _accumulatedSessionMs = 0;
     _accumulatedRestMs = 0;
     _serverConfirmedSession = false;
+    _disconnectedDuringSession = false;
     _hasLoadedServerOnce = false;
     _serverTodayTotalMs = 0;
     _serverTodayRestMs = 0;
@@ -540,6 +611,23 @@ class TimerNotifier extends StateNotifier<TimerState> {
   }
 
   bool get hasActiveSession => state.isRunning || state.isPaused;
+
+  bool get isSessionRunning => state.isRunning;
+
+  void clearLastError() {
+    if (state.lastError != null) {
+      state = state.copyWith(clearLastError: true);
+    }
+  }
+
+  /// Marks the currently running session as having experienced a network
+  /// outage so subsequent server reconciliation or truncated `/study/stop`
+  /// responses preserve and enqueue uncredited offline minutes via `/study/add`.
+  void markConnectionLost() {
+    if (!state.isRunning || _disconnectedDuringSession) return;
+    _disconnectedDuringSession = true;
+    _saveSnapshot();
+  }
 
   /// Attaches an authenticated user ID when auth hydrates after an unowned
   /// local session is already running or paused, without resetting the timer.
@@ -565,6 +653,7 @@ class TimerNotifier extends StateNotifier<TimerState> {
     _accumulatedSessionMs = 0;
     _accumulatedRestMs = 0;
     _serverConfirmedSession = false;
+    _disconnectedDuringSession = false;
     _hasLoadedServerOnce = false;
     _serverTodayTotalMs = 0;
     _serverTodayRestMs = 0;
@@ -724,6 +813,7 @@ class TimerNotifier extends StateNotifier<TimerState> {
     final previous = state;
 
     _serverConfirmedSession = false;
+    _disconnectedDuringSession = false;
     final generation = ++_startGeneration;
 
     _accumulatedSessionMs = state.sessionElapsedMs;
@@ -753,7 +843,11 @@ class TimerNotifier extends StateNotifier<TimerState> {
       if (generation != _startGeneration) return;
       if (!accepted) await _rollbackStart(previous);
     } catch (_) {
-      if (generation == _startGeneration) _serverConfirmedSession = false;
+      if (generation == _startGeneration) {
+        _serverConfirmedSession = false;
+        _disconnectedDuringSession = true;
+        await _saveSnapshot();
+      }
     }
   }
 
@@ -764,6 +858,7 @@ class TimerNotifier extends StateNotifier<TimerState> {
     _accumulatedSessionMs = previous.sessionElapsedMs;
     _accumulatedRestMs = 0;
     _serverConfirmedSession = false;
+    _disconnectedDuringSession = false;
     state = state.copyWith(
       isRunning: false,
       isPaused: previous.isPaused,
@@ -895,14 +990,18 @@ class TimerNotifier extends StateNotifier<TimerState> {
   Future<void> _syncCompletedFocusSession({
     _FocusCapture? capture,
     required bool serverStarted,
+    bool hadDisconnect = false,
+    int? generationOverride,
     Duration? timeout,
   }) async {
     final pending = capture ?? _captureFocusSync();
     if (pending == null) return;
 
-    final generationAtCall = _startGeneration;
+    final generationAtCall = generationOverride ?? _startGeneration;
+    final previousServerTotalMs = _serverTodayTotalMs;
     final currentSub = pending.subject;
     final safeElapsed = pending.studyMs;
+    final expectedServerTotalMs = previousServerTotalMs + safeElapsed;
     final startAt = pending.startAt;
     final stopAt = startAt.add(Duration(milliseconds: safeElapsed));
     final effectiveTimeout = timeout ?? _syncStopTimeout;
@@ -929,50 +1028,90 @@ class TimerNotifier extends StateNotifier<TimerState> {
     }
 
     if (res.succeeded) {
-      final dl = res.data?['dl'] as Map<String, dynamic>?;
+      final rawDl = res.data?['dl'];
+      final dl = rawDl is Map ? Map<String, dynamic>.from(rawDl) : null;
       final hasSm = dl?['sm'] != null;
       final hasAd = dl?['ad'] != null;
-      final serverTotalMs = (hasSm || hasAd)
-          ? safeInt(dl?['sm']) + safeInt(dl?['ad'])
-          : safeInt(dl?['tp']);
+      final int? serverTotalMs = dl != null && (hasSm || hasAd)
+          ? safeInt(dl['sm']) + safeInt(dl['ad'])
+          : (dl?['tp'] != null ? safeInt(dl['tp']) : null);
 
-      if (_baseSubjects.isNotEmpty) {
+      final shortfallMs =
+          serverTotalMs != null ? expectedServerTotalMs - serverTotalMs : 0;
+      final shouldEnqueueShortfall = serverTotalMs != null &&
+          shortfallMs > 0 &&
+          ((hadDisconnect && shortfallMs >= 15000) ||
+              (!hadDisconnect &&
+                  safeElapsed >= 60000 &&
+                  serverTotalMs <= previousServerTotalMs + 5000));
+      final deltaMs = shouldEnqueueShortfall
+          ? shortfallMs.clamp(1000, safeElapsed).toInt()
+          : 0;
+      final creditedMs = shouldEnqueueShortfall
+          ? math.max(0, safeElapsed - deltaMs)
+          : safeElapsed;
+
+      if (_baseSubjects.isNotEmpty && creditedMs > 0) {
         _baseSubjects = _baseSubjects.map((s) {
           if (s.id == currentSub.id) {
-            return s.copyWith(studyMs: s.studyMs + safeElapsed);
+            return s.copyWith(studyMs: s.studyMs + creditedMs);
           }
           return s;
         }).toList();
       }
 
-      if (serverTotalMs > 0) {
+      if (serverTotalMs != null && serverTotalMs >= 0) {
         _serverTodayTotalMs = serverTotalMs;
+      }
+
+      if (shouldEnqueueShortfall && _offlineSyncRepository != null) {
+        await _enqueueOfflineSlice(
+          capture: _FocusCapture(
+            studyMs: deltaMs,
+            startAt: stopAt.subtract(Duration(milliseconds: deltaMs)),
+            subject: currentSub,
+          ),
+          serverStarted: false,
+        );
+        _onRequestSync?.call();
       }
 
       if (!mounted) return;
       final updatedSubjects = _baseSubjects.isNotEmpty
           ? _applyOverlayToSubjects(_baseSubjects, _pendingBySubject)
           : state.subjects.map((s) {
-              if (s.id == currentSub.id) {
-                return s.copyWith(studyMs: s.studyMs + safeElapsed);
+              if (!shouldEnqueueShortfall &&
+                  s.id == currentSub.id &&
+                  creditedMs > 0) {
+                return s.copyWith(studyMs: s.studyMs + creditedMs);
               }
               return s;
             }).toList();
 
       final isCurrentGeneration = generationAtCall == _startGeneration;
-      final nextTodayTotal = serverTotalMs > 0
+      final serverBackedTotal = serverTotalMs != null && serverTotalMs >= 0
           ? _serverTodayTotalMs + _pendingTodayMs
           : state.todayTotalMs;
+      final nextTodayTotal = isCurrentGeneration
+          ? math.max(
+              serverBackedTotal,
+              shouldEnqueueShortfall ? state.todayTotalMs : 0,
+            )
+          : math.max(
+              state.todayTotalMs,
+              _serverTodayTotalMs +
+                  _pendingTodayMs +
+                  (state.isRunning ? state.sessionElapsedMs : 0),
+            );
 
       state = state.copyWith(
         lastSyncedSessionElapsedMs: isCurrentGeneration
             ? state.sessionElapsedMs
             : state.lastSyncedSessionElapsedMs,
         subjects: updatedSubjects,
-        todayTotalMs: isCurrentGeneration
-            ? nextTodayTotal
-            : math.max(state.todayTotalMs, nextTodayTotal),
-        currentSubject: state.currentSubject?.id == currentSub.id
+        todayTotalMs: nextTodayTotal,
+        currentSubject: isCurrentGeneration &&
+                state.currentSubject?.id == currentSub.id
             ? updatedSubjects.firstWhere(
                 (s) => s.id == currentSub.id,
                 orElse: () => currentSub.copyWith(
@@ -998,8 +1137,10 @@ class TimerNotifier extends StateNotifier<TimerState> {
     final now = DateTime.now();
     final pending = _captureFocusSync();
     final wasServerStarted = _serverConfirmedSession;
-    _startGeneration++;
+    final hadDisconnect = _disconnectedDuringSession;
+    final syncGeneration = ++_startGeneration;
     _serverConfirmedSession = false;
+    _disconnectedDuringSession = false;
 
     _accumulatedRestMs = 0;
     _accumulatedSessionMs = state.sessionElapsedMs;
@@ -1025,6 +1166,8 @@ class TimerNotifier extends StateNotifier<TimerState> {
       await _syncCompletedFocusSession(
         capture: pending,
         serverStarted: wasServerStarted,
+        hadDisconnect: hadDisconnect,
+        generationOverride: syncGeneration,
       );
     }
   }
@@ -1035,8 +1178,10 @@ class TimerNotifier extends StateNotifier<TimerState> {
 
     final pending = _captureFocusSync();
     final wasServerStarted = _serverConfirmedSession;
-    _startGeneration++;
+    final hadDisconnect = _disconnectedDuringSession;
+    final syncGeneration = ++_startGeneration;
     _serverConfirmedSession = false;
+    _disconnectedDuringSession = false;
 
     _accumulatedSessionMs = 0;
     _accumulatedRestMs = 0;
@@ -1058,6 +1203,8 @@ class TimerNotifier extends StateNotifier<TimerState> {
       await _syncCompletedFocusSession(
         capture: pending,
         serverStarted: wasServerStarted,
+        hadDisconnect: hadDisconnect,
+        generationOverride: syncGeneration,
         timeout: timeout,
       );
     }
@@ -1084,6 +1231,9 @@ class TimerNotifier extends StateNotifier<TimerState> {
   }
 
   Future<void> deleteSubject(int subjectId) async {
+    final prevBase = _baseSubjects;
+    final prevSubjects = state.subjects;
+    final prevCurrent = state.currentSubject;
     _baseSubjects = _baseSubjects.where((s) => s.id != subjectId).toList();
     final updatedList = state.subjects.where((s) => s.id != subjectId).toList();
     final isDeletingCurrent = state.currentSubject?.id == subjectId;
@@ -1095,17 +1245,36 @@ class TimerNotifier extends StateNotifier<TimerState> {
       subjects: updatedList,
       currentSubject: newCurrent,
       clearCurrentSubject: newCurrent == null,
+      clearLastError: true,
     );
 
+    bool ok = false;
     try {
       await _subjectRepository.cacheSubjects(
         _baseSubjects.isNotEmpty ? _baseSubjects : updatedList,
       );
-      await _subjectRepository.deleteSubject(subjectId);
+      ok = await _subjectRepository.deleteSubject(subjectId);
     } catch (_) {}
+    if (!ok) {
+      _baseSubjects = prevBase;
+      if (mounted) {
+        state = state.copyWith(
+          subjects: prevSubjects,
+          currentSubject: prevCurrent,
+          clearCurrentSubject: prevCurrent == null,
+          lastError: 'Failed to delete subject. Changes were reverted.',
+        );
+      }
+      await _subjectRepository.cacheSubjects(
+        prevBase.isNotEmpty ? prevBase : prevSubjects,
+      );
+    }
   }
 
   Future<void> updateSubject(SubjectModel subject) async {
+    final prevBase = _baseSubjects;
+    final prevSubjects = state.subjects;
+    final prevCurrent = state.currentSubject;
     _baseSubjects =
         _baseSubjects.map((s) => s.id == subject.id ? subject : s).toList();
     final updatedList =
@@ -1116,17 +1285,36 @@ class TimerNotifier extends StateNotifier<TimerState> {
     state = state.copyWith(
       subjects: updatedList,
       currentSubject: newCurrent,
+      clearLastError: true,
     );
 
+    bool ok = false;
     try {
       await _subjectRepository.cacheSubjects(
         _baseSubjects.isNotEmpty ? _baseSubjects : updatedList,
       );
-      await _subjectRepository.updateSubject(subject);
+      ok = await _subjectRepository.updateSubject(subject);
     } catch (_) {}
+    if (!ok) {
+      _baseSubjects = prevBase;
+      if (mounted) {
+        state = state.copyWith(
+          subjects: prevSubjects,
+          currentSubject: prevCurrent,
+          clearCurrentSubject: prevCurrent == null,
+          lastError: 'Failed to update subject. Changes were reverted.',
+        );
+      }
+      await _subjectRepository.cacheSubjects(
+        prevBase.isNotEmpty ? prevBase : prevSubjects,
+      );
+    }
   }
 
   Future<void> archiveSubject(int subjectId, bool isArchived) async {
+    final prevBase = _baseSubjects;
+    final prevSubjects = state.subjects;
+    final prevCurrent = state.currentSubject;
     _baseSubjects = _baseSubjects.map((s) {
       if (s.id == subjectId) {
         return s.copyWith(isArchived: isArchived);
@@ -1150,14 +1338,32 @@ class TimerNotifier extends StateNotifier<TimerState> {
       subjects: updatedList,
       currentSubject: newCurrent,
       clearCurrentSubject: newCurrent == null,
+      clearLastError: true,
     );
 
+    bool ok = false;
     try {
       await _subjectRepository.cacheSubjects(
         _baseSubjects.isNotEmpty ? _baseSubjects : updatedList,
       );
-      await _subjectRepository.archiveSubject(subjectId, isArchived);
+      ok = await _subjectRepository.archiveSubject(subjectId, isArchived);
     } catch (_) {}
+    if (!ok) {
+      _baseSubjects = prevBase;
+      if (mounted) {
+        state = state.copyWith(
+          subjects: prevSubjects,
+          currentSubject: prevCurrent,
+          clearCurrentSubject: prevCurrent == null,
+          lastError: isArchived
+              ? 'Failed to archive subject. Changes were reverted.'
+              : 'Failed to restore subject. Changes were reverted.',
+        );
+      }
+      await _subjectRepository.cacheSubjects(
+        prevBase.isNotEmpty ? prevBase : prevSubjects,
+      );
+    }
   }
 
   @override
@@ -1189,6 +1395,13 @@ final timerNotifierProvider =
         ref.read(offlineSyncNotifierProvider.notifier).loadPending();
       } catch (_) {}
     },
+    onRequestSync: () {
+      try {
+        if (ref.read(connectionControllerProvider).isOnline) {
+          unawaited(ref.read(offlineSyncNotifierProvider.notifier).syncNow());
+        }
+      } catch (_) {}
+    },
     userStudiconId: initialUser?.studiconId ?? -1,
     ownerUserId: initialUser?.id,
     dayResetHour: dayResetHour,
@@ -1196,6 +1409,15 @@ final timerNotifierProvider =
         DateTime.now().timeZoneOffset,
     language: 'en',
     timezone: settings.selectedCountry.timezone,
+  );
+
+  ref.listen<ConnectionStatus>(
+    connectionControllerProvider.select((s) => s.status),
+    (prev, next) {
+      if (next == ConnectionStatus.offline && notifier.isSessionRunning) {
+        notifier.markConnectionLost();
+      }
+    },
   );
 
   ref.listen<DateTime?>(

@@ -11,17 +11,20 @@ class TimerSessionSnapshot {
   final int subjectId;
   final String subjectTitle;
   final DateTime startAt;
+  final bool disconnectedDuringSession;
 
   const TimerSessionSnapshot({
     required this.subjectId,
     required this.subjectTitle,
     required this.startAt,
+    this.disconnectedDuringSession = false,
   });
 
   Map<String, dynamic> toJson() => {
         'subject_id': subjectId,
         'subject_title': subjectTitle,
         'start_at': startAt.toUtc().millisecondsSinceEpoch,
+        if (disconnectedDuringSession) 'disconnected_during_session': true,
       };
 
   factory TimerSessionSnapshot.fromJson(Map<String, dynamic> json) {
@@ -33,6 +36,8 @@ class TimerSessionSnapshot {
       subjectId: json['subject_id'] as int? ?? -1,
       subjectTitle: json['subject_title'] as String? ?? '',
       startAt: startAt,
+      disconnectedDuringSession:
+          json['disconnected_during_session'] as bool? ?? false,
     );
   }
 }

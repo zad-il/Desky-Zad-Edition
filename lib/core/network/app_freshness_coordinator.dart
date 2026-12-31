@@ -78,6 +78,13 @@ class AppFreshnessCoordinator {
       }
 
       await _reconcileTimer();
+      if (_getPendingCount() > 0 &&
+          _getConnectionStatus() == ConnectionStatus.online) {
+        await _drainSync();
+        if (_getConnectionStatus() != ConnectionStatus.online) {
+          return false;
+        }
+      }
       if (triggeredByReconnect) {
         await _loadTimerSubjects();
       }

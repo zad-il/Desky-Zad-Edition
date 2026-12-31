@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/cdn/cdn_resolver.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/localization/app_translation.dart';
@@ -132,10 +133,32 @@ class ProfileScreen extends ConsumerWidget {
               ),
               child: Row(
                 children: [
-                  StudiconAvatar(
-                    studiconId: user?.studiconId ?? -1,
-                    customAvatarUrl: user?.profilePhotoUrl,
-                    size: MediaQuery.sizeOf(context).width < 520 ? 64 : 80,
+                  Consumer(
+                    builder: (context, ref, _) {
+                      final timer = ref.watch(
+                        timerNotifierProvider.select(
+                          (s) => (
+                            isRunning: s.isRunning,
+                            isPaused: s.isPaused,
+                            todayTotalMs: s.todayTotalMs,
+                            dailyGoalMinutes: s.dailyGoalMinutes,
+                          ),
+                        ),
+                      );
+                      final pose = CdnResolver.resolvePose(
+                        isStudying: timer.isRunning,
+                        isPaused: timer.isPaused,
+                        studyMs: timer.todayTotalMs,
+                        dailyGoalMs: timer.dailyGoalMinutes * 60000,
+                      );
+                      return StudiconAvatar(
+                        studiconId: user?.studiconId ?? -1,
+                        customAvatarUrl: user?.profilePhotoUrl,
+                        pose: pose,
+                        isStudying: timer.isRunning && !timer.isPaused,
+                        size: MediaQuery.sizeOf(context).width < 520 ? 64 : 80,
+                      );
+                    },
                   ),
                   SizedBox(
                     width: MediaQuery.sizeOf(context).width < 520 ? 14 : 24,
@@ -393,11 +416,11 @@ class ProfileScreen extends ConsumerWidget {
                                                                 SnackBar(
                                                                   content: Text(
                                                                     ok
-                                                                        ? '${t.tr("category_changed_to", fallback: "Categoria alterada para")} ${cat.title}'
+                                                                        ? '${t.tr("category_changed_to", fallback: "Category changed to")} ${cat.title}'
                                                                         : t.tr(
                                                                             'category_change_fail',
                                                                             fallback:
-                                                                                'Falha ao atualizar categoria'),
+                                                                                'Failed to update category'),
                                                                   ),
                                                                   backgroundColor: ok
                                                                       ? AppColors
@@ -420,7 +443,7 @@ class ProfileScreen extends ConsumerWidget {
                                                 Navigator.of(context).pop(),
                                             child: Text(
                                                 t.tr('cancel',
-                                                    fallback: 'Cancelar'),
+                                                    fallback: 'Cancel'),
                                                 style: TextStyle(
                                                     color:
                                                         context.appTextMuted)),
