@@ -539,6 +539,8 @@ class TimerNotifier extends StateNotifier<TimerState> {
     );
   }
 
+  bool get hasActiveSession => state.isRunning || state.isPaused;
+
   /// Attaches an authenticated user ID when auth hydrates after an unowned
   /// local session is already running or paused, without resetting the timer.
   void adoptUserId({
@@ -1241,8 +1243,7 @@ final timerNotifierProvider =
     } else {
       final studiconId = ref.read(authStateProvider).user?.studiconId ?? -1;
       // Preserve an active unowned session if auth hydrates late (null -> id).
-      if (prev == null &&
-          (notifier.state.isRunning || notifier.state.isPaused)) {
+      if (prev == null && notifier.hasActiveSession) {
         notifier.adoptUserId(userId: next, studiconId: studiconId);
       } else {
         notifier.handleAccountChanged(userId: next, studiconId: studiconId);
