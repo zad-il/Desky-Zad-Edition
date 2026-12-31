@@ -44,8 +44,6 @@ Requires Windows x64 and an internet connection for authentication, groups, and 
 
 ## What's Inside
 
-One single-row top bar combining window controls (`—`, `□`, `×`) with **4 focused views** and zero secondary sub-tabs (`820×560` default, compact-safe down to `440×460`):
-
 | View | Purpose |
 | :--- | :--- |
 | **Timer** | Minimal focus timer, auto-sorted subjects (by today's study time + live/pending time), and actionable offline sync queue. |
