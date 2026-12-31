@@ -7,22 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [1.1.0] - 2026-12-31
-
-### Offline Sync and Connection Reliability
-- Real YPT offline sync via /study/add and /study/stop deduplication
-- Unified Online, Offline, and Session Expired detection with offline UI gating
-- Actionable sync queue with real server error codes, Retry, Discard, and per-account isolation
-
-### Live Freshness and Timezone Accuracy
-- Switched reconciliation to /user/v2/reload/info for mobile session sync and sm + ad totals
-- End-to-end country, GMT offset, and manual Study Day Start persistence across restarts
-- Non-destructive refreshes for Groups, Rankings, and Calendar on transient errors
-
-### UI and Theme Polish
-- High-distinction 24-color subject palette legible across all 12 themes
-- Fixed light-theme dialog contrast, Show break time toggle, and 440x460 compact layouts
-
 ## Versioning & Release Convention
 
 ### Version Number Schema
@@ -90,6 +74,22 @@ Before creating and pushing any release tag, the version string and build number
 ---
 
 ## [Unreleased]
+
+## [1.1.0] - 2026-12-31
+
+### Offline Sync and Connection Reliability
+- Real YPT offline sync via /study/add and /study/stop deduplication
+- Unified Online, Offline, and Session Expired detection with offline UI gating
+- Actionable sync queue with real server error codes, Retry, Discard, and per-account isolation
+
+### Live Freshness and Timezone Accuracy
+- Switched reconciliation to /user/v2/reload/info for mobile session sync and sm + ad totals
+- End-to-end country, GMT offset, and manual Study Day Start persistence across restarts
+- Non-destructive refreshes for Groups, Rankings, and Calendar on transient errors
+
+### UI and Theme Polish
+- High-distinction 24-color subject palette legible across all 12 themes
+- Fixed light-theme dialog contrast, Show break time toggle, and 440x460 compact layouts
 
 ## [1.0.0] - 2026-12-30
 
