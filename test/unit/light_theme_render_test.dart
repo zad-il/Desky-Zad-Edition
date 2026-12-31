@@ -84,32 +84,32 @@ class _FakeGroupRepository extends GroupRepository {
   final List<GroupMemberModel> members;
 
   @override
-  Future<List<GroupMemberModel>> fetchMembers(
+  Future<GroupListResult> fetchMembersResult(
     int groupId, {
     int countryId = 23,
     int version = 810041,
   }) async =>
-      members;
+      (items: members, succeeded: true, isAuthError: false);
 
   @override
-  Future<List<GroupMemberModel>> fetchGroupRanks(
+  Future<GroupListResult> fetchGroupRanksResult(
     int groupId, {
     String period = 'week',
     int countryId = 23,
     int categoryId = 0,
     DateTime? referenceDate,
   }) async =>
-      members;
+      (items: members, succeeded: true, isAuthError: false);
 }
 
 class _FakeRankRepository extends RankRepository {
   @override
-  Future<Map<String, dynamic>> fetchUserStats({
+  Future<({Map<String, dynamic> data, bool succeeded})> fetchUserStatsResult({
     required int userId,
     required String startDate,
     required String endDate,
   }) async =>
-      {'ls': [], 'ss': []};
+      (data: <String, dynamic>{'ls': [], 'ss': []}, succeeded: true);
 }
 
 class _FakeAuthNotifier extends AuthNotifier {

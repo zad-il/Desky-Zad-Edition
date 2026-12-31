@@ -817,20 +817,30 @@ class AuthRepository {
     } catch (_) {}
   }
 
-  Future<List<GroupModel>> fetchUserGroups() async {
+  Future<({bool succeeded, List<GroupModel> groups})>
+      fetchUserGroupsStrict() async {
     try {
       final splashData = await splashLogin();
-      if (splashData != null) {
-        final groupsRaw = splashData['gs'] ?? splashData['groups'] ?? splashData['userGroups'];
+      if (splashData != null && splashData['s'] == true) {
+        final groupsRaw = splashData['gs'] ??
+            splashData['groups'] ??
+            splashData['userGroups'];
         if (groupsRaw is List) {
-          return groupsRaw
-              .whereType<Map<String, dynamic>>()
-              .map((g) => GroupModel.fromJson(g))
+          final parsed = groupsRaw
+              .whereType<Map>()
+              .map((g) => GroupModel.fromJson(Map<String, dynamic>.from(g)))
               .toList();
+          return (succeeded: true, groups: parsed);
         }
+        return (succeeded: true, groups: const <GroupModel>[]);
       }
     } catch (_) {}
-    return [];
+    return (succeeded: false, groups: const <GroupModel>[]);
+  }
+
+  Future<List<GroupModel>> fetchUserGroups() async {
+    final result = await fetchUserGroupsStrict();
+    return result.groups;
   }
 
   Future<UserModel?> tryRestoreSession() async {

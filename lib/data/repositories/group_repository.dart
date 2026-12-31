@@ -4,6 +4,12 @@ import '../../core/utils/study_date_helper.dart';
 import '../models/group_member_model.dart';
 import '../../core/localization/app_translation.dart';
 
+typedef GroupListResult = ({
+  List<GroupMemberModel> items,
+  bool succeeded,
+  bool isAuthError,
+});
+
 class GroupRepository {
   final ApiClient _apiClient;
 
@@ -27,15 +33,95 @@ class GroupRepository {
         .toList();
   }
 
-  /// Runs one request and returns the parsed members, or an empty list when the
-  /// request fails, so several candidates can be raced together.
-  Future<List<GroupMemberModel>> _loadMembersFrom(String path) async {
+  /// Runs one request and returns a typed result so callers can distinguish a
+  /// genuine empty list from a network/auth failure.
+  Future<GroupListResult> _loadMembersResultFrom(String path) async {
     try {
       final response = await _apiClient.get(path);
-      return _membersFrom(response.data);
+      final status = response.statusCode ?? 0;
+      if (status == 401 || status == 403) {
+        return (
+          items: const <GroupMemberModel>[],
+          succeeded: false,
+          isAuthError: true,
+        );
+      }
+      final data = response.data;
+      final isExplicitFailure = data is Map && data['s'] == false;
+      if (status >= 200 && status < 300 && !isExplicitFailure) {
+        if (data is List ||
+            (data is Map &&
+                (data['s'] == true ||
+                    data.containsKey('ms') ||
+                    data.containsKey('members')))) {
+          return (
+            items: _membersFrom(data),
+            succeeded: true,
+            isAuthError: false,
+          );
+        }
+      }
+      return (
+        items: const <GroupMemberModel>[],
+        succeeded: false,
+        isAuthError: false,
+      );
     } catch (_) {
-      return const <GroupMemberModel>[];
+      return (
+        items: const <GroupMemberModel>[],
+        succeeded: false,
+        isAuthError: false,
+      );
     }
+  }
+
+  GroupListResult _mergeRacedResults(
+    List<GroupListResult> results, {
+    bool sortDescending = false,
+  }) {
+    for (final result in results) {
+      if (result.items.isNotEmpty) {
+        final items = List<GroupMemberModel>.from(result.items);
+        if (sortDescending) {
+          items.sort((a, b) => b.studyMs.compareTo(a.studyMs));
+        }
+        return (items: items, succeeded: true, isAuthError: false);
+      }
+    }
+    if (results.any((r) => r.succeeded)) {
+      return (
+        items: const <GroupMemberModel>[],
+        succeeded: true,
+        isAuthError: false,
+      );
+    }
+    if (results.any((r) => r.isAuthError)) {
+      return (
+        items: const <GroupMemberModel>[],
+        succeeded: false,
+        isAuthError: true,
+      );
+    }
+    return (
+      items: const <GroupMemberModel>[],
+      succeeded: false,
+      isAuthError: false,
+    );
+  }
+
+  Future<GroupListResult> fetchMembersResult(
+    int groupId, {
+    int countryId = ApiConstants.defaultCountryId,
+    int version = ApiConstants.defaultVersion,
+  }) async {
+    final results = await Future.wait([
+      _loadMembersResultFrom(
+        '${ApiConstants.groupMembers}?groupID=$groupId&countryID=$countryId'
+        '&isLooking=false&version=$version',
+      ),
+      _loadMembersResultFrom('${ApiConstants.groupMembers}?groupID=$groupId'),
+    ]);
+    return _mergeRacedResults(results);
   }
 
   Future<List<GroupMemberModel>> fetchMembers(
@@ -43,22 +129,15 @@ class GroupRepository {
     int countryId = ApiConstants.defaultCountryId,
     int version = ApiConstants.defaultVersion,
   }) async {
-    // Both request shapes are valid. Racing them means a slow or empty first
-    // one no longer costs a second sequential wait before the grid can render.
-    final results = await Future.wait([
-      _loadMembersFrom(
-        '${ApiConstants.groupMembers}?groupID=$groupId&countryID=$countryId'
-        '&isLooking=false&version=$version',
-      ),
-      _loadMembersFrom('${ApiConstants.groupMembers}?groupID=$groupId'),
-    ]);
-    for (final members in results) {
-      if (members.isNotEmpty) return members;
-    }
-    return [];
+    final result = await fetchMembersResult(
+      groupId,
+      countryId: countryId,
+      version: version,
+    );
+    return result.items;
   }
 
-  Future<List<GroupMemberModel>> fetchGroupRanks(
+  Future<GroupListResult> fetchGroupRanksResult(
     int groupId, {
     String period = 'week',
     int countryId = ApiConstants.defaultCountryId,
@@ -79,22 +158,30 @@ class GroupRepository {
     final query = 'type=$period&countryID=$countryId&categoryID=$categoryId'
         '&groupID=$groupId&isCam=false&date=$dateStr&page=1';
 
-    // Both hosts answer this route. Racing them keeps the worst case at one
-    // wait instead of two sequential timeouts — which is what left the group
-    // ranking tab on a spinner for ~10-15 seconds.
     final results = await Future.wait([
-      _loadMembersFrom('/logs/group/member/ranks?$query'),
-      _loadMembersFrom(
+      _loadMembersResultFrom('/logs/group/member/ranks?$query'),
+      _loadMembersResultFrom(
         '${ApiConstants.metadataCdnUrl}/logs/group/member/ranks?$query',
       ),
     ]);
-    for (final members in results) {
-      if (members.isNotEmpty) {
-        members.sort((a, b) => b.studyMs.compareTo(a.studyMs));
-        return members;
-      }
-    }
-    return [];
+    return _mergeRacedResults(results, sortDescending: true);
+  }
+
+  Future<List<GroupMemberModel>> fetchGroupRanks(
+    int groupId, {
+    String period = 'week',
+    int countryId = ApiConstants.defaultCountryId,
+    int categoryId = 0,
+    DateTime? referenceDate,
+  }) async {
+    final result = await fetchGroupRanksResult(
+      groupId,
+      period: period,
+      countryId: countryId,
+      categoryId: categoryId,
+      referenceDate: referenceDate,
+    );
+    return result.items;
   }
 
   Future<List<GroupMemberModel>> fetchWeeklyRanks(
@@ -149,7 +236,7 @@ class GroupRepository {
         'release': true,
         'canCam': true,
         'studiconID': studiconId,
-        'nickname': nickname ?? trMsg('common_user', fallback: 'Usuário'),
+        'nickname': nickname ?? trMsg('common_user', fallback: 'User'),
         'p': true,
       };
       if (password != null && password.isNotEmpty) {

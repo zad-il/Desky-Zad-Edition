@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/network/app_freshness_coordinator.dart';
+import '../../core/network/connection_controller.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/localization/app_translation.dart';
 import '../../data/models/group_model.dart';
+import '../../shared/widgets/offline_section_view.dart';
 import '../auth/auth_notifier.dart';
 import 'group_order.dart';
 import 'group_detail_screen.dart';
@@ -19,7 +22,10 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(authStateProvider.notifier).refreshUserGroups();
+      if (!mounted) return;
+      if (ref.read(connectionControllerProvider).isOnline) {
+        ref.read(authStateProvider.notifier).refreshUserGroups();
+      }
     });
   }
 
@@ -102,7 +108,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
                   builder: (context) => GroupDetailScreen(group: group),
                 ),
               );
-              if (mounted) {
+              if (mounted && ref.read(connectionControllerProvider).isOnline) {
                 ref.read(authStateProvider.notifier).refreshUserGroups();
               }
             },
@@ -120,9 +126,34 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<ConnectionStatus>(
+      connectionControllerProvider.select((s) => s.status),
+      (prev, next) {
+        if (prev != ConnectionStatus.online &&
+            next == ConnectionStatus.online) {
+          ref.read(authStateProvider.notifier).refreshUserGroups();
+        }
+      },
+    );
+    ref.listen<int>(appFreshnessTickProvider, (prev, next) {
+      if (next != prev && ref.read(connectionControllerProvider).isOnline) {
+        ref.read(authStateProvider.notifier).refreshUserGroups();
+      }
+    });
+
+    final connStatus =
+        ref.watch(connectionControllerProvider.select((s) => s.status));
+    final palette = context.palette;
+
+    if (connStatus != ConnectionStatus.online) {
+      return Scaffold(
+        backgroundColor: palette.background,
+        body: const OfflineSectionView(sectionName: 'My groups'),
+      );
+    }
+
     final myGroups = ref.watch(orderedMyGroupsProvider);
     final t = ref.watch(appTranslationProvider);
-    final palette = context.palette;
 
     return Scaffold(
       backgroundColor: palette.background,

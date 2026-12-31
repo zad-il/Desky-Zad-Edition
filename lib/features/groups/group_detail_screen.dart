@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/network/app_freshness_coordinator.dart';
+import '../../core/network/connection_controller.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/localization/app_translation.dart';
@@ -10,9 +12,11 @@ import '../../data/repositories/group_repository.dart';
 import 'lifecycle_poll_coordinator.dart';
 import 'widgets/member_live_timer.dart';
 import 'widgets/member_sheet.dart';
+import '../../shared/widgets/offline_section_view.dart';
 import '../../shared/widgets/studicon_avatar.dart';
 import '../../core/cdn/cdn_resolver.dart';
 import '../auth/auth_notifier.dart';
+import '../timer/offline_sync_notifier.dart';
 import '../timer/timer_notifier.dart';
 
 final groupRepositoryProvider = Provider<GroupRepository>((ref) {
@@ -40,6 +44,9 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
   List<GroupMemberModel> _members = [];
   List<GroupMemberModel> _groupRanks = [];
   bool _isLoadingMembers = true;
+  bool _membersRefreshFailed = false;
+  bool _ranksRefreshFailed = false;
+  int _pollTickCount = 0;
   String _selectedGroupRankPeriod = 'week';
 
   Future<void> _joinGroup() async {
@@ -117,13 +124,21 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
     }
   }
 
-  /// Starts the member poll timer (every 30 s), replacing any previous timer
-  /// so a resume cannot stack timers.
+  /// Starts the member poll timer (every 30 s, ranks every 60 s), replacing
+  /// any previous timer so a resume cannot stack timers.
   void _startPollTimers() {
     _refreshTimer?.cancel();
-    // Auto refresh active members every 30 seconds
+    if (!mounted || !ref.read(connectionControllerProvider).isOnline) return;
     _refreshTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (!mounted || !ref.read(connectionControllerProvider).isOnline) {
+        _stopPollTimers();
+        return;
+      }
+      _pollTickCount++;
       _loadMembersSilently();
+      if (_pollTickCount % 2 == 0) {
+        _loadGroupRanksSilently();
+      }
     });
   }
 
@@ -139,14 +154,19 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
     _tabController = TabController(length: 2, vsync: this);
     _pollCoordinator = LifecyclePollCoordinator(
       onResume: () {
-        // Immediate refresh on return, then the normal cadence.
+        if (!mounted || !ref.read(connectionControllerProvider).isOnline) return;
         _loadMembersSilently();
+        _loadGroupRanksSilently();
         _startPollTimers();
       },
       onBackground: _stopPollTimers,
     )..attach();
-    _loadGroupData();
-    _startPollTimers();
+    if (ref.read(connectionControllerProvider).isOnline) {
+      _loadGroupData();
+      _startPollTimers();
+    } else {
+      _isLoadingMembers = false;
+    }
   }
 
   @override
@@ -173,30 +193,99 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
   bool _isLoadingRanks = false;
 
   Future<void> _loadGroupRanksSilently() async {
+    if (!mounted || !ref.read(connectionControllerProvider).isOnline) return;
     setState(() => _isLoadingRanks = true);
     try {
       final repo = ref.read(groupRepositoryProvider);
-      final ranks = await repo.fetchGroupRanks(widget.group.id,
-          period: _selectedGroupRankPeriod);
-      if (mounted) {
+      final result = await repo.fetchGroupRanksResult(
+        widget.group.id,
+        period: _selectedGroupRankPeriod,
+      );
+      if (!mounted) return;
+      if (result.succeeded) {
         setState(() {
-          _groupRanks = ranks;
+          _groupRanks = result.items;
+          _ranksRefreshFailed = false;
+          _isLoadingRanks = false;
+        });
+      } else {
+        setState(() {
+          _ranksRefreshFailed = true;
           _isLoadingRanks = false;
         });
       }
     } catch (_) {
-      if (mounted) setState(() => _isLoadingRanks = false);
+      if (mounted) {
+        setState(() {
+          _ranksRefreshFailed = true;
+          _isLoadingRanks = false;
+        });
+      }
     }
   }
 
   Future<void> _loadMembersSilently() async {
+    if (!mounted || !ref.read(connectionControllerProvider).isOnline) return;
     try {
       final repo = ref.read(groupRepositoryProvider);
-      final list = await repo.fetchMembers(widget.group.id);
-      if (mounted) {
-        setState(() => _members = list);
+      final result = await repo.fetchMembersResult(widget.group.id);
+      if (!mounted) return;
+      if (result.succeeded) {
+        setState(() {
+          _members = result.items;
+          _membersRefreshFailed = false;
+        });
+      } else {
+        setState(() => _membersRefreshFailed = true);
       }
-    } catch (_) {}
+    } catch (_) {
+      if (mounted) setState(() => _membersRefreshFailed = true);
+    }
+  }
+
+  Widget _buildRefreshErrorChip(VoidCallback onRetry) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: AppColors.warning.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.warning.withValues(alpha: 0.5)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.sync_problem_rounded,
+              size: 16, color: context.appTextPrimary),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              "Couldn't refresh",
+              style: TextStyle(
+                color: context.appTextPrimary,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: onRetry,
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              minimumSize: const Size(0, 28),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: Text(
+              'Retry',
+              style: TextStyle(
+                color: context.appPrimary,
+                fontWeight: FontWeight.bold,
+                fontSize: 12,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _shakeUser(GroupMemberModel member) async {
@@ -230,18 +319,62 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
 
   @override
   Widget build(BuildContext context) {
-    // When your own session ends, pull the group data at once instead of
-    // waiting for the next 30-second poll, so the server row (and the ranking
-    // totals other screens read) catch up with the stop right away.
-    ref.listen<bool>(
-      timerNotifierProvider.select((state) => state.isRunning),
+    ref.listen<ConnectionStatus>(
+      connectionControllerProvider.select((s) => s.status),
       (previous, next) {
-        if (previous == true && next == false && mounted) {
+        if (next != ConnectionStatus.online) {
+          _stopPollTimers();
+        } else if (previous != ConnectionStatus.online &&
+            next == ConnectionStatus.online &&
+            mounted) {
+          _loadGroupData();
+          _startPollTimers();
+        }
+      },
+    );
+
+    // Refresh members + ranks right after /study/stop or offline sync commits
+    // on the server (avoiding racing ahead of the in-flight stop request).
+    ref.listen<DateTime?>(
+      timerNotifierProvider.select((state) => state.lastServerSyncAt),
+      (previous, next) {
+        if (next != null && next != previous && mounted) {
           _loadMembersSilently();
           _loadGroupRanksSilently();
         }
       },
     );
+    ref.listen<DateTime?>(
+      offlineSyncNotifierProvider.select((state) => state.lastSuccessfulSyncAt),
+      (previous, next) {
+        if (next != null && next != previous && mounted) {
+          _loadMembersSilently();
+          _loadGroupRanksSilently();
+        }
+      },
+    );
+    ref.listen<int>(appFreshnessTickProvider, (previous, next) {
+      if (next != previous &&
+          mounted &&
+          ref.read(connectionControllerProvider).isOnline) {
+        _loadMembersSilently();
+        _loadGroupRanksSilently();
+      }
+    });
+
+    final connStatus =
+        ref.watch(connectionControllerProvider.select((s) => s.status));
+    if (connStatus != ConnectionStatus.online) {
+      return Scaffold(
+        backgroundColor: context.palette.background,
+        appBar: AppBar(
+          title: Text(widget.group.name,
+              style: AppTextStyles.titleLarge
+                  .copyWith(color: context.appTextPrimary)),
+        ),
+        body: const OfflineSectionView(sectionName: 'Group details'),
+      );
+    }
 
     // The server row lags behind the local timer by up to one poll interval, so
     // the current user's own row is resolved locally here too: otherwise their
@@ -400,6 +533,8 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
                     ],
                   ),
                 ),
+                if (_ranksRefreshFailed && displayList.isNotEmpty)
+                  _buildRefreshErrorChip(_loadGroupRanksSilently),
                 Expanded(
                   child: _isLoadingRanks
                       ? Center(
@@ -553,6 +688,10 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
 
     return CustomScrollView(
       slivers: [
+        if (_membersRefreshFailed)
+          SliverToBoxAdapter(
+            child: _buildRefreshErrorChip(_loadMembersSilently),
+          ),
         if (studyingMembers.isNotEmpty) ...[
           SliverToBoxAdapter(
             child: Padding(

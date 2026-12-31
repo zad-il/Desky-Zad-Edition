@@ -17,13 +17,13 @@ class FakeRankRepository extends RankRepository {
       : mockStats = mockStats ?? const {'s': true, 'ls': [], 'ss': []};
 
   @override
-  Future<Map<String, dynamic>> fetchUserStats({
+  Future<({Map<String, dynamic> data, bool succeeded})> fetchUserStatsResult({
     required int userId,
     required String startDate,
     required String endDate,
   }) async {
     requestedStarts.add(startDate);
-    return mockStats;
+    return (data: mockStats, succeeded: true);
   }
 }
 
@@ -85,10 +85,27 @@ void main() {
     expect(find.text('2h 0m'), findsOneWidget);
     expect(repo.requestedStarts, isNotEmpty);
 
+    final initialQuarterStart = repo.requestedStarts.first;
     final initialCount = repo.requestedStarts.length;
-    await tester.tap(find.byIcon(Icons.chevron_left));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(repo.requestedStarts.length, greaterThan(initialCount));
+
+    // Navigate back up to 3 months to cross into the previous quarter.
+    int stepsBack = 0;
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.byIcon(Icons.chevron_left));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      stepsBack++;
+      if (repo.requestedStarts.last != initialQuarterStart) break;
+    }
+    expect(repo.requestedStarts.length, equals(initialCount + 1));
+
+    // Navigating forward back into the cached current quarter makes no extra call.
+    final countBeforeReturn = repo.requestedStarts.length;
+    for (var i = 0; i < stepsBack; i++) {
+      await tester.tap(find.byIcon(Icons.chevron_right));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(repo.requestedStarts.length, equals(countBeforeReturn));
   });
 }

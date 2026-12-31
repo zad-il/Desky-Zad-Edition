@@ -36,6 +36,7 @@ class TimerState {
   final DateTime? restStartAt;
   final String lastStudyDate;
   final int studiconId;
+  final DateTime? lastServerSyncAt;
 
   const TimerState({
     this.isRunning = false,
@@ -52,6 +53,7 @@ class TimerState {
     this.restStartAt,
     this.lastStudyDate = '',
     this.studiconId = -1,
+    this.lastServerSyncAt,
   });
 
   TimerState copyWith({
@@ -69,6 +71,7 @@ class TimerState {
     DateTime? restStartAt,
     String? lastStudyDate,
     int? studiconId,
+    DateTime? lastServerSyncAt,
     bool clearSessionStartAt = false,
     bool clearRestStartAt = false,
     bool clearCurrentSubject = false,
@@ -91,6 +94,7 @@ class TimerState {
       restStartAt: clearRestStartAt ? null : (restStartAt ?? this.restStartAt),
       lastStudyDate: lastStudyDate ?? this.lastStudyDate,
       studiconId: studiconId ?? this.studiconId,
+      lastServerSyncAt: lastServerSyncAt ?? this.lastServerSyncAt,
     );
   }
 }
@@ -289,10 +293,75 @@ class TimerNotifier extends StateNotifier<TimerState> {
   }
 
   /// Reconciles the local timer with the session YPT has open on the server.
+  ///
+  /// Prefers `POST /user/v2/reload/info` (where `p.is` and `dl.sm + dl.ad`
+  /// actually live), and falls back to `GET /logs/day` when `reload/info` is
+  /// unavailable.
   Future<void> reconcileWithServer() async {
     if (_reconciling) return;
     _reconciling = true;
     try {
+      final reload =
+          await _timerRepository.fetchReloadInfo(includeSubjects: false);
+      if (!mounted) return;
+      if (reload != null && (reload['p'] is Map || reload['dl'] is Map)) {
+        final p = reload['p'] is Map
+            ? Map<String, dynamic>.from(reload['p'] as Map)
+            : null;
+        final dl = reload['dl'] is Map
+            ? Map<String, dynamic>.from(reload['dl'] as Map)
+            : null;
+        final rawIsStudying = p?['is'] ?? dl?['is'];
+        final hasSm = dl?['sm'] != null;
+        final hasAd = dl?['ad'] != null;
+        final serverTotalMs = dl != null && (hasSm || hasAd)
+            ? safeInt(dl['sm']) + safeInt(dl['ad'])
+            : (dl?['tp'] != null
+                ? safeInt(dl?['tp'])
+                : safeInt(p?['tm']));
+
+        if (rawIsStudying is bool) {
+          if (rawIsStudying && !state.isRunning) {
+            if (state.isPaused) return;
+            if (serverTotalMs > _serverTodayTotalMs) {
+              _serverTodayTotalMs = serverTotalMs;
+            }
+            final mergedDl = <String, dynamic>{
+              if (dl != null) ...dl,
+              'st': p?['st'] ?? dl?['st'],
+              'sb': p?['sb'] ?? dl?['sb'],
+            };
+            await _adoptServerSession(mergedDl);
+            return;
+          } else if (!rawIsStudying && state.isRunning) {
+            final serverStop = _parseServerInstant(p?['sp'] ?? dl?['sp']);
+            final startAt = state.sessionStartAt;
+            final serverSawTheStop = serverStop != null &&
+                startAt != null &&
+                serverStop.isAfter(startAt);
+            if (_serverConfirmedSession || serverSawTheStop) {
+              await _stopFromServer();
+            } else {
+              debugPrint(
+                '[timer] reload/info reports no active session; keeping local '
+                'session instead of stopping it',
+              );
+            }
+            return;
+          } else if (!rawIsStudying && !state.isRunning && !state.isPaused) {
+            if ((dl != null || p?['tm'] != null) &&
+                serverTotalMs != _serverTodayTotalMs) {
+              _serverTodayTotalMs = serverTotalMs;
+              await loadSubjects();
+            }
+            return;
+          }
+        }
+        return;
+      }
+
+      // Backward-compatible fallback to GET /logs/day for callers/tests without
+      // reload/info payloads.
       final log = await _timerRepository.fetchDailyLog(
         DateTime.now(),
         gmtOffset: _gmtOffset,
@@ -306,6 +375,7 @@ class TimerNotifier extends StateNotifier<TimerState> {
       if (isStudying is! bool) return;
 
       if (isStudying && !state.isRunning) {
+        if (state.isPaused) return;
         await _adoptServerSession(Map<String, dynamic>.from(dl));
       } else if (!isStudying && state.isRunning) {
         final serverStop = _parseServerInstant(dl['sp']);
@@ -330,10 +400,12 @@ class TimerNotifier extends StateNotifier<TimerState> {
   }
 
   Future<void> _adoptServerSession(Map<String, dynamic> dl) async {
+    if (state.isPaused) return;
     final startAt = _parseServerInstant(dl['st']) ?? DateTime.now();
     final subject =
         _findSubject(-1, _lastSessionSubject(dl)) ?? state.currentSubject;
-    final elapsed = DateTime.now().difference(startAt).inMilliseconds;
+    final rawElapsed = DateTime.now().difference(startAt).inMilliseconds;
+    final elapsed = rawElapsed > 0 ? rawElapsed : 0;
 
     _accumulatedSessionMs = 0;
     _accumulatedRestMs = 0;
@@ -342,8 +414,8 @@ class TimerNotifier extends StateNotifier<TimerState> {
       isRunning: true,
       isPaused: false,
       sessionStartAt: startAt,
-      sessionElapsedMs: elapsed > 0 ? elapsed : 0,
-      todayTotalMs: elapsed > state.todayTotalMs ? elapsed : state.todayTotalMs,
+      sessionElapsedMs: elapsed,
+      todayTotalMs: math.max(_serverTodayTotalMs + elapsed, state.todayTotalMs),
       currentSubject: subject ?? state.currentSubject,
     );
     _serverConfirmedSession = true;
@@ -553,6 +625,7 @@ class TimerNotifier extends StateNotifier<TimerState> {
             ? state.todayRestMs
             : _serverTodayRestMs,
         lastStudyDate: currentStudyDate,
+        lastServerSyncAt: !result.fromCache ? DateTime.now() : null,
       );
     } catch (_) {
       if (!mounted) return;
@@ -850,6 +923,7 @@ class TimerNotifier extends StateNotifier<TimerState> {
                     studyMs: currentSub.studyMs + safeElapsed),
               )
             : state.currentSubject,
+        lastServerSyncAt: DateTime.now(),
       );
     } else {
       if (mounted && generationAtCall == _startGeneration) {

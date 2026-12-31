@@ -18,22 +18,22 @@ class FakeGroupDetailRepository extends GroupRepository {
   });
 
   @override
-  Future<List<GroupMemberModel>> fetchMembers(
+  Future<GroupListResult> fetchMembersResult(
     int groupId, {
     int countryId = 23,
     int version = 810041,
   }) async =>
-      mockMembers;
+      (items: mockMembers, succeeded: true, isAuthError: false);
 
   @override
-  Future<List<GroupMemberModel>> fetchGroupRanks(
+  Future<GroupListResult> fetchGroupRanksResult(
     int groupId, {
     String period = 'week',
     int countryId = 23,
     int categoryId = 0,
     DateTime? referenceDate,
   }) async =>
-      mockMembers;
+      (items: mockMembers, succeeded: true, isAuthError: false);
 }
 
 void main() {

@@ -21,20 +21,22 @@ class _NudgeRepository extends GroupRepository {
   ];
 
   @override
-  Future<List<GroupMemberModel>> fetchMembers(
+  Future<GroupListResult> fetchMembersResult(
     int groupId, {
     int countryId = 23,
     int version = 810041,
-  }) async => _members;
+  }) async =>
+      (items: _members, succeeded: true, isAuthError: false);
 
   @override
-  Future<List<GroupMemberModel>> fetchGroupRanks(
+  Future<GroupListResult> fetchGroupRanksResult(
     int groupId, {
     String period = 'week',
     int countryId = 23,
     int categoryId = 0,
     DateTime? referenceDate,
-  }) async => _members;
+  }) async =>
+      (items: _members, succeeded: true, isAuthError: false);
 
   @override
   Future<bool> shakeMember({required int groupId, required int targetUserId, String from = ''}) async {

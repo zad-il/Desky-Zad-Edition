@@ -5,11 +5,14 @@ import '../../core/network/connection_controller.dart';
 import '../../data/models/offline_session_model.dart';
 import '../../data/repositories/offline_sync_repository.dart';
 import '../../data/repositories/timer_repository.dart';
+import '../settings/settings_notifier.dart';
 
 final offlineSyncRepositoryProvider = Provider<OfflineSyncRepository>((ref) {
   final connectionNotifier = ref.read(connectionControllerProvider.notifier);
+  final prefs = ref.watch(sharedPreferencesProvider);
   return OfflineSyncRepository(
     timerRepository: TimerRepository(),
+    prefs: prefs,
     onAuthError: connectionNotifier.reportSessionExpired,
     onTransientError: connectionNotifier.reportOffline,
     onOnline: () => connectionNotifier.reportOnline(),

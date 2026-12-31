@@ -313,9 +313,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
   Future<void> refreshUserGroups() async {
     try {
-      final groups = await _repository.fetchUserGroups();
-      if (state.user != null && groups.isNotEmpty) {
-        final updatedUser = state.user!.copyWith(userGroups: groups);
+      final result = await _repository.fetchUserGroupsStrict();
+      if (state.user != null && result.succeeded) {
+        final updatedUser = state.user!.copyWith(userGroups: result.groups);
         state = state.copyWith(user: updatedUser);
         await _repository.cacheUser(updatedUser);
       }

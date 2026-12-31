@@ -10,6 +10,7 @@ import 'package:screen_retriever/screen_retriever.dart';
 import 'package:window_manager/window_manager.dart';
 import 'core/config/env_config.dart';
 import 'core/diagnostics/crash_log.dart';
+import 'core/network/app_freshness_coordinator.dart';
 import 'core/network/connection_controller.dart';
 import 'core/window/window_state.dart';
 import 'core/window/window_state_store.dart';
@@ -299,14 +300,10 @@ class _DeskyAppState extends ConsumerState<DeskyApp>
       } catch (_) {}
     } else if (state == AppLifecycleState.resumed) {
       try {
-        final connectionNotifier =
-            ref.read(connectionControllerProvider.notifier);
-        connectionNotifier.setForeground(true);
-        if (ref.read(connectionControllerProvider).isOffline) {
-          connectionNotifier.probeNow();
-        } else {
-          ref.read(timerNotifierProvider.notifier).reconcileWithServer();
-        }
+        ref.read(connectionControllerProvider.notifier).setForeground(true);
+        ref
+            .read(appFreshnessCoordinatorProvider)
+            .refreshAll(triggeredByReconnect: false);
       } catch (_) {}
     }
   }
@@ -330,6 +327,17 @@ class _DeskyAppState extends ConsumerState<DeskyApp>
       (prev, next) {
         if (prev == false && next == true) {
           ref.read(connectionControllerProvider.notifier).resetAuthSession();
+        }
+      },
+    );
+    ref.listen<ConnectionStatus>(
+      connectionControllerProvider.select((s) => s.status),
+      (prev, next) {
+        if (prev == ConnectionStatus.offline &&
+            next == ConnectionStatus.online) {
+          ref
+              .read(appFreshnessCoordinatorProvider)
+              .refreshAll(triggeredByReconnect: true);
         }
       },
     );
