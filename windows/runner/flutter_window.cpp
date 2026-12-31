@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstring>
 #include <cwctype>
 #include <optional>
 #include <string>
@@ -72,6 +73,117 @@ bool FileExistsOnDisk(const std::wstring& path) {
   const DWORD attrs = GetFileAttributesW(path.c_str());
   return attrs != INVALID_FILE_ATTRIBUTES &&
          (attrs & FILE_ATTRIBUTE_DIRECTORY) == 0;
+}
+
+bool ReadExact(HANDLE file, void* buffer, DWORD length) {
+  unsigned char* dst = static_cast<unsigned char*>(buffer);
+  DWORD total_read = 0;
+  while (total_read < length) {
+    DWORD bytes_read = 0;
+    if (!ReadFile(file, dst + total_read, length - total_read, &bytes_read,
+                  nullptr) ||
+        bytes_read == 0) {
+      return false;
+    }
+    total_read += bytes_read;
+  }
+  return true;
+}
+
+uint32_t ReadWavDurationMs(const std::wstring& path) {
+  constexpr uint32_t kFallbackDurationMs = 3000U;
+  constexpr uint32_t kMinDurationMs = 400U;
+  constexpr uint32_t kMaxDurationMs = 15000U;
+  constexpr int kMaxChunks = 256;
+
+  HANDLE file = CreateFileW(path.c_str(), GENERIC_READ,
+                            FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+                            OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+  if (file == INVALID_HANDLE_VALUE) {
+    return kFallbackDurationMs;
+  }
+
+  LARGE_INTEGER file_size_li{};
+  if (!GetFileSizeEx(file, &file_size_li) || file_size_li.QuadPart < 12) {
+    CloseHandle(file);
+    return kFallbackDurationMs;
+  }
+  const uint64_t file_size = static_cast<uint64_t>(file_size_li.QuadPart);
+
+  unsigned char riff_header[12] = {};
+  if (!ReadExact(file, riff_header, sizeof(riff_header)) ||
+      std::memcmp(riff_header, "RIFF", 4) != 0 ||
+      std::memcmp(riff_header + 8, "WAVE", 4) != 0) {
+    CloseHandle(file);
+    return kFallbackDurationMs;
+  }
+
+  uint32_t avg_bytes_per_sec = 0;
+  uint64_t data_size = 0;
+  uint64_t offset = 12;
+
+  for (int chunk_index = 0;
+       chunk_index < kMaxChunks && file_size - offset >= 8; ++chunk_index) {
+    LARGE_INTEGER seek_pos{};
+    seek_pos.QuadPart = static_cast<LONGLONG>(offset);
+    if (!SetFilePointerEx(file, seek_pos, nullptr, FILE_BEGIN)) {
+      break;
+    }
+
+    unsigned char chunk_header[8] = {};
+    if (!ReadExact(file, chunk_header, sizeof(chunk_header))) {
+      break;
+    }
+
+    uint32_t chunk_size = 0;
+    std::memcpy(&chunk_size, chunk_header + 4, sizeof(chunk_size));
+
+    const uint64_t payload_offset = offset + 8;
+    const uint64_t remaining = file_size - payload_offset;
+    const uint64_t safe_chunk_size =
+        (std::min)(static_cast<uint64_t>(chunk_size), remaining);
+
+    if (std::memcmp(chunk_header, "fmt ", 4) == 0 && safe_chunk_size >= 12) {
+      LARGE_INTEGER fmt_pos{};
+      fmt_pos.QuadPart = static_cast<LONGLONG>(payload_offset + 8);
+      unsigned char avg_bytes[4] = {};
+      if (SetFilePointerEx(file, fmt_pos, nullptr, FILE_BEGIN) &&
+          ReadExact(file, avg_bytes, sizeof(avg_bytes))) {
+        std::memcpy(&avg_bytes_per_sec, avg_bytes, sizeof(avg_bytes_per_sec));
+      }
+    } else if (std::memcmp(chunk_header, "data", 4) == 0) {
+      data_size = safe_chunk_size;
+    }
+
+    if (avg_bytes_per_sec > 0 && data_size > 0) {
+      break;
+    }
+
+    const uint64_t padded_size = static_cast<uint64_t>(chunk_size) +
+                                 (static_cast<uint64_t>(chunk_size) & 1ULL);
+    if (padded_size > remaining) {
+      break;
+    }
+    offset = payload_offset + padded_size;
+  }
+
+  CloseHandle(file);
+
+  if (avg_bytes_per_sec == 0 || data_size == 0) {
+    return kFallbackDurationMs;
+  }
+  if (data_size > (UINT64_MAX / 1000ULL)) {
+    return kMaxDurationMs;
+  }
+  const uint64_t raw_ms =
+      (data_size * 1000ULL) / static_cast<uint64_t>(avg_bytes_per_sec);
+  if (raw_ms > kMaxDurationMs) {
+    return kMaxDurationMs;
+  }
+  if (raw_ms < kMinDurationMs) {
+    return kMinDurationMs;
+  }
+  return static_cast<uint32_t>(raw_ms);
 }
 
 bool IsValidMediaWavPath(const std::wstring& path) {
@@ -291,11 +403,6 @@ void FlutterWindow::QueueAlarmPlayback(const std::wstring& wide_path,
     has_pending_job_ = true;
     alarm_stop_requested_ = true;
     worker_shutdown_ = false;
-    // Interrupt any currently active waveform while holding alarm_mutex_ so
-    // the worker cannot dequeue the new job before the abort call runs.
-    if (is_playing_sound_.load(std::memory_order_acquire)) {
-      PlaySoundW(nullptr, nullptr, 0);
-    }
     if (!alarm_thread_.joinable()) {
       alarm_thread_ = std::thread(&FlutterWindow::AlarmWorkerLoop, this, hwnd);
     }
@@ -309,9 +416,6 @@ void FlutterWindow::RequestStopAlarm() {
     has_pending_job_ = false;
     alarm_stop_requested_ = true;
     alarm_gen_.fetch_add(1, std::memory_order_acq_rel);
-    if (is_playing_sound_.load(std::memory_order_acquire)) {
-      PlaySoundW(nullptr, nullptr, 0);
-    }
   }
   alarm_cv_.notify_all();
 }
@@ -326,15 +430,13 @@ void FlutterWindow::ShutdownAlarmWorker() {
     has_pending_job_ = false;
     alarm_stop_requested_ = true;
     alarm_gen_.fetch_add(1, std::memory_order_acq_rel);
-    if (is_playing_sound_.load(std::memory_order_acquire)) {
-      PlaySoundW(nullptr, nullptr, 0);
-    }
   }
   alarm_cv_.notify_all();
   alarm_thread_.join();
 }
 
 void FlutterWindow::AlarmWorkerLoop(HWND hwnd) {
+  bool sound_active = false;
   for (;;) {
     AlarmJob job;
     {
@@ -349,11 +451,19 @@ void FlutterWindow::AlarmWorkerLoop(HWND hwnd) {
       alarm_stop_requested_ = false;
     }
 
+    if (sound_active) {
+      PlaySoundW(nullptr, nullptr, 0);
+      sound_active = false;
+    }
+
+    const uint32_t duration_ms =
+        job.wide_path.empty() ? 0U : ReadWavDurationMs(job.wide_path);
+
     bool cancelled = false;
     for (int i = 0; i < job.repeat; ++i) {
       {
         std::lock_guard<std::mutex> lock(alarm_mutex_);
-        if (worker_shutdown_ || alarm_stop_requested_ ||
+        if (worker_shutdown_ || alarm_stop_requested_ || has_pending_job_ ||
             alarm_gen_.load(std::memory_order_acquire) != job.generation) {
           cancelled = true;
           break;
@@ -361,21 +471,26 @@ void FlutterWindow::AlarmWorkerLoop(HWND hwnd) {
       }
 
       BOOL played = FALSE;
-      is_playing_sound_.store(true, std::memory_order_release);
       if (!job.wide_path.empty()) {
         played = PlaySoundW(job.wide_path.c_str(), nullptr,
-                            SND_FILENAME | SND_SYNC | SND_NODEFAULT);
+                            SND_FILENAME | SND_ASYNC | SND_NODEFAULT);
       }
-      if (!played && job.fallback_beep) {
-        MessageBeep(MB_ICONEXCLAMATION);
-      }
-      is_playing_sound_.store(false, std::memory_order_release);
 
-      if (i + 1 < job.repeat) {
+      uint32_t wait_ms = 0U;
+      if (played) {
+        sound_active = true;
+        wait_ms = duration_ms + (i + 1 < job.repeat ? 350U : 0U);
+      } else if (job.fallback_beep) {
+        MessageBeep(MB_ICONEXCLAMATION);
+        wait_ms = 600U;
+      }
+
+      if (wait_ms > 0U) {
         std::unique_lock<std::mutex> lock(alarm_mutex_);
         const bool stopped = alarm_cv_.wait_for(
-            lock, std::chrono::milliseconds(350), [this, &job]() {
+            lock, std::chrono::milliseconds(wait_ms), [this, &job]() {
               return worker_shutdown_ || alarm_stop_requested_ ||
+                     has_pending_job_ ||
                      alarm_gen_.load(std::memory_order_acquire) !=
                          job.generation;
             });
@@ -386,11 +501,24 @@ void FlutterWindow::AlarmWorkerLoop(HWND hwnd) {
       }
     }
 
-    if (!cancelled && hwnd != nullptr &&
+    if (cancelled) {
+      if (sound_active) {
+        PlaySoundW(nullptr, nullptr, 0);
+        sound_active = false;
+      }
+      continue;
+    }
+
+    sound_active = false;
+    if (hwnd != nullptr &&
         alarm_gen_.load(std::memory_order_acquire) == job.generation) {
       PostMessageW(hwnd, kWmAlarmFinished, static_cast<WPARAM>(job.generation),
                    0);
     }
+  }
+
+  if (sound_active) {
+    PlaySoundW(nullptr, nullptr, 0);
   }
 }
 

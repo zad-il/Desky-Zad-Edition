@@ -64,7 +64,6 @@ class FlutterWindow : public Win32Window {
   bool alarm_stop_requested_ = false;
   bool worker_shutdown_ = false;
   std::atomic<uint64_t> alarm_gen_{0};
-  std::atomic<bool> is_playing_sound_{false};
   std::atomic<bool> is_flashing_{false};
   std::thread alarm_thread_;
 };

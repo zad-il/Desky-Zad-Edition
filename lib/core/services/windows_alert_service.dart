@@ -55,6 +55,8 @@ class WindowsAlertService {
   bool _isAlarmActive = false;
   bool _isFlashing = false;
   VoidCallback? _activeOnFinished;
+  List<AlarmSoundOption>? _cachedSounds;
+  int _playRequestId = 0;
 
   bool get isAlarmActive => _isAlarmActive;
   bool get isFlashing => _isFlashing;
@@ -68,10 +70,13 @@ class WindowsAlertService {
     _handlerBound = true;
     _channel.setMethodCallHandler((call) async {
       if (call.method == 'onAlarmFinished') {
-        _isAlarmActive = false;
         final callback = _activeOnFinished;
         _activeOnFinished = null;
-        callback?.call();
+        if (callback != null) {
+          callback();
+        } else {
+          _isAlarmActive = false;
+        }
       }
       return null;
     });
@@ -79,6 +84,8 @@ class WindowsAlertService {
 
   Future<List<AlarmSoundOption>> listAvailableSounds() async {
     if (!Platform.isWindows) return const [];
+    final cached = _cachedSounds;
+    if (cached != null) return List<AlarmSoundOption>.from(cached);
     try {
       final raw = await _channel.invokeMethod<List<dynamic>>('listAlarmSounds');
       if (raw == null) return const [];
@@ -92,7 +99,8 @@ class WindowsAlertService {
           }
         }
       }
-      return options;
+      _cachedSounds = List<AlarmSoundOption>.unmodifiable(options);
+      return List<AlarmSoundOption>.from(options);
     } catch (_) {
       return const [];
     }
@@ -103,18 +111,27 @@ class WindowsAlertService {
     required int repeatCount,
     VoidCallback? onFinished,
   }) async {
-    if (soundSetting == 'mute') {
-      onFinished?.call();
-      return;
-    }
-    if (!Platform.isWindows) {
-      onFinished?.call();
+    final requestId = ++_playRequestId;
+    if (soundSetting == 'mute' || !Platform.isWindows) {
+      _activeOnFinished = null;
+      if (_isAlarmActive) {
+        _isAlarmActive = false;
+        if (Platform.isWindows) {
+          try {
+            await _channel.invokeMethod<bool>('stopAlarm');
+          } catch (_) {}
+        }
+      }
+      if (requestId == _playRequestId) {
+        onFinished?.call();
+      }
       return;
     }
 
     String? resolvedPath;
     if (soundSetting.isEmpty || soundSetting == 'default') {
       final sounds = await listAvailableSounds();
+      if (requestId != _playRequestId) return;
       AlarmSoundOption? picked;
       for (final option in sounds) {
         if (option.path?.toLowerCase().endsWith('\\alarm01.wav') ?? false) {
@@ -128,9 +145,14 @@ class WindowsAlertService {
       resolvedPath = soundSetting;
     }
 
+    if (requestId != _playRequestId) return;
     final clampedRepeat = repeatCount.clamp(1, 5).toInt();
     _ensureHandlerBound();
-    _activeOnFinished = onFinished;
+    _activeOnFinished = () {
+      if (requestId != _playRequestId) return;
+      _isAlarmActive = false;
+      onFinished?.call();
+    };
     _isAlarmActive = true;
     try {
       await _channel.invokeMethod<bool>('playAlarm', {
@@ -139,6 +161,7 @@ class WindowsAlertService {
         'fallbackBeep': true,
       });
     } catch (_) {
+      if (requestId != _playRequestId) return;
       _isAlarmActive = false;
       final callback = _activeOnFinished;
       _activeOnFinished = null;
@@ -147,6 +170,7 @@ class WindowsAlertService {
   }
 
   Future<void> stopAlarm() async {
+    _playRequestId++;
     _activeOnFinished = null;
     if (!_isAlarmActive) return;
     _isAlarmActive = false;

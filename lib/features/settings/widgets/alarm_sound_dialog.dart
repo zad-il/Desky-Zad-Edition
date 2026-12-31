@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/services/windows_alert_service.dart';
@@ -23,6 +25,7 @@ class _AlarmSoundDialogState extends ConsumerState<AlarmSoundDialog> {
   List<AlarmSoundOption> _sounds = const [];
   bool _loading = true;
   String? _previewingId;
+  int _previewToken = 0;
 
   @override
   void initState() {
@@ -42,28 +45,31 @@ class _AlarmSoundDialogState extends ConsumerState<AlarmSoundDialog> {
 
   @override
   void dispose() {
-    _alertService.stopAlarm();
+    _previewToken++;
+    unawaited(_alertService.stopAlarm());
     super.dispose();
   }
 
-  Future<void> _togglePreview(AlarmSoundOption option, int repeatCount) async {
+  void _togglePreview(AlarmSoundOption option, int repeatCount) {
     if (_previewingId == option.id) {
-      await _alertService.stopAlarm();
-      if (mounted) {
-        setState(() => _previewingId = null);
-      }
+      _previewToken++;
+      setState(() => _previewingId = null);
+      unawaited(_alertService.stopAlarm());
       return;
     }
 
+    final token = ++_previewToken;
     setState(() => _previewingId = option.id);
-    await _alertService.playAlarm(
-      soundSetting: option.id,
-      repeatCount: repeatCount,
-      onFinished: () {
-        if (mounted && _previewingId == option.id) {
-          setState(() => _previewingId = null);
-        }
-      },
+    unawaited(
+      _alertService.playAlarm(
+        soundSetting: option.id,
+        repeatCount: repeatCount,
+        onFinished: () {
+          if (mounted && token == _previewToken && _previewingId == option.id) {
+            setState(() => _previewingId = null);
+          }
+        },
+      ),
     );
   }
 
