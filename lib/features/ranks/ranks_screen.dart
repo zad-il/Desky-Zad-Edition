@@ -25,6 +25,8 @@ class RanksScreen extends ConsumerStatefulWidget {
 }
 
 class _RanksScreenState extends ConsumerState<RanksScreen> {
+  static const int _maxCachedQuarters = 6;
+
   late DateTime _calendarMonth;
   late String _lastEffectiveStudyDate;
   Map<String, int> _calendarStudyMs = {};
@@ -32,6 +34,12 @@ class _RanksScreenState extends ConsumerState<RanksScreen> {
   bool _isLoadingCalendar = true;
   bool _refreshFailed = false;
   int _calendarRequest = 0;
+
+  @override
+  void dispose() {
+    _quarterCache.clear();
+    super.dispose();
+  }
 
   DateTime _effectiveToday() {
     final settings = ref.read(settingsNotifierProvider);
@@ -117,6 +125,10 @@ class _RanksScreenState extends ConsumerState<RanksScreen> {
       );
       if (!mounted || request != _calendarRequest) return;
       if (result.succeeded) {
+        if (!_quarterCache.containsKey(info.key) &&
+            _quarterCache.length >= _maxCachedQuarters) {
+          _quarterCache.remove(_quarterCache.keys.first);
+        }
         _quarterCache[info.key] = result.data;
         setState(() {
           _calendarStudyMs = result.data;

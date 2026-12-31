@@ -440,7 +440,7 @@ class _DeskyAppState extends ConsumerState<DeskyApp>
           child: DragToResizeArea(
             child: Material(
               color: currentPalette.background,
-              clipBehavior: Clip.antiAlias,
+              clipBehavior: Clip.none,
               child: Overlay(
                 initialEntries: [
                   OverlayEntry(

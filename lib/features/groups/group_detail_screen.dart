@@ -179,6 +179,8 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
     _pollCoordinator.detach();
     _stopPollTimers();
     _tabController.dispose();
+    PaintingBinding.instance.imageCache.clear();
+    PaintingBinding.instance.imageCache.clearLiveImages();
     super.dispose();
   }
 
@@ -701,7 +703,8 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
         (s) => (
           isRunning: s.isRunning,
           isPaused: s.isPaused,
-          todayTotalMs: s.todayTotalMs,
+          todayTotalMinutes: s.todayTotalMs ~/ 60000,
+          currentSubjectId: s.currentSubject?.id,
         ),
       ),
     );
@@ -712,8 +715,9 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen>
         isMeMember(m) ? localTimer.isRunning : m.isStudying;
     bool rowIsPaused(GroupMemberModel m) =>
         isMeMember(m) ? localTimer.isPaused : m.isPaused;
-    int effectiveMs(GroupMemberModel m) =>
-        isMeMember(m) ? localTimer.todayTotalMs : m.effectiveStudyMs(now);
+    int effectiveMs(GroupMemberModel m) => isMeMember(m)
+        ? localTimer.todayTotalMinutes * 60000
+        : m.effectiveStudyMs(now);
 
     final studyingMembers =
         _members.where((m) => rowIsStudying(m) && !rowIsPaused(m)).toList()

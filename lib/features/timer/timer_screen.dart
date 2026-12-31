@@ -58,9 +58,16 @@ class TimerScreen extends ConsumerWidget {
       required bool selected,
       required VoidCallback onTap,
     }) {
-      final selectedBg = context.appPrimary.withValues(alpha: 0.2);
-      final selectedFg = context.appTextPrimary;
-      final fg = selected ? selectedFg : context.appTextMuted;
+      final selectedBg =
+          context.appPrimary.withValues(alpha: locked ? 0.14 : 0.2);
+      final selectedFg = locked
+          ? context.appTextPrimary.withValues(alpha: 0.7)
+          : context.appTextPrimary;
+      final fg = selected
+          ? selectedFg
+          : (locked
+              ? context.appTextMuted.withValues(alpha: 0.7)
+              : context.appTextMuted);
       return InkWell(
         onTap: locked ? null : onTap,
         borderRadius: BorderRadius.circular(16),
@@ -71,7 +78,8 @@ class TimerScreen extends ConsumerWidget {
             borderRadius: BorderRadius.circular(16),
             border: selected
                 ? Border.all(
-                    color: context.appPrimary.withValues(alpha: 0.55),
+                    color: context.appPrimary
+                        .withValues(alpha: locked ? 0.38 : 0.55),
                   )
                 : null,
           ),
@@ -90,9 +98,14 @@ class TimerScreen extends ConsumerWidget {
     final switcher = Container(
       padding: const EdgeInsets.all(2),
       decoration: BoxDecoration(
-        color: context.appSurface,
+        color:
+            locked ? context.appSurface.withValues(alpha: 0.7) : context.appSurface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: context.appBorder),
+        border: Border.all(
+          color: locked
+              ? context.appBorder.withValues(alpha: 0.7)
+              : context.appBorder,
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -114,7 +127,7 @@ class TimerScreen extends ConsumerWidget {
     final wrappedSwitcher = locked
         ? Tooltip(
             message: 'Stop current session to change mode',
-            child: Opacity(opacity: 0.7, child: switcher),
+            child: switcher,
           )
         : switcher;
 
@@ -127,9 +140,15 @@ class TimerScreen extends ConsumerWidget {
         key: const ValueKey('pomodoro-schedule-chip'),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
         decoration: BoxDecoration(
-          color: context.appSurface,
+          color: locked
+              ? context.appSurface.withValues(alpha: 0.7)
+              : context.appSurface,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: context.appBorder),
+          border: Border.all(
+            color: locked
+                ? context.appBorder.withValues(alpha: 0.7)
+                : context.appBorder,
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -137,13 +156,17 @@ class TimerScreen extends ConsumerWidget {
             Icon(
               Icons.tune_rounded,
               size: 14,
-              color: locked ? context.appTextMuted : context.appPrimary,
+              color: locked
+                  ? context.appTextMuted.withValues(alpha: 0.7)
+                  : context.appPrimary,
             ),
             const SizedBox(width: 5),
             Text(
               scheduleLabel,
               style: TextStyle(
-                color: locked ? context.appTextMuted : context.appTextPrimary,
+                color: locked
+                    ? context.appTextMuted.withValues(alpha: 0.7)
+                    : context.appTextPrimary,
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
                 fontFeatures: const [FontFeature.tabularFigures()],
@@ -164,7 +187,7 @@ class TimerScreen extends ConsumerWidget {
           locked
               ? Tooltip(
                   message: 'Stop current session to change mode',
-                  child: Opacity(opacity: 0.7, child: scheduleChip),
+                  child: scheduleChip,
                 )
               : scheduleChip,
         ],

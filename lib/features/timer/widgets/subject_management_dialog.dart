@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
@@ -93,20 +92,17 @@ class SubjectManagementDialog extends ConsumerStatefulWidget {
   }) {
     return showDialog(
       context: context,
-      barrierColor: Colors.black.withValues(alpha: 0.6),
-      builder: (context) => BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-        child: SubjectManagementDialog(
-          subjects: subjects,
-          selectedSubject: selectedSubject,
-          activeSubjectId: activeSubjectId,
-          activeElapsedMs: activeElapsedMs,
-          onSelectSubject: onSelectSubject,
-          onCreateSubject: onCreateSubject,
-          onUpdateSubject: onUpdateSubject,
-          onArchiveSubject: onArchiveSubject,
-          onDeleteSubject: onDeleteSubject,
-        ),
+      barrierColor: Colors.black.withValues(alpha: 0.65),
+      builder: (context) => SubjectManagementDialog(
+        subjects: subjects,
+        selectedSubject: selectedSubject,
+        activeSubjectId: activeSubjectId,
+        activeElapsedMs: activeElapsedMs,
+        onSelectSubject: onSelectSubject,
+        onCreateSubject: onCreateSubject,
+        onUpdateSubject: onUpdateSubject,
+        onArchiveSubject: onArchiveSubject,
+        onDeleteSubject: onDeleteSubject,
       ),
     );
   }
