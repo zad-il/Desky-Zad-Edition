@@ -788,13 +788,9 @@ class TimerNotifier extends StateNotifier<TimerState> {
           : 0;
       final int combinedTodayTotal =
           _serverTodayTotalMs + _pendingTodayMs + unsyncedLiveMs;
-      final int effectiveTodayTotal = !result.fromCache
-          ? (state.isPaused
-              ? math.max<int>(state.todayTotalMs, combinedTodayTotal)
-              : combinedTodayTotal)
-          : ((state.isRunning || state.isPaused)
-              ? math.max<int>(state.todayTotalMs, combinedTodayTotal)
-              : combinedTodayTotal);
+      final int effectiveTodayTotal = (state.isRunning || state.isPaused)
+          ? math.max<int>(state.todayTotalMs, combinedTodayTotal)
+          : combinedTodayTotal;
 
       state = state.copyWith(
         subjects: subjects,
@@ -1221,7 +1217,7 @@ class TimerNotifier extends StateNotifier<TimerState> {
     await _sessionStore.clear();
 
     if (pending != null) {
-      if (!wasServerStarted && !wasStartInFlight) {
+      if (!wasServerStarted && !wasStartInFlight && hadDisconnect) {
         await _enqueueOfflineSlice(
           capture: pending,
           serverStarted: false,
@@ -1268,7 +1264,7 @@ class TimerNotifier extends StateNotifier<TimerState> {
     await _sessionStore.clear();
 
     if (pending != null) {
-      if (!wasServerStarted && !wasStartInFlight) {
+      if (!wasServerStarted && !wasStartInFlight && hadDisconnect) {
         await _enqueueOfflineSlice(
           capture: pending,
           serverStarted: false,
