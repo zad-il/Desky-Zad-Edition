@@ -144,6 +144,10 @@ class TimerNotifier extends StateNotifier<TimerState> {
   /// Whether the server has ever confirmed this session as running.
   bool _serverConfirmedSession = false;
 
+  /// Whether a `POST /study/start` call for the current session is currently
+  /// in flight so rapid Pause/Stop still sends `/study/stop`.
+  bool _startInFlight = false;
+
   /// Whether connectivity dropped while the current session was running.
   /// Prevents server reconciliation or truncated `/study/stop` responses from
   /// silently discarding offline study minutes.
@@ -288,7 +292,8 @@ class TimerNotifier extends StateNotifier<TimerState> {
       todayTotalMs: state.todayTotalMs > elapsed ? state.todayTotalMs : elapsed,
       currentSubject: subject ?? state.currentSubject,
     );
-    _serverConfirmedSession = false;
+    _serverConfirmedSession = snapshot.serverConfirmed;
+    _startInFlight = false;
     _disconnectedDuringSession = snapshot.disconnectedDuringSession;
     _startTicker();
     debugPrint(
@@ -361,11 +366,21 @@ class TimerNotifier extends StateNotifier<TimerState> {
             final serverSawTheStop = serverStop != null &&
                 startAt != null &&
                 serverStop.isAfter(startAt);
-            if (_serverConfirmedSession ||
-                serverSawTheStop ||
-                _disconnectedDuringSession) {
+            if (_serverConfirmedSession || serverSawTheStop) {
               await _stopFromServer(serverTotalMs: serverTotalMs);
             } else {
+              if (serverTotalMs != null &&
+                  serverTotalMs != _serverTodayTotalMs) {
+                _serverTodayTotalMs = serverTotalMs;
+                final int unsyncedLiveMs = math.max<int>(
+                  0,
+                  state.sessionElapsedMs - state.lastSyncedSessionElapsedMs,
+                );
+                state = state.copyWith(
+                  todayTotalMs:
+                      _serverTodayTotalMs + _pendingTodayMs + unsyncedLiveMs,
+                );
+              }
               debugPrint(
                 '[timer] reload/info reports no active session; keeping local '
                 'session instead of stopping it',
@@ -413,11 +428,20 @@ class TimerNotifier extends StateNotifier<TimerState> {
             startAt != null &&
             serverStop.isAfter(startAt);
 
-        if (_serverConfirmedSession ||
-            serverSawTheStop ||
-            _disconnectedDuringSession) {
+        if (_serverConfirmedSession || serverSawTheStop) {
           await _stopFromServer(serverTotalMs: serverTotalMs);
         } else {
+          if (serverTotalMs != null && serverTotalMs != _serverTodayTotalMs) {
+            _serverTodayTotalMs = serverTotalMs;
+            final int unsyncedLiveMs = math.max<int>(
+              0,
+              state.sessionElapsedMs - state.lastSyncedSessionElapsedMs,
+            );
+            state = state.copyWith(
+              todayTotalMs:
+                  _serverTodayTotalMs + _pendingTodayMs + unsyncedLiveMs,
+            );
+          }
           debugPrint(
             '[timer] day log still reports no active session; keeping the local '
             'session instead of stopping it',
@@ -559,6 +583,7 @@ class TimerNotifier extends StateNotifier<TimerState> {
       subjectTitle: subject.title,
       startAt: startAt.toUtc(),
       disconnectedDuringSession: _disconnectedDuringSession,
+      serverConfirmed: _serverConfirmedSession,
     ));
   }
 
@@ -595,6 +620,7 @@ class TimerNotifier extends StateNotifier<TimerState> {
     _accumulatedSessionMs = 0;
     _accumulatedRestMs = 0;
     _serverConfirmedSession = false;
+    _startInFlight = false;
     _disconnectedDuringSession = false;
     _hasLoadedServerOnce = false;
     _serverTodayTotalMs = 0;
@@ -653,6 +679,7 @@ class TimerNotifier extends StateNotifier<TimerState> {
     _accumulatedSessionMs = 0;
     _accumulatedRestMs = 0;
     _serverConfirmedSession = false;
+    _startInFlight = false;
     _disconnectedDuringSession = false;
     _hasLoadedServerOnce = false;
     _serverTodayTotalMs = 0;
@@ -753,10 +780,21 @@ class TimerNotifier extends StateNotifier<TimerState> {
               : subjects.first)
           : null;
 
-      final combinedTodayTotal = _serverTodayTotalMs + _pendingTodayMs;
-      final effectiveTodayTotal = (state.isRunning || state.isPaused)
-          ? math.max(state.todayTotalMs, combinedTodayTotal)
-          : combinedTodayTotal;
+      final int unsyncedLiveMs = state.isRunning
+          ? math.max<int>(
+              0,
+              state.sessionElapsedMs - state.lastSyncedSessionElapsedMs,
+            )
+          : 0;
+      final int combinedTodayTotal =
+          _serverTodayTotalMs + _pendingTodayMs + unsyncedLiveMs;
+      final int effectiveTodayTotal = !result.fromCache
+          ? (state.isPaused
+              ? math.max<int>(state.todayTotalMs, combinedTodayTotal)
+              : combinedTodayTotal)
+          : ((state.isRunning || state.isPaused)
+              ? math.max<int>(state.todayTotalMs, combinedTodayTotal)
+              : combinedTodayTotal);
 
       state = state.copyWith(
         subjects: subjects,
@@ -781,11 +819,18 @@ class TimerNotifier extends StateNotifier<TimerState> {
       final subjects = _baseSubjects.isNotEmpty
           ? _applyOverlayToSubjects(_baseSubjects, _pendingBySubject)
           : state.subjects;
-      final combinedTodayTotal = _serverTodayTotalMs + _pendingTodayMs;
+      final int unsyncedLiveMs = state.isRunning
+          ? math.max<int>(
+              0,
+              state.sessionElapsedMs - state.lastSyncedSessionElapsedMs,
+            )
+          : 0;
+      final int combinedTodayTotal =
+          _serverTodayTotalMs + _pendingTodayMs + unsyncedLiveMs;
       state = state.copyWith(
         subjects: subjects,
         todayTotalMs: (state.isRunning || state.isPaused)
-            ? math.max(state.todayTotalMs, combinedTodayTotal)
+            ? math.max<int>(state.todayTotalMs, combinedTodayTotal)
             : combinedTodayTotal,
       );
     }
@@ -814,6 +859,7 @@ class TimerNotifier extends StateNotifier<TimerState> {
 
     _serverConfirmedSession = false;
     _disconnectedDuringSession = false;
+    _startInFlight = true;
     final generation = ++_startGeneration;
 
     _accumulatedSessionMs = state.sessionElapsedMs;
@@ -839,14 +885,22 @@ class TimerNotifier extends StateNotifier<TimerState> {
         startAt: now,
         taskId: taskId,
       );
-      if (accepted) _serverConfirmedSession = true;
       if (generation != _startGeneration) return;
-      if (!accepted) await _rollbackStart(previous);
+      if (accepted && state.isRunning) {
+        _serverConfirmedSession = true;
+        await _saveSnapshot();
+      } else if (!accepted) {
+        await _rollbackStart(previous);
+      }
     } catch (_) {
       if (generation == _startGeneration) {
         _serverConfirmedSession = false;
         _disconnectedDuringSession = true;
         await _saveSnapshot();
+      }
+    } finally {
+      if (generation == _startGeneration) {
+        _startInFlight = false;
       }
     }
   }
@@ -858,6 +912,7 @@ class TimerNotifier extends StateNotifier<TimerState> {
     _accumulatedSessionMs = previous.sessionElapsedMs;
     _accumulatedRestMs = 0;
     _serverConfirmedSession = false;
+    _startInFlight = false;
     _disconnectedDuringSession = false;
     state = state.copyWith(
       isRunning: false,
@@ -1130,6 +1185,7 @@ class TimerNotifier extends StateNotifier<TimerState> {
         capture: pending,
         serverStarted: serverStarted,
       );
+      _onRequestSync?.call();
     }
   }
 
@@ -1137,9 +1193,11 @@ class TimerNotifier extends StateNotifier<TimerState> {
     final now = DateTime.now();
     final pending = _captureFocusSync();
     final wasServerStarted = _serverConfirmedSession;
+    final wasStartInFlight = _startInFlight;
     final hadDisconnect = _disconnectedDuringSession;
     final syncGeneration = ++_startGeneration;
     _serverConfirmedSession = false;
+    _startInFlight = false;
     _disconnectedDuringSession = false;
 
     _accumulatedRestMs = 0;
@@ -1163,12 +1221,20 @@ class TimerNotifier extends StateNotifier<TimerState> {
     await _sessionStore.clear();
 
     if (pending != null) {
-      await _syncCompletedFocusSession(
-        capture: pending,
-        serverStarted: wasServerStarted,
-        hadDisconnect: hadDisconnect,
-        generationOverride: syncGeneration,
-      );
+      if (!wasServerStarted && !wasStartInFlight) {
+        await _enqueueOfflineSlice(
+          capture: pending,
+          serverStarted: false,
+        );
+        _onRequestSync?.call();
+      } else {
+        await _syncCompletedFocusSession(
+          capture: pending,
+          serverStarted: wasServerStarted,
+          hadDisconnect: hadDisconnect,
+          generationOverride: syncGeneration,
+        );
+      }
     }
   }
 
@@ -1178,9 +1244,11 @@ class TimerNotifier extends StateNotifier<TimerState> {
 
     final pending = _captureFocusSync();
     final wasServerStarted = _serverConfirmedSession;
+    final wasStartInFlight = _startInFlight;
     final hadDisconnect = _disconnectedDuringSession;
     final syncGeneration = ++_startGeneration;
     _serverConfirmedSession = false;
+    _startInFlight = false;
     _disconnectedDuringSession = false;
 
     _accumulatedSessionMs = 0;
@@ -1200,13 +1268,21 @@ class TimerNotifier extends StateNotifier<TimerState> {
     await _sessionStore.clear();
 
     if (pending != null) {
-      await _syncCompletedFocusSession(
-        capture: pending,
-        serverStarted: wasServerStarted,
-        hadDisconnect: hadDisconnect,
-        generationOverride: syncGeneration,
-        timeout: timeout,
-      );
+      if (!wasServerStarted && !wasStartInFlight) {
+        await _enqueueOfflineSlice(
+          capture: pending,
+          serverStarted: false,
+        );
+        _onRequestSync?.call();
+      } else {
+        await _syncCompletedFocusSession(
+          capture: pending,
+          serverStarted: wasServerStarted,
+          hadDisconnect: hadDisconnect,
+          generationOverride: syncGeneration,
+          timeout: timeout,
+        );
+      }
     }
   }
 
