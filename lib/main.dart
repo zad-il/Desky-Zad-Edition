@@ -192,12 +192,16 @@ class _DeskyAppState extends ConsumerState<DeskyApp>
     await _saveWindowState();
     try {
       final alerts = ref.read(windowsAlertServiceProvider);
-      await alerts
-          .stopAlarm()
-          .timeout(const Duration(milliseconds: 500), onTimeout: () {});
-      await alerts
-          .stopFlash()
-          .timeout(const Duration(milliseconds: 500), onTimeout: () {});
+      if (alerts.isAlarmActive) {
+        await alerts
+            .stopAlarm()
+            .timeout(const Duration(milliseconds: 500), onTimeout: () {});
+      }
+      if (alerts.isFlashing) {
+        await alerts
+            .stopFlash()
+            .timeout(const Duration(milliseconds: 500), onTimeout: () {});
+      }
     } catch (_) {}
     try {
       final timerNotifier = ref.read(timerNotifierProvider.notifier);
@@ -304,8 +308,10 @@ class _DeskyAppState extends ConsumerState<DeskyApp>
   @override
   void onWindowFocus() {
     try {
-      unawaited(ref.read(windowsAlertServiceProvider).stopFlash());
-      ref.read(pomodoroNotifierProvider.notifier).syncClock();
+      ref.read(windowsAlertServiceProvider).markWindowFocused();
+      if (ref.exists(pomodoroNotifierProvider)) {
+        ref.read(pomodoroNotifierProvider.notifier).syncClock();
+      }
     } catch (_) {}
   }
 
@@ -320,7 +326,9 @@ class _DeskyAppState extends ConsumerState<DeskyApp>
     } else if (state == AppLifecycleState.resumed) {
       try {
         ref.read(connectionControllerProvider.notifier).setForeground(true);
-        ref.read(pomodoroNotifierProvider.notifier).syncClock();
+        if (ref.exists(pomodoroNotifierProvider)) {
+          ref.read(pomodoroNotifierProvider.notifier).syncClock();
+        }
         ref
             .read(appFreshnessCoordinatorProvider)
             .refreshAll(triggeredByReconnect: false);

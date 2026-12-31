@@ -2,7 +2,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/cdn/cdn_resolver.dart';
-import '../../core/services/windows_alert_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/localization/app_translation.dart';
@@ -10,7 +9,6 @@ import '../../core/constants/app_constants.dart';
 import '../../shared/widgets/studicon_avatar.dart';
 import '../auth/auth_notifier.dart';
 import '../settings/settings_notifier.dart';
-import '../settings/widgets/alarm_sound_dialog.dart';
 import '../settings/widgets/select_country_dialog.dart';
 import '../timer/timer_notifier.dart';
 import '../settings/widgets/change_password_dialog.dart';
@@ -791,8 +789,6 @@ class ProfileScreen extends ConsumerWidget {
                           onChanged: (val) =>
                               settingsNotifier.toggleShowRestTime(val),
                         ),
-                        Divider(color: context.appBorder, height: 1),
-                        const _AlarmSoundTile(),
                       ],
                     );
                   }),
@@ -1110,98 +1106,6 @@ class _FontPickerDropdownState extends State<_FontPickerDropdown> {
           },
         ),
       ),
-    );
-  }
-}
-
-class _AlarmSoundTile extends ConsumerStatefulWidget {
-  const _AlarmSoundTile();
-
-  @override
-  ConsumerState<_AlarmSoundTile> createState() => _AlarmSoundTileState();
-}
-
-class _AlarmSoundTileState extends ConsumerState<_AlarmSoundTile> {
-  late final WindowsAlertService _alertService;
-  bool _previewing = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _alertService = ref.read(windowsAlertServiceProvider);
-  }
-
-  @override
-  void dispose() {
-    if (_previewing) {
-      _alertService.stopAlarm();
-    }
-    super.dispose();
-  }
-
-  Future<void> _togglePreview(String alarmSound, int repeatCount) async {
-    if (_previewing) {
-      await _alertService.stopAlarm();
-      if (mounted) setState(() => _previewing = false);
-      return;
-    }
-    setState(() => _previewing = true);
-    await _alertService.playAlarm(
-      soundSetting: alarmSound,
-      repeatCount: repeatCount,
-      onFinished: () {
-        if (mounted) setState(() => _previewing = false);
-      },
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final alarmSound = ref.watch(
-      settingsNotifierProvider.select((s) => s.alarmSound),
-    );
-    final repeatCount = ref.watch(
-      settingsNotifierProvider.select((s) => s.alarmRepeatCount),
-    );
-    final isMuted = alarmSound == 'mute';
-    final label = resolveAlarmSoundLabel(alarmSound);
-
-    return ListTile(
-      leading: Icon(
-        isMuted
-            ? Icons.notifications_off_outlined
-            : Icons.notifications_active_outlined,
-        color: context.appPrimary,
-      ),
-      title: Text(
-        'Pomodoro Alarm Sound',
-        style: TextStyle(color: context.appTextPrimary),
-      ),
-      subtitle: Text(
-        isMuted ? 'Muted' : '$label · $repeatCount×',
-        style: TextStyle(color: context.appTextSecondary, fontSize: 12),
-      ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          IconButton(
-            icon: Icon(
-              _previewing
-                  ? Icons.stop_circle_outlined
-                  : Icons.play_circle_outline_rounded,
-              color: isMuted
-                  ? context.appTextMuted
-                  : (_previewing ? AppColors.error : context.appPrimary),
-              size: 20,
-            ),
-            tooltip: _previewing ? 'Stop' : 'Preview',
-            onPressed:
-                isMuted ? null : () => _togglePreview(alarmSound, repeatCount),
-          ),
-          Icon(Icons.chevron_right, color: context.appTextMuted),
-        ],
-      ),
-      onTap: () => AlarmSoundDialog.show(context),
     );
   }
 }

@@ -199,7 +199,18 @@ void main() {
     await tester.tap(find.text('Pomodoro'));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('pomodoro-schedule-chip')), findsOneWidget);
+    final header = find.byKey(TimerScreen.headerKey);
+    expect(
+      find.descendant(
+        of: header,
+        matching: find.byKey(const ValueKey('pomodoro-schedule-chip')),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: header, matching: find.text('Stopwatch')),
+      findsOneWidget,
+    );
     expect(find.text('25/5 · 4×'), findsOneWidget);
     expect(find.text('00:25:00'), findsOneWidget);
     expect(find.byType(ElevatedButton), findsOneWidget);
@@ -287,6 +298,36 @@ void main() {
     }
   });
 
+  testWidgets('PomodoroConfigDialog shows presets and Focus Duration without clipping at 820x720', (tester) async {
+    tester.view.physicalSize = const Size(820, 720);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    final prefs = await SharedPreferences.getInstance();
+    final alerts = _FakeAlertService();
+    await tester.pumpWidget(
+      _wrapApp(
+        prefs: prefs,
+        alerts: alerts,
+        palette: DeskyThemePalette.amoledLilac,
+        home: const Scaffold(body: PomodoroConfigDialog()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    final presetRect = tester.getRect(find.text('25/5'));
+    final focusRect = tester.getRect(find.text('Focus Duration'));
+    final saveRect = tester.getRect(find.widgetWithText(ElevatedButton, 'Save'));
+    expect(presetRect.top, greaterThanOrEqualTo(0));
+    expect(focusRect.top, greaterThan(presetRect.bottom - 1));
+    expect(saveRect.bottom, lessThanOrEqualTo(720));
+    expect(find.byType(PomodoroConfigDialog), findsOneWidget);
+  });
+
   testWidgets('TimerScreen Pomodoro states render cleanly at 440x460 on Dark and Light themes and actions update state', (tester) async {
     tester.view.physicalSize = const Size(440, 460);
     tester.view.devicePixelRatio = 1.0;
@@ -315,10 +356,17 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Idle
+      // Idle — verify mode switcher and schedule chip sit inside header at 440x460.
       manual.setTestState(PomodoroState.initial(config: cfg));
       await tester.pump();
       expect(tester.takeException(), isNull, reason: 'idle ${palette.id}');
+      expect(
+        find.descendant(
+          of: find.byKey(TimerScreen.headerKey),
+          matching: find.byKey(const ValueKey('pomodoro-schedule-chip')),
+        ),
+        findsOneWidget,
+      );
 
       // Focus running
       manual.setTestState(

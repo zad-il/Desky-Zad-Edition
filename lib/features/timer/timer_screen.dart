@@ -492,7 +492,7 @@ class TimerScreen extends ConsumerWidget {
       body: SafeArea(
         child: Column(
           children: [
-            // Top Header - Study Time & Subject Selector
+            // Top Header - Study Time, Mode Switcher & Subject Selector
             //
             // The bar is full width on purpose: a Container without a width in a
             // centred Column shrinks to its content and gets centred, so a longer
@@ -500,159 +500,193 @@ class TimerScreen extends ConsumerWidget {
             // is bounded below for the same reason.
             SizedBox(
               width: double.infinity,
-              child: Container(
-                key: TimerScreen.headerKey,
-                color: palette.surface,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            // Total time: fixed width and tabular figures so 0s -> 1h 23m does not
-                            // push the controls sideways.
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  t.tr('today_total_study_time',
-                                      fallback: 'Total Time Today'),
-                                  style: AppTextStyles.labelSmall
-                                      .copyWith(color: context.appTextMuted),
-                                ),
-                                const SizedBox(height: 2),
-                                SizedBox(
-                                  width: 120,
-                                  child: Consumer(
-                                    builder: (context, ref, _) {
-                                      final todaySeconds = ref.watch(
-                                        timerNotifierProvider.select(
-                                            (s) => s.todayTotalMs ~/ 1000),
-                                      );
-                                      return Text(
-                                        _formatTotalTime(todaySeconds * 1000),
-                                        maxLines: 1,
-                                        softWrap: false,
-                                        overflow: TextOverflow.visible,
-                                        style: TextStyle(
-                                          fontSize: 20,
-                                          fontWeight: FontWeight.w800,
-                                          color: palette.textPrimary,
-                                          fontFeatures: const [
-                                            FontFeature.tabularFigures()
-                                          ],
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final wideHeader = constraints.maxWidth >= 660;
+                  final totalTimeWidget = Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        t.tr('today_total_study_time',
+                            fallback: 'Total Time Today'),
+                        style: AppTextStyles.labelSmall
+                            .copyWith(color: context.appTextMuted),
+                      ),
+                      const SizedBox(height: 2),
+                      SizedBox(
+                        width: 120,
+                        child: Consumer(
+                          builder: (context, ref, _) {
+                            final todaySeconds = ref.watch(
+                              timerNotifierProvider
+                                  .select((s) => s.todayTotalMs ~/ 1000),
+                            );
+                            return Text(
+                              _formatTotalTime(todaySeconds * 1000),
+                              maxLines: 1,
+                              softWrap: false,
+                              overflow: TextOverflow.visible,
+                              style: TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w800,
+                                color: palette.textPrimary,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures()
+                                ],
+                              ),
+                            );
+                          },
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 24),
-
-                    Expanded(
-                      child: SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        reverse: true,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            // Subject Selector Badge
-                            InkWell(
-                              onTap: () {
-                                final liveState =
-                                    ref.read(timerNotifierProvider);
-                                final activeElapsed =
-                                    liveState.sessionElapsedMs -
-                                        liveState.lastSyncedSessionElapsedMs;
-                                SubjectManagementDialog.show(
-                                  context,
-                                  subjects: subjects,
-                                  selectedSubject: currentSubject,
-                                  activeSubjectId:
-                                      (liveState.isRunning ||
-                                              liveState.isPaused)
-                                          ? liveState.currentSubject?.id
-                                          : null,
-                                  activeElapsedMs:
-                                      activeElapsed > 0 ? activeElapsed : 0,
-                                  onSelectSubject: (subject) =>
-                                      notifier.selectSubject(subject),
-                                  onCreateSubject: (title, colorInt) =>
-                                      notifier.createSubject(title, colorInt),
-                                  onUpdateSubject: (subject) =>
-                                      notifier.updateSubject(subject),
-                                  onArchiveSubject: (id, archive) =>
-                                      notifier.archiveSubject(id, archive),
-                                  onDeleteSubject: (id) =>
-                                      notifier.deleteSubject(id),
-                                );
-                              },
-                              borderRadius: BorderRadius.circular(20),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 14, vertical: 6),
-                                decoration: BoxDecoration(
-                                  color: currentSubjectColor.withValues(
-                                      alpha: 0.2),
-                                  borderRadius: BorderRadius.circular(20),
-                                  border: Border.all(
-                                      color: currentSubjectColor, width: 1.5),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Container(
-                                      width: 8,
-                                      height: 8,
-                                      decoration: BoxDecoration(
-                                        color: currentSubjectColor,
-                                        shape: BoxShape.circle,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 6),
-                                    // Bounded so a long subject name cannot widen
-                                    // the bar; the chip truncates instead.
-                                    ConstrainedBox(
-                                      constraints:
-                                          const BoxConstraints(maxWidth: 220),
-                                      child: Text(
-                                        currentSubject?.title ??
-                                            t.tr('timer_study_subject',
-                                                fallback: 'Select Subject'),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          // Subject names read like every other label;
-                                          // the dot and border keep the subject colour.
-                                          color: context.appTextPrimary,
-                                          fontWeight: FontWeight.w700,
-                                          fontSize: 13,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Icon(Icons.keyboard_arrow_down_rounded,
-                                        color: currentSubjectColor, size: 16),
-                                  ],
-                                ),
+                    ],
+                  );
+                  final subjectSelectorWidget = InkWell(
+                    onTap: () {
+                      final liveState = ref.read(timerNotifierProvider);
+                      final activeElapsed = liveState.sessionElapsedMs -
+                          liveState.lastSyncedSessionElapsedMs;
+                      SubjectManagementDialog.show(
+                        context,
+                        subjects: subjects,
+                        selectedSubject: currentSubject,
+                        activeSubjectId:
+                            (liveState.isRunning || liveState.isPaused)
+                                ? liveState.currentSubject?.id
+                                : null,
+                        activeElapsedMs: activeElapsed > 0 ? activeElapsed : 0,
+                        onSelectSubject: (subject) =>
+                            notifier.selectSubject(subject),
+                        onCreateSubject: (title, colorInt) =>
+                            notifier.createSubject(title, colorInt),
+                        onUpdateSubject: (subject) =>
+                            notifier.updateSubject(subject),
+                        onArchiveSubject: (id, archive) =>
+                            notifier.archiveSubject(id, archive),
+                        onDeleteSubject: (id) => notifier.deleteSubject(id),
+                      );
+                    },
+                    borderRadius: BorderRadius.circular(20),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: currentSubjectColor.withValues(alpha: 0.2),
+                        borderRadius: BorderRadius.circular(20),
+                        border:
+                            Border.all(color: currentSubjectColor, width: 1.5),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              color: currentSubjectColor,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          // Bounded so a long subject name cannot widen
+                          // the bar; the chip truncates instead.
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 220),
+                            child: Text(
+                              currentSubject?.title ??
+                                  t.tr('timer_study_subject',
+                                      fallback: 'Select Subject'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                // Subject names read like every other label;
+                                // the dot and border keep the subject colour.
+                                color: context.appTextPrimary,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13,
                               ),
                             ),
-                          ],
-                        ),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(Icons.keyboard_arrow_down_rounded,
+                              color: currentSubjectColor, size: 16),
+                        ],
                       ),
                     ),
-                  ],
-                ),
+                  );
+                  final modeSwitcherWidget = _buildModeSwitcher(
+                    context: context,
+                    pomo: pomo,
+                    pomoNotifier: pomoNotifier,
+                    locked: modeLocked,
+                  );
+
+                  return Container(
+                    key: TimerScreen.headerKey,
+                    color: palette.surface,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: wideHeader ? 20 : 14,
+                      vertical: wideHeader ? 12 : 8,
+                    ),
+                    child: wideHeader
+                        ? Row(
+                            children: [
+                              Expanded(
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: SingleChildScrollView(
+                                    scrollDirection: Axis.horizontal,
+                                    child: totalTimeWidget,
+                                  ),
+                                ),
+                              ),
+                              Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 8),
+                                child: modeSwitcherWidget,
+                              ),
+                              Expanded(
+                                child: Align(
+                                  alignment: Alignment.centerRight,
+                                  child: SingleChildScrollView(
+                                    scrollDirection: Axis.horizontal,
+                                    reverse: true,
+                                    child: subjectSelectorWidget,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          )
+                        : Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: SingleChildScrollView(
+                                      scrollDirection: Axis.horizontal,
+                                      child: totalTimeWidget,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: SingleChildScrollView(
+                                      scrollDirection: Axis.horizontal,
+                                      reverse: true,
+                                      child: subjectSelectorWidget,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: modeSwitcherWidget,
+                              ),
+                            ],
+                          ),
+                  );
+                },
               ),
             ),
 
@@ -883,13 +917,6 @@ class TimerScreen extends ConsumerWidget {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      _buildModeSwitcher(
-                        context: context,
-                        pomo: pomo,
-                        pomoNotifier: pomoNotifier,
-                        locked: modeLocked,
-                      ),
-                      SizedBox(height: isCompact ? 6 : 16),
                       Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [

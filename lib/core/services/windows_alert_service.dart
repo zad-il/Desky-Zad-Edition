@@ -52,13 +52,23 @@ class WindowsAlertService {
   static const MethodChannel _channel = MethodChannel('desky/windows_alerts');
 
   bool _handlerBound = false;
+  bool _isAlarmActive = false;
+  bool _isFlashing = false;
   VoidCallback? _activeOnFinished;
+
+  bool get isAlarmActive => _isAlarmActive;
+  bool get isFlashing => _isFlashing;
+
+  void markWindowFocused() {
+    _isFlashing = false;
+  }
 
   void _ensureHandlerBound() {
     if (_handlerBound) return;
     _handlerBound = true;
     _channel.setMethodCallHandler((call) async {
       if (call.method == 'onAlarmFinished') {
+        _isAlarmActive = false;
         final callback = _activeOnFinished;
         _activeOnFinished = null;
         callback?.call();
@@ -121,6 +131,7 @@ class WindowsAlertService {
     final clampedRepeat = repeatCount.clamp(1, 5).toInt();
     _ensureHandlerBound();
     _activeOnFinished = onFinished;
+    _isAlarmActive = true;
     try {
       await _channel.invokeMethod<bool>('playAlarm', {
         'path': resolvedPath,
@@ -128,6 +139,7 @@ class WindowsAlertService {
         'fallbackBeep': true,
       });
     } catch (_) {
+      _isAlarmActive = false;
       final callback = _activeOnFinished;
       _activeOnFinished = null;
       callback?.call();
@@ -136,6 +148,8 @@ class WindowsAlertService {
 
   Future<void> stopAlarm() async {
     _activeOnFinished = null;
+    if (!_isAlarmActive) return;
+    _isAlarmActive = false;
     if (!Platform.isWindows) return;
     try {
       await _channel.invokeMethod<bool>('stopAlarm');
@@ -144,12 +158,17 @@ class WindowsAlertService {
 
   Future<void> flashTaskbar() async {
     if (!Platform.isWindows) return;
+    _isFlashing = true;
     try {
       await _channel.invokeMethod<bool>('flashTaskbar');
-    } catch (_) {}
+    } catch (_) {
+      _isFlashing = false;
+    }
   }
 
   Future<void> stopFlash() async {
+    if (!_isFlashing) return;
+    _isFlashing = false;
     if (!Platform.isWindows) return;
     try {
       await _channel.invokeMethod<bool>('stopFlash');

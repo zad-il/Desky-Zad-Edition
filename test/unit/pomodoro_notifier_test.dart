@@ -434,15 +434,30 @@ void main() {
     expect(find.byType(DropdownButton<String>), findsOneWidget);
     expect(find.byType(DropdownButton<int>), findsOneWidget);
     expect(find.byType(SwitchListTile), findsOneWidget);
-    expect(find.text('Pomodoro Alarm Sound'), findsOneWidget);
+    expect(find.text('Pomodoro Alarm Sound'), findsNothing);
 
-    await tester.ensureVisible(find.text('Pomodoro Alarm Sound'));
-    await tester.tap(find.text('Pomodoro Alarm Sound'));
+    await tester.pumpWidget(
+      ProviderScope(
+        key: UniqueKey(),
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          windowsAlertServiceProvider.overrideWithValue(fakeAlerts),
+          settingsNotifierProvider.overrideWith(
+            (ref) => SettingsNotifier(SettingsRepository(prefs: prefs)),
+          ),
+        ],
+        child: MaterialApp(
+          theme: ThemeData(splashFactory: InkRipple.splashFactory),
+          home: const Scaffold(body: AlarmSoundDialog()),
+        ),
+      ),
+    );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.byType(AlarmSoundDialog), findsOneWidget);
     expect(tester.takeException(), isNull);
     expect(find.text('5×'), findsOneWidget);
+    expect(find.text('Alarm 01'), findsOneWidget);
   });
 }

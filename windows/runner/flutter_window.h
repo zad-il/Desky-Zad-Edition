@@ -31,10 +31,19 @@ class FlutterWindow : public Win32Window {
                          LPARAM const lparam) noexcept override;
 
  private:
+  struct AlarmJob {
+    std::wstring wide_path;
+    int repeat = 1;
+    bool fallback_beep = true;
+    uint64_t generation = 0;
+  };
+
   void RegisterAlertsChannel();
-  void StopAlarmPlayback();
-  void StartAlarmPlayback(const std::wstring& wide_path, int repeat,
+  void QueueAlarmPlayback(const std::wstring& wide_path, int repeat,
                           bool fallback_beep);
+  void RequestStopAlarm();
+  void ShutdownAlarmWorker();
+  void AlarmWorkerLoop(HWND hwnd);
   void StopTaskbarFlash(HWND hwnd) noexcept;
 
   // The project to run.
@@ -47,11 +56,16 @@ class FlutterWindow : public Win32Window {
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       alerts_channel_;
 
-  // Worker thread and cancellation primitives for alarm playback.
+  // Single lazy worker thread and non-blocking cancellation state.
   std::mutex alarm_mutex_;
   std::condition_variable alarm_cv_;
+  AlarmJob pending_job_;
+  bool has_pending_job_ = false;
   bool alarm_stop_requested_ = false;
+  bool worker_shutdown_ = false;
   std::atomic<uint64_t> alarm_gen_{0};
+  std::atomic<bool> is_playing_sound_{false};
+  std::atomic<bool> is_flashing_{false};
   std::thread alarm_thread_;
 };
 

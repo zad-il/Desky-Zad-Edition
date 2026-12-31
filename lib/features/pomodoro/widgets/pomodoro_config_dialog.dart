@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -298,6 +299,10 @@ class _PomodoroConfigDialogState extends ConsumerState<PomodoroConfigDialog> {
     final saveBg = context.appPrimary;
     final saveFg = _foregroundFor(saveBg);
     final longBreakEnabled = _longBreakMinutes > 0;
+    final maxHeight = math.min<double>(
+      640.0,
+      math.max<double>(300.0, MediaQuery.sizeOf(context).height - 48.0),
+    );
 
     return Dialog(
       backgroundColor: context.appCard,
@@ -307,7 +312,7 @@ class _PomodoroConfigDialogState extends ConsumerState<PomodoroConfigDialog> {
         side: BorderSide(color: context.appBorder),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 400, maxHeight: 420),
+        constraints: BoxConstraints(maxWidth: 420, maxHeight: maxHeight),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

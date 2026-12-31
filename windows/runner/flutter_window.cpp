@@ -8,6 +8,7 @@
 #include <cwctype>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <flutter/standard_method_codec.h>
@@ -151,7 +152,7 @@ FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
 
 FlutterWindow::~FlutterWindow() {
-  StopAlarmPlayback();
+  ShutdownAlarmWorker();
 }
 
 bool FlutterWindow::OnCreate() {
@@ -242,18 +243,19 @@ void FlutterWindow::RegisterAlertsChannel() {
             repeat = 5;
           }
 
-          StartAlarmPlayback(wide_path, repeat, fallback_beep);
+          QueueAlarmPlayback(wide_path, repeat, fallback_beep);
           result->Success(flutter::EncodableValue(true));
           return;
         }
         if (method == "stopAlarm") {
-          StopAlarmPlayback();
+          RequestStopAlarm();
           result->Success(flutter::EncodableValue(true));
           return;
         }
         if (method == "flashTaskbar") {
           HWND hwnd = GetHandle();
-          if (hwnd != nullptr) {
+          if (hwnd != nullptr &&
+              (GetForegroundWindow() != hwnd || IsIconic(hwnd))) {
             FLASHWINFO fi{};
             fi.cbSize = sizeof(FLASHWINFO);
             fi.hwnd = hwnd;
@@ -261,6 +263,7 @@ void FlutterWindow::RegisterAlertsChannel() {
             fi.uCount = 0;
             fi.dwTimeout = 0;
             FlashWindowEx(&fi);
+            is_flashing_.store(true, std::memory_order_release);
           }
           result->Success(flutter::EncodableValue(true));
           return;
@@ -274,78 +277,126 @@ void FlutterWindow::RegisterAlertsChannel() {
       });
 }
 
-void FlutterWindow::StopAlarmPlayback() {
+void FlutterWindow::QueueAlarmPlayback(const std::wstring& wide_path,
+                                       int repeat, bool fallback_beep) {
+  const HWND hwnd = GetHandle();
   {
     std::lock_guard<std::mutex> lock(alarm_mutex_);
+    const uint64_t generation =
+        alarm_gen_.fetch_add(1, std::memory_order_acq_rel) + 1;
+    pending_job_.wide_path = wide_path;
+    pending_job_.repeat = repeat;
+    pending_job_.fallback_beep = fallback_beep;
+    pending_job_.generation = generation;
+    has_pending_job_ = true;
     alarm_stop_requested_ = true;
-    alarm_gen_.fetch_add(1, std::memory_order_acq_rel);
+    worker_shutdown_ = false;
+    // Interrupt any currently active waveform while holding alarm_mutex_ so
+    // the worker cannot dequeue the new job before the abort call runs.
+    if (is_playing_sound_.load(std::memory_order_acquire)) {
+      PlaySoundW(nullptr, nullptr, 0);
+    }
+    if (!alarm_thread_.joinable()) {
+      alarm_thread_ = std::thread(&FlutterWindow::AlarmWorkerLoop, this, hwnd);
+    }
   }
   alarm_cv_.notify_all();
-  PlaySoundW(nullptr, nullptr, 0);
-  if (alarm_thread_.joinable()) {
-    alarm_thread_.join();
-  }
 }
 
-void FlutterWindow::StartAlarmPlayback(const std::wstring& wide_path,
-                                       int repeat, bool fallback_beep) {
-  StopAlarmPlayback();
-
-  uint64_t generation = 0;
+void FlutterWindow::RequestStopAlarm() {
   {
     std::lock_guard<std::mutex> lock(alarm_mutex_);
-    alarm_stop_requested_ = false;
-    generation = alarm_gen_.load(std::memory_order_acquire);
+    has_pending_job_ = false;
+    alarm_stop_requested_ = true;
+    alarm_gen_.fetch_add(1, std::memory_order_acq_rel);
+    if (is_playing_sound_.load(std::memory_order_acquire)) {
+      PlaySoundW(nullptr, nullptr, 0);
+    }
   }
-  HWND hwnd = GetHandle();
+  alarm_cv_.notify_all();
+}
 
-  alarm_thread_ =
-      std::thread([this, hwnd, wide_path, repeat, fallback_beep, generation]() {
-        bool cancelled = false;
-        for (int i = 0; i < repeat; ++i) {
-          {
-            std::lock_guard<std::mutex> lock(alarm_mutex_);
-            if (alarm_stop_requested_ ||
-                alarm_gen_.load(std::memory_order_acquire) != generation) {
-              cancelled = true;
-              break;
-            }
-          }
+void FlutterWindow::ShutdownAlarmWorker() {
+  if (!alarm_thread_.joinable()) {
+    return;
+  }
+  {
+    std::lock_guard<std::mutex> lock(alarm_mutex_);
+    worker_shutdown_ = true;
+    has_pending_job_ = false;
+    alarm_stop_requested_ = true;
+    alarm_gen_.fetch_add(1, std::memory_order_acq_rel);
+    if (is_playing_sound_.load(std::memory_order_acquire)) {
+      PlaySoundW(nullptr, nullptr, 0);
+    }
+  }
+  alarm_cv_.notify_all();
+  alarm_thread_.join();
+}
 
-          BOOL played = FALSE;
-          if (!wide_path.empty()) {
-            played = PlaySoundW(wide_path.c_str(), nullptr,
-                                SND_FILENAME | SND_SYNC | SND_NODEFAULT);
-          }
-          if (!played && fallback_beep) {
-            MessageBeep(MB_ICONEXCLAMATION);
-          }
+void FlutterWindow::AlarmWorkerLoop(HWND hwnd) {
+  for (;;) {
+    AlarmJob job;
+    {
+      std::unique_lock<std::mutex> lock(alarm_mutex_);
+      alarm_cv_.wait(
+          lock, [this]() { return worker_shutdown_ || has_pending_job_; });
+      if (worker_shutdown_) {
+        break;
+      }
+      job = std::move(pending_job_);
+      has_pending_job_ = false;
+      alarm_stop_requested_ = false;
+    }
 
-          if (i + 1 < repeat) {
-            std::unique_lock<std::mutex> lock(alarm_mutex_);
-            const bool stopped = alarm_cv_.wait_for(
-                lock, std::chrono::milliseconds(350), [this, generation]() {
-                  return alarm_stop_requested_ ||
-                         alarm_gen_.load(std::memory_order_acquire) !=
-                             generation;
-                });
-            if (stopped) {
-              cancelled = true;
-              break;
-            }
-          }
+    bool cancelled = false;
+    for (int i = 0; i < job.repeat; ++i) {
+      {
+        std::lock_guard<std::mutex> lock(alarm_mutex_);
+        if (worker_shutdown_ || alarm_stop_requested_ ||
+            alarm_gen_.load(std::memory_order_acquire) != job.generation) {
+          cancelled = true;
+          break;
         }
+      }
 
-        if (!cancelled && hwnd != nullptr &&
-            alarm_gen_.load(std::memory_order_acquire) == generation) {
-          PostMessageW(hwnd, kWmAlarmFinished, static_cast<WPARAM>(generation),
-                       0);
+      BOOL played = FALSE;
+      is_playing_sound_.store(true, std::memory_order_release);
+      if (!job.wide_path.empty()) {
+        played = PlaySoundW(job.wide_path.c_str(), nullptr,
+                            SND_FILENAME | SND_SYNC | SND_NODEFAULT);
+      }
+      if (!played && job.fallback_beep) {
+        MessageBeep(MB_ICONEXCLAMATION);
+      }
+      is_playing_sound_.store(false, std::memory_order_release);
+
+      if (i + 1 < job.repeat) {
+        std::unique_lock<std::mutex> lock(alarm_mutex_);
+        const bool stopped = alarm_cv_.wait_for(
+            lock, std::chrono::milliseconds(350), [this, &job]() {
+              return worker_shutdown_ || alarm_stop_requested_ ||
+                     alarm_gen_.load(std::memory_order_acquire) !=
+                         job.generation;
+            });
+        if (stopped) {
+          cancelled = true;
+          break;
         }
-      });
+      }
+    }
+
+    if (!cancelled && hwnd != nullptr &&
+        alarm_gen_.load(std::memory_order_acquire) == job.generation) {
+      PostMessageW(hwnd, kWmAlarmFinished, static_cast<WPARAM>(job.generation),
+                   0);
+    }
+  }
 }
 
 void FlutterWindow::StopTaskbarFlash(HWND hwnd) noexcept {
-  if (hwnd == nullptr) {
+  if (hwnd == nullptr ||
+      !is_flashing_.exchange(false, std::memory_order_acq_rel)) {
     return;
   }
   FLASHWINFO fi{};
@@ -358,7 +409,8 @@ void FlutterWindow::StopTaskbarFlash(HWND hwnd) noexcept {
 }
 
 void FlutterWindow::OnDestroy() {
-  StopAlarmPlayback();
+  StopTaskbarFlash(GetHandle());
+  ShutdownAlarmWorker();
   alerts_channel_.reset();
 
   if (flutter_controller_) {
@@ -375,8 +427,6 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   if (message == WM_SIZE && wparam == SIZE_MINIMIZED) {
     SetProcessWorkingSetSize(GetCurrentProcess(), static_cast<SIZE_T>(-1),
                              static_cast<SIZE_T>(-1));
-  } else if (message == WM_ACTIVATE && LOWORD(wparam) != WA_INACTIVE) {
-    StopTaskbarFlash(hwnd);
   } else if (message == kWmAlarmFinished) {
     if (alerts_channel_ &&
         static_cast<uint64_t>(wparam) ==
