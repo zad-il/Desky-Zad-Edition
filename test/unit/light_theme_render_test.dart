@@ -36,14 +36,14 @@ class _FakeTimerRepository extends TimerRepository {
       true;
 
   @override
-  Future<Map<String, dynamic>?> stopStudy({
+  Future<StudySubmitResult> stopStudyDetailed({
     required String subjectTitle,
     required int subjectId,
     required DateTime stopAt,
     required int studyMs,
     required DateTime startAt,
   }) async =>
-      null;
+      const StudySubmitResult.transientError();
 
   @override
   Future<bool> recordRest({

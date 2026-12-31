@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/localization/app_translation.dart';
+import '../../core/network/connection_controller.dart';
 import 'timer_notifier.dart';
 import 'widgets/timer_display.dart';
 import 'widgets/subject_management_dialog.dart';
@@ -214,89 +215,221 @@ class TimerScreen extends ConsumerWidget {
               ),
             ),
 
-            // Offline Sync Pending Banner
-            if (ref.watch(offlineSyncNotifierProvider).hasPending) ...[
-              Builder(
-                builder: (context) {
-                  final syncState = ref.watch(offlineSyncNotifierProvider);
-                  return Container(
-                    margin: const EdgeInsets.fromLTRB(24, 12, 24, 0),
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: AppColors.warning.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: AppColors.warning),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Flexible(
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(Icons.cloud_off,
-                                  color: AppColors.warning, size: 18),
-                              const SizedBox(width: 8),
-                              Flexible(
-                                child: Text(
-                                  '${syncState.pendingCount} ${t.tr("pending", fallback: "pending")}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                      color: AppColors.warning,
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600),
-                                ),
+            // Offline / Pending Sync Banner
+            Consumer(
+              builder: (context, ref, _) {
+                final syncState = ref.watch(offlineSyncNotifierProvider);
+                if (!syncState.hasPending) return const SizedBox.shrink();
+                final connState = ref.watch(connectionControllerProvider);
+                final isExpired = connState.isSessionExpired;
+                final isOffline = connState.isOffline;
+                final attentionItem = syncState.firstAttentionSession;
+                final hasAttention = syncState.hasNeedsAttention;
+                final useErrorTone = isExpired || hasAttention;
+                final accent = useErrorTone ? AppColors.error : AppColors.warning;
+                final word = syncState.pendingCount == 1 ? 'session' : 'sessions';
+
+                final String headline;
+                if (isExpired) {
+                  headline =
+                      'Session expired — sign in again to sync ${syncState.pendingCount} saved $word';
+                } else if (isOffline) {
+                  headline =
+                      'Offline — ${syncState.pendingCount} $word saved locally (will sync automatically when back online)';
+                } else if (hasAttention) {
+                  headline =
+                      '${syncState.needsAttentionCount} $word could not be synced';
+                } else {
+                  headline = '${syncState.pendingCount} $word pending sync';
+                }
+
+                String? detailText;
+                if (!isExpired && !isOffline && attentionItem != null) {
+                  final code = attentionItem.errorCode;
+                  final msg = attentionItem.lastError ?? 'Server rejected session.';
+                  detailText = (code != null &&
+                          code.isNotEmpty &&
+                          !msg.contains(code))
+                      ? '$msg ($code)'
+                      : msg;
+                }
+
+                return Container(
+                  margin: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: accent),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            isExpired
+                                ? Icons.lock_clock_outlined
+                                : hasAttention
+                                    ? Icons.error_outline_rounded
+                                    : Icons.cloud_off,
+                            color: accent,
+                            size: 18,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              headline,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: accent,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
                               ),
-                            ],
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          if (isOffline)
+                            TextButton(
+                              onPressed: connState.isProbing
+                                  ? null
+                                  : () => ref
+                                      .read(connectionControllerProvider.notifier)
+                                      .probeNow(),
+                              style: TextButton.styleFrom(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 8),
+                                minimumSize: const Size(0, 32),
+                              ),
+                              child: connState.isProbing
+                                  ? SizedBox(
+                                      width: 14,
+                                      height: 14,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: accent,
+                                      ),
+                                    )
+                                  : Text(
+                                      'Retry',
+                                      style: TextStyle(
+                                        color: accent,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                            )
+                          else if (!isExpired)
+                            Wrap(
+                              spacing: 4,
+                              children: [
+                                if (hasAttention)
+                                  TextButton(
+                                    onPressed: syncState.isSyncing
+                                        ? null
+                                        : () => ref
+                                            .read(offlineSyncNotifierProvider
+                                                .notifier)
+                                            .discardAllNeedsAttention(),
+                                    style: TextButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8),
+                                      minimumSize: const Size(0, 32),
+                                    ),
+                                    child: Text(
+                                      'Discard',
+                                      style: TextStyle(
+                                        color: context.appTextSecondary,
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ),
+                                TextButton(
+                                  onPressed: syncState.isSyncing
+                                      ? null
+                                      : () async {
+                                          final res = await ref
+                                              .read(offlineSyncNotifierProvider
+                                                  .notifier)
+                                              .syncNow(
+                                                includeNeedsAttention: true,
+                                              );
+                                          if (!context.mounted) return;
+                                          final message = ref
+                                                  .read(
+                                                      offlineSyncNotifierProvider)
+                                                  .lastSyncMessage ??
+                                              (res.remaining == 0
+                                                  ? t.tr('synchronized',
+                                                      fallback: 'Synchronized!')
+                                                  : '${res.totalSynced} sent, ${res.remaining} pending.');
+                                          ScaffoldMessenger.of(context)
+                                              .showSnackBar(
+                                            SnackBar(
+                                              content: Text(message),
+                                              backgroundColor:
+                                                  res.remaining == 0
+                                                      ? AppColors.success
+                                                      : useErrorTone ||
+                                                              res.totalFailed >
+                                                                  0
+                                                          ? AppColors.error
+                                                          : AppColors.warning,
+                                            ),
+                                          );
+                                        },
+                                  style: TextButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8),
+                                    minimumSize: const Size(0, 32),
+                                  ),
+                                  child: syncState.isSyncing
+                                      ? SizedBox(
+                                          width: 14,
+                                          height: 14,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: accent,
+                                          ),
+                                        )
+                                      : Text(
+                                          hasAttention
+                                              ? 'Retry'
+                                              : t.tr('refresh_sync',
+                                                  fallback: 'Sync'),
+                                          style: TextStyle(
+                                            color: accent,
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 12,
+                                          ),
+                                        ),
+                                ),
+                              ],
+                            ),
+                        ],
+                      ),
+                      if (detailText != null)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 26, top: 2),
+                          child: Text(
+                            detailText,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: context.appTextSecondary,
+                              fontSize: 11,
+                            ),
                           ),
                         ),
-                        TextButton(
-                          onPressed: syncState.isSyncing
-                              ? null
-                              : () async {
-                                  final res = await ref
-                                      .read(offlineSyncNotifierProvider
-                                          .notifier)
-                                      .syncNow();
-                                  if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          res.remaining == 0
-                                              ? t.tr('synchronized',
-                                                  fallback: 'Synchronized!')
-                                              : '${res.totalSynced} ${t.tr("sent", fallback: "sent")}, ${res.remaining} ${t.tr("pending_sentence", fallback: "pending.")}',
-                                        ),
-                                        backgroundColor: res.remaining == 0
-                                            ? AppColors.success
-                                            : AppColors.warning,
-                                      ),
-                                    );
-                                  }
-                                },
-                          child: syncState.isSyncing
-                              ? const SizedBox(
-                                  width: 14,
-                                  height: 14,
-                                  child: CircularProgressIndicator(
-                                      strokeWidth: 2, color: AppColors.warning),
-                                )
-                              : Text(
-                                  t.tr('refresh_sync', fallback: 'Sync'),
-                                  style: const TextStyle(
-                                      color: AppColors.warning,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 12),
-                                ),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-            ],
+                    ],
+                  ),
+                );
+              },
+            ),
 
             // Center Timer Area
             Expanded(

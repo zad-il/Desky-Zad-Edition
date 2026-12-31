@@ -24,13 +24,14 @@ class MockTimerRepository extends TimerRepository {
   }) async => true;
 
   @override
-  Future<Map<String, dynamic>?> stopStudy({
+  Future<StudySubmitResult> stopStudyDetailed({
     required String subjectTitle,
     required int subjectId,
     required DateTime stopAt,
     required int studyMs,
     required DateTime startAt,
-  }) async => {'s': true};
+  }) async =>
+      const StudySubmitResult.success({'s': true});
 }
 
 class MockSubjectRepository extends SubjectRepository {

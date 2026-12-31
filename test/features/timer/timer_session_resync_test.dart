@@ -25,7 +25,7 @@ class _FakeTimerRepository extends TimerRepository {
   }
 
   @override
-  Future<Map<String, dynamic>?> stopStudy({
+  Future<StudySubmitResult> stopStudyDetailed({
     required String subjectTitle,
     required int subjectId,
     required DateTime stopAt,
@@ -33,7 +33,7 @@ class _FakeTimerRepository extends TimerRepository {
     required DateTime startAt,
   }) async {
     stopCalls++;
-    return {'s': true, 'dl': {'sm': studyMs}};
+    return StudySubmitResult.success({'s': true, 'dl': {'sm': studyMs}});
   }
 
   @override

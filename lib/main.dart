@@ -10,6 +10,7 @@ import 'package:screen_retriever/screen_retriever.dart';
 import 'package:window_manager/window_manager.dart';
 import 'core/config/env_config.dart';
 import 'core/diagnostics/crash_log.dart';
+import 'core/network/connection_controller.dart';
 import 'core/window/window_state.dart';
 import 'core/window/window_state_store.dart';
 import 'core/storage/secure_storage.dart';
@@ -196,8 +197,10 @@ class _DeskyAppState extends ConsumerState<DeskyApp>
               0);
 
       if (hasActiveSession) {
-        await timerNotifier.stopStudy().timeout(
-              const Duration(seconds: 4),
+        await timerNotifier
+            .stopStudy(timeout: const Duration(seconds: 4))
+            .timeout(
+              const Duration(seconds: 5),
               onTimeout: () => null,
             );
       }
@@ -291,9 +294,19 @@ class _DeskyAppState extends ConsumerState<DeskyApp>
     if (state == AppLifecycleState.hidden ||
         state == AppLifecycleState.paused) {
       _trimImageCache();
+      try {
+        ref.read(connectionControllerProvider.notifier).setForeground(false);
+      } catch (_) {}
     } else if (state == AppLifecycleState.resumed) {
       try {
-        ref.read(timerNotifierProvider.notifier).reconcileWithServer();
+        final connectionNotifier =
+            ref.read(connectionControllerProvider.notifier);
+        connectionNotifier.setForeground(true);
+        if (ref.read(connectionControllerProvider).isOffline) {
+          connectionNotifier.probeNow();
+        } else {
+          ref.read(timerNotifierProvider.notifier).reconcileWithServer();
+        }
       } catch (_) {}
     }
   }
@@ -312,6 +325,14 @@ class _DeskyAppState extends ConsumerState<DeskyApp>
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<bool>(
+      authStateProvider.select((s) => s.isAuthenticated),
+      (prev, next) {
+        if (prev == false && next == true) {
+          ref.read(connectionControllerProvider.notifier).resetAuthSession();
+        }
+      },
+    );
     final router = ref.watch(routerProvider);
     final currentPalette = ref.watch(themeNotifierProvider);
     final appFont = ref.watch(settingsNotifierProvider.select((s) => s.appFont));

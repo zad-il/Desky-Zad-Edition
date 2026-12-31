@@ -30,7 +30,7 @@ class _CountingRepository extends OfflineSyncRepository {
   Future<List<OfflineSessionModel>> getPendingSessions() async => pending;
 
   @override
-  Future<SyncResult> syncAllPending() async {
+  Future<SyncResult> syncAllPending({bool includeNeedsAttention = false}) async {
     syncCalls++;
     if (failSync) {
       syncFailures++;

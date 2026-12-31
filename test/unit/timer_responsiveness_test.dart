@@ -30,17 +30,20 @@ class _GatedTimerRepository extends TimerRepository {
   }
 
   @override
-  Future<Map<String, dynamic>?> stopStudy({
+  Future<StudySubmitResult> stopStudyDetailed({
     required String subjectTitle,
     required int subjectId,
     required DateTime stopAt,
     required int studyMs,
     required DateTime startAt,
-  }) {
+  }) async {
     stopCalls++;
     final gate = stopGate;
-    if (gate != null) return gate.future;
-    return Future<Map<String, dynamic>?>.value(null);
+    final res = gate != null ? await gate.future : null;
+    if (res == null) {
+      return const StudySubmitResult.transientError(message: 'Offline');
+    }
+    return StudySubmitResult.success(res);
   }
 
   @override

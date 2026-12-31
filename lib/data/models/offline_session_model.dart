@@ -8,6 +8,10 @@ class OfflineSessionModel {
   final DateTime createdAt;
   final int retryCount;
   final String? lastError;
+  final bool serverStarted;
+  final bool needsAttention;
+  final String? errorCode;
+  final String? studyDate;
 
   const OfflineSessionModel({
     required this.id,
@@ -19,6 +23,10 @@ class OfflineSessionModel {
     required this.createdAt,
     this.retryCount = 0,
     this.lastError,
+    this.serverStarted = false,
+    this.needsAttention = false,
+    this.errorCode,
+    this.studyDate,
   });
 
   factory OfflineSessionModel.fromJson(Map<String, dynamic> json) {
@@ -32,6 +40,10 @@ class OfflineSessionModel {
       createdAt: DateTime.fromMillisecondsSinceEpoch(json['createdAt'] as int),
       retryCount: json['retryCount'] as int? ?? 0,
       lastError: json['lastError'] as String?,
+      serverStarted: json['serverStarted'] as bool? ?? false,
+      needsAttention: json['needsAttention'] as bool? ?? false,
+      errorCode: json['errorCode'] as String?,
+      studyDate: json['studyDate'] as String?,
     );
   }
 
@@ -46,6 +58,10 @@ class OfflineSessionModel {
       'createdAt': createdAt.millisecondsSinceEpoch,
       'retryCount': retryCount,
       'lastError': lastError,
+      'serverStarted': serverStarted,
+      'needsAttention': needsAttention,
+      'errorCode': errorCode,
+      'studyDate': studyDate,
     };
   }
 
@@ -59,6 +75,11 @@ class OfflineSessionModel {
     DateTime? createdAt,
     int? retryCount,
     String? lastError,
+    bool? serverStarted,
+    bool? needsAttention,
+    String? errorCode,
+    String? studyDate,
+    bool clearError = false,
   }) {
     return OfflineSessionModel(
       id: id ?? this.id,
@@ -69,7 +90,11 @@ class OfflineSessionModel {
       studyMs: studyMs ?? this.studyMs,
       createdAt: createdAt ?? this.createdAt,
       retryCount: retryCount ?? this.retryCount,
-      lastError: lastError ?? this.lastError,
+      lastError: clearError ? null : (lastError ?? this.lastError),
+      serverStarted: serverStarted ?? this.serverStarted,
+      needsAttention: needsAttention ?? this.needsAttention,
+      errorCode: clearError ? null : (errorCode ?? this.errorCode),
+      studyDate: studyDate ?? this.studyDate,
     );
   }
 }

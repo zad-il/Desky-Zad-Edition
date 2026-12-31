@@ -40,14 +40,14 @@ class _OfflineTimerRepository extends TimerRepository {
   }
 
   @override
-  Future<Map<String, dynamic>?> stopStudy({
+  Future<StudySubmitResult> stopStudyDetailed({
     required String subjectTitle,
     required int subjectId,
     required DateTime stopAt,
     required int studyMs,
     required DateTime startAt,
   }) async {
-    return null;
+    return const StudySubmitResult.transientError();
   }
 
   @override

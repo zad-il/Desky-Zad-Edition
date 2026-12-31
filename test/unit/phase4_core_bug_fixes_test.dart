@@ -25,7 +25,7 @@ class _DelayedTimerRepository extends TimerRepository {
   final Completer<void> release = Completer<void>();
 
   @override
-  Future<Map<String, dynamic>?> stopStudy({
+  Future<StudySubmitResult> stopStudyDetailed({
     required String subjectTitle,
     required int subjectId,
     required DateTime stopAt,
@@ -34,7 +34,7 @@ class _DelayedTimerRepository extends TimerRepository {
   }) async {
     if (!started.isCompleted) started.complete();
     await release.future;
-    return {'s': true};
+    return const StudySubmitResult.success({'s': true});
   }
 }
 
@@ -125,6 +125,7 @@ void main() {
       startAt: t0,
       stopAt: t0.add(const Duration(minutes: 30)),
       studyMs: 1800000,
+      serverStarted: true,
     );
 
     final syncFuture = syncRepo.syncAllPending();

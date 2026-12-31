@@ -24,7 +24,7 @@ class MockTimerRepository extends TimerRepository {
   }
 
   @override
-  Future<Map<String, dynamic>?> stopStudy({
+  Future<StudySubmitResult> stopStudyDetailed({
     required String subjectTitle,
     required int subjectId,
     required DateTime stopAt,
@@ -33,14 +33,14 @@ class MockTimerRepository extends TimerRepository {
   }) async {
     if (shouldHangs) {
       await Completer<void>().future;
-      return null;
+      return const StudySubmitResult.transientError();
     }
     stopStudyCalled = true;
     lastStudyMs = studyMs;
-    return {
+    return StudySubmitResult.success({
       's': true,
       'dl': {'sm': studyMs, 'tp': studyMs}
-    };
+    });
   }
 
   @override
@@ -87,6 +87,8 @@ class MockOfflineSyncRepository extends Fake implements OfflineSyncRepository {
     required DateTime startAt,
     required DateTime stopAt,
     required int studyMs,
+    bool serverStarted = false,
+    String? studyDate,
   }) async {
     enqueued = true;
     enqueuedStudyMs = studyMs;
@@ -156,6 +158,7 @@ void main() {
         timerRepository: timerRepo,
         subjectRepository: subjectRepo,
         offlineSyncRepository: offlineRepo,
+        syncStopTimeout: const Duration(seconds: 3),
       );
 
       await Future.delayed(const Duration(milliseconds: 10));

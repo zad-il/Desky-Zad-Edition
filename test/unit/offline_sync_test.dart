@@ -52,7 +52,9 @@ void main() {
 
       final dio = Dio(BaseOptions(validateStatus: (_) => true));
       dio.httpClientAdapter = MockAdapter((options) {
-        if (options.path.contains('/study/stop') || options.path.contains('/logs/v2/study/save')) {
+        if (options.path.contains('/study/stop') ||
+            options.path.contains('/study/add') ||
+            options.path.contains('/logs/v2/study/save')) {
           if (simulateServerFailure) {
             return {'status': 500, 'data': '{"s":false,"m":"Network/Server error"}'};
           }

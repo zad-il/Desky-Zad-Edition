@@ -29,6 +29,7 @@ class ApiConstants {
   // Timer & Study
   static const String studyStart = '/study/start';
   static const String studyStop = '/study/stop';
+  static const String studyAdd = '/study/add';
   static const String studyBreak = '/study/study-plan/rest';
   static const String timeSync = '/time/';
 

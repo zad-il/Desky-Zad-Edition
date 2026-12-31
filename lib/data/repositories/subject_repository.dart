@@ -14,11 +14,13 @@ class SubjectFetchResult {
   final List<SubjectModel> subjects;
   final int todayTotalMs;
   final int todayRestMs;
+  final bool fromCache;
 
   const SubjectFetchResult({
     required this.subjects,
     required this.todayTotalMs,
     this.todayRestMs = 0,
+    this.fromCache = false,
   });
 }
 
@@ -180,10 +182,20 @@ class SubjectRepository {
 
     final cached = await getCachedSubjects();
     if (cached.isNotEmpty) {
-      return SubjectFetchResult(subjects: cached, todayTotalMs: 0, todayRestMs: 0);
+      return SubjectFetchResult(
+        subjects: cached,
+        todayTotalMs: 0,
+        todayRestMs: 0,
+        fromCache: true,
+      );
     }
 
-    return const SubjectFetchResult(subjects: [], todayTotalMs: 0, todayRestMs: 0);
+    return const SubjectFetchResult(
+      subjects: [],
+      todayTotalMs: 0,
+      todayRestMs: 0,
+      fromCache: true,
+    );
   }
 
   Future<List<SubjectModel>> fetchSubjects() async {
@@ -271,6 +283,12 @@ class SubjectRepository {
     }).toList();
   }
 
+  static int _asInt(dynamic value) {
+    if (value is num) return value.toInt();
+    if (value is String) return int.tryParse(value.trim()) ?? 0;
+    return 0;
+  }
+
   SubjectFetchResult _parseSplashData(Map<String, dynamic> data) {
     final rawList = data['ss'] ?? (data['p'] is Map ? data['p']['ss'] : null);
     final dl = data['dl'] is Map ? Map<String, dynamic>.from(data['dl'] as Map) : null;
@@ -278,8 +296,13 @@ class SubjectRepository {
     int todayTotalMs = 0;
     int todayRestMs = 0;
     if (dl != null) {
-      final sm = dl['sm'] ?? dl['tp'];
-      if (sm is num) todayTotalMs = sm.toInt();
+      final hasSm = dl['sm'] != null;
+      final hasAd = dl['ad'] != null;
+      if (hasSm || hasAd) {
+        todayTotalMs = _asInt(dl['sm']) + _asInt(dl['ad']);
+      } else if (dl['tp'] is num) {
+        todayTotalMs = (dl['tp'] as num).toInt();
+      }
       final rm = dl['rm'] ?? dl['rt'] ?? dl['rest'] ?? dl['restMs'] ?? dl['rest_ms'];
       if (rm is num) {
         final rmInt = rm.toInt();
