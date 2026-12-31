@@ -96,7 +96,7 @@ Memory usage is heavily optimized for long background study sessions—dropping 
 
 To stay lean and distraction-free, the following upstream components were removed:
 
-- **Features:** Pomodoro, Strict Focus, Mini-Player, OBS channel, Timeline, Manual Study Log, Planner/To-Do/Timetable, Flashcards, Timelapse, Stats/24h Map, Store/Avatar Picker, Explore Groups, Group Chat, Leader Panel, Notifications, In-App Updates, Theme Studio, Discord RPC, and Global Rankings.
+- **Features:** Strict Focus, Mini-Player, OBS channel, Timeline, Manual Study Log, Planner/To-Do/Timetable, Flashcards, Timelapse, Stats/24h Map, Store/Avatar Picker, Explore Groups, Group Chat, Leader Panel, Notifications, In-App Updates, Theme Studio, Discord RPC, and Global Rankings.
 - **Overhead:** macOS/Linux targets, bundled fonts, unused localization maps/assets, and 25+ heavy dependencies (`media_kit`, `syncfusion`, `fl_chart`, `audioplayers`, `just_audio`, `lottie`, `flutter_svg`, etc.).
 
 Only **6 core modules** remain in `lib/features/`: `auth`, `groups`, `profile`, `ranks` *(Calendar)*, `settings`, and `timer`.
