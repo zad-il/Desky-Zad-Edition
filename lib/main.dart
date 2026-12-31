@@ -13,6 +13,7 @@ import 'core/diagnostics/crash_log.dart';
 import 'core/network/app_freshness_coordinator.dart';
 import 'core/network/connection_controller.dart';
 import 'core/services/windows_alert_service.dart';
+import 'core/window/app_visibility_provider.dart';
 import 'core/window/window_state.dart';
 import 'core/window/window_state_store.dart';
 import 'core/storage/secure_storage.dart';
@@ -300,13 +301,56 @@ class _DeskyAppState extends ConsumerState<DeskyApp>
     PaintingBinding.instance.imageCache.clearLiveImages();
   }
 
+  void _enterBackground() {
+    if (!mounted) return;
+    try {
+      if (!ref.read(appInBackgroundProvider)) {
+        ref.read(appInBackgroundProvider.notifier).state = true;
+      }
+      ref.read(connectionControllerProvider.notifier).setForeground(false);
+      if (ref.exists(timerNotifierProvider)) {
+        ref.read(timerNotifierProvider.notifier).setBackgrounded(true);
+      }
+      if (ref.exists(pomodoroNotifierProvider)) {
+        ref.read(pomodoroNotifierProvider.notifier).setBackgrounded(true);
+      }
+    } catch (_) {}
+  }
+
+  void _exitBackground() {
+    if (!mounted) return;
+    try {
+      if (!ref.read(appInBackgroundProvider)) return;
+      ref.read(appInBackgroundProvider.notifier).state = false;
+      ref.read(connectionControllerProvider.notifier).setForeground(true);
+      if (ref.exists(timerNotifierProvider)) {
+        ref.read(timerNotifierProvider.notifier).setBackgrounded(false);
+      }
+      if (ref.exists(pomodoroNotifierProvider)) {
+        ref.read(pomodoroNotifierProvider.notifier).setBackgrounded(false);
+      }
+    } catch (_) {}
+  }
+
   @override
   void onWindowMinimize() {
     _trimImageCache();
+    _enterBackground();
+  }
+
+  @override
+  void onWindowRestore() {
+    _exitBackground();
+    try {
+      if (ref.exists(pomodoroNotifierProvider)) {
+        ref.read(pomodoroNotifierProvider.notifier).syncClock();
+      }
+    } catch (_) {}
   }
 
   @override
   void onWindowFocus() {
+    _exitBackground();
     try {
       ref.read(windowsAlertServiceProvider).markWindowFocused();
       if (ref.exists(pomodoroNotifierProvider)) {
@@ -318,14 +362,13 @@ class _DeskyAppState extends ConsumerState<DeskyApp>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.hidden ||
-        state == AppLifecycleState.paused) {
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
       _trimImageCache();
-      try {
-        ref.read(connectionControllerProvider.notifier).setForeground(false);
-      } catch (_) {}
+      _enterBackground();
     } else if (state == AppLifecycleState.resumed) {
+      _exitBackground();
       try {
-        ref.read(connectionControllerProvider.notifier).setForeground(true);
         if (ref.exists(pomodoroNotifierProvider)) {
           ref.read(pomodoroNotifierProvider.notifier).syncClock();
         }

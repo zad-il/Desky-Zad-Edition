@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/network/connection_controller.dart';
+import '../../core/window/app_visibility_provider.dart';
 import '../../data/models/offline_session_model.dart';
 import '../../data/repositories/offline_sync_repository.dart';
 import '../../data/repositories/timer_repository.dart';
@@ -113,6 +114,12 @@ class OfflineSyncNotifier extends StateNotifier<OfflineSyncState> {
   /// enqueue came directly from `TimerNotifier`.
   Future<void> _autoDrainPending() async {
     if (!_canAutoDrain) return;
+    final ref = _ref;
+    if (ref != null &&
+        ref.read(appInBackgroundProvider) &&
+        state.pendingSessions.isEmpty) {
+      return;
+    }
     if (_activeDrainFuture != null) {
       await _activeDrainFuture;
       return;
@@ -137,12 +144,13 @@ class OfflineSyncNotifier extends StateNotifier<OfflineSyncState> {
 
   Future<void> loadPending() async {
     if (_isLoggedOut) {
-      if (!mounted) return;
+      if (!mounted || state.pendingSessions.isEmpty) return;
       state = state.copyWith(pendingSessions: const []);
       return;
     }
     final pending = await _repository.getPendingSessions(userId: _activeUserId);
     if (!mounted) return;
+    if (state.pendingSessions.isEmpty && pending.isEmpty) return;
     state = state.copyWith(pendingSessions: pending);
   }
 

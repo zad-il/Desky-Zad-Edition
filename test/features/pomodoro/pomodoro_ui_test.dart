@@ -419,4 +419,49 @@ void main() {
       expect(manual.state.phase, PomodoroPhase.idle);
     }
   });
+
+  testWidgets('Dismiss alarm pill renders and works when idle with ringing alarm after final cycle', (tester) async {
+    tester.view.physicalSize = const Size(820, 560);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    final prefs = await SharedPreferences.getInstance();
+    final alerts = _FakeAlertService();
+    final manual = _ManualPomodoroNotifier(alertService: alerts, prefs: prefs);
+    const cfg = PomodoroConfig(enabled: true, focusMinutes: 25, shortBreakMinutes: 5);
+
+    await tester.pumpWidget(
+      _wrapApp(
+        prefs: prefs,
+        alerts: alerts,
+        palette: DeskyThemePalette.amoledLilac,
+        home: const TimerScreen(),
+        pomodoroOverride: manual,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    manual.setTestState(
+      PomodoroState.initial(config: cfg).copyWith(
+        phase: PomodoroPhase.idle,
+        isAlarmRinging: true,
+      ),
+    );
+    await tester.pump();
+
+    expect(find.byKey(const ValueKey('pomodoro-dismiss-alarm')), findsOneWidget);
+    expect(find.byType(ElevatedButton), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('pomodoro-dismiss-alarm')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(manual.state.isAlarmRinging, isFalse);
+    expect(alerts.stopCalls, greaterThan(0));
+    expect(alerts.stopFlashCalls, greaterThan(0));
+    expect(find.byKey(const ValueKey('pomodoro-dismiss-alarm')), findsNothing);
+  });
 }

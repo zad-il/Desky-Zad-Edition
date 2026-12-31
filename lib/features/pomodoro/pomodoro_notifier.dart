@@ -23,6 +23,8 @@ class PomodoroNotifier extends StateNotifier<PomodoroState> {
   final DateTime Function() _now;
 
   Timer? _ticker;
+  Timer? _backgroundExpiryTimer;
+  bool _isBackgrounded = false;
   bool _configTouched = false;
   bool _isOrchestrating = false;
   bool _isCompleting = false;
@@ -91,7 +93,21 @@ class PomodoroNotifier extends StateNotifier<PomodoroState> {
   }
 
   void _startTicker() {
-    _ticker?.cancel();
+    _cancelTicker();
+    if (!mounted || !state.isCountingDown) return;
+    if (_isBackgrounded) {
+      final endsAt = state.phaseEndsAt;
+      if (endsAt == null) return;
+      final remaining = endsAt.difference(_now());
+      final delay = remaining <= Duration.zero
+          ? Duration.zero
+          : remaining + const Duration(milliseconds: 50);
+      _backgroundExpiryTimer = Timer(delay, () {
+        _backgroundExpiryTimer = null;
+        syncClock();
+      });
+      return;
+    }
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       syncClock();
     });
@@ -100,6 +116,30 @@ class PomodoroNotifier extends StateNotifier<PomodoroState> {
   void _cancelTicker() {
     _ticker?.cancel();
     _ticker = null;
+    _backgroundExpiryTimer?.cancel();
+    _backgroundExpiryTimer = null;
+  }
+
+  /// Switches between the 1s foreground ticker and a single one-shot expiry
+  /// timer while the window is minimized/hidden so background ticks drop to 0.
+  void setBackgrounded(bool isBackgrounded) {
+    if (_isBackgrounded == isBackgrounded) return;
+    _isBackgrounded = isBackgrounded;
+    if (_isBackgrounded) {
+      if (state.isCountingDown) {
+        _startTicker();
+      } else {
+        _cancelTicker();
+      }
+      return;
+    }
+    _cancelTicker();
+    if (state.isCountingDown) {
+      unawaited(syncClock());
+      if (mounted && !_isCompleting && state.isCountingDown) {
+        _startTicker();
+      }
+    }
   }
 
   int _computeRemainingMs() {
@@ -111,6 +151,28 @@ class PomodoroNotifier extends StateNotifier<PomodoroState> {
   Future<void> _stopAlerts() async {
     await _alertService.stopAlarm();
     await _alertService.stopFlash();
+  }
+
+  Future<void> _triggerCompletionAlert() => _triggerPhaseAlert();
+
+  Future<void> _completeRoutine({required bool withAlert}) async {
+    _cancelTicker();
+    if (withAlert) {
+      await _triggerCompletionAlert();
+    } else {
+      await _stopAlerts();
+    }
+    if (!mounted) return;
+
+    final keepAlarmRinging = withAlert && state.isAlarmRinging;
+    _resetToIdleLocal(keepAlarmRinging: keepAlarmRinging);
+
+    _isOrchestrating = true;
+    try {
+      await _stopStudy();
+    } finally {
+      _isOrchestrating = false;
+    }
   }
 
   Future<void> _triggerPhaseAlert() async {
@@ -279,6 +341,10 @@ class PomodoroNotifier extends StateNotifier<PomodoroState> {
 
   Future<void> skipBreak() async {
     if (!state.isBreakPhase) return;
+    if (state.phase == PomodoroPhase.longBreak) {
+      await _completeRoutine(withAlert: false);
+      return;
+    }
     _cancelTicker();
     await _stopAlerts();
     if (!mounted) return;
@@ -355,7 +421,7 @@ class PomodoroNotifier extends StateNotifier<PomodoroState> {
     _resetToIdleLocal();
   }
 
-  void _resetToIdleLocal() {
+  void _resetToIdleLocal({bool keepAlarmRinging = false}) {
     final focusMs = state.config.focusMinutes * 60000;
     state = state.copyWith(
       phase: PomodoroPhase.idle,
@@ -366,7 +432,7 @@ class PomodoroNotifier extends StateNotifier<PomodoroState> {
       phaseTotalMs: focusMs,
       isPaused: false,
       awaitingNextPhase: false,
-      isAlarmRinging: false,
+      isAlarmRinging: keepAlarmRinging,
     );
   }
 
@@ -397,13 +463,19 @@ class PomodoroNotifier extends StateNotifier<PomodoroState> {
     _cancelTicker();
     try {
       final completedPhase = state.phase;
-      await _triggerPhaseAlert();
-      if (!mounted) return;
-
       if (completedPhase == PomodoroPhase.focus) {
-        final nextCompleted = state.completedFocusCount + 1;
-        final useLongBreak = state.config.longBreakMinutes > 0 &&
+        final isFinalCycle =
             state.currentCycle >= state.config.cyclesBeforeLongBreak;
+        if (isFinalCycle && state.config.longBreakMinutes == 0) {
+          await _completeRoutine(withAlert: true);
+          return;
+        }
+
+        await _triggerPhaseAlert();
+        if (!mounted) return;
+
+        final nextCompleted = state.completedFocusCount + 1;
+        final useLongBreak = state.config.longBreakMinutes > 0 && isFinalCycle;
         final nextBreak =
             useLongBreak ? PomodoroPhase.longBreak : PomodoroPhase.shortBreak;
         final breakMs = (useLongBreak
@@ -441,8 +513,13 @@ class PomodoroNotifier extends StateNotifier<PomodoroState> {
             awaitingNextPhase: true,
           );
         }
-      } else if (completedPhase == PomodoroPhase.shortBreak ||
-          completedPhase == PomodoroPhase.longBreak) {
+      } else if (completedPhase == PomodoroPhase.longBreak) {
+        await _completeRoutine(withAlert: true);
+        return;
+      } else if (completedPhase == PomodoroPhase.shortBreak) {
+        await _triggerPhaseAlert();
+        if (!mounted) return;
+
         final nextCycle = _nextCycleAfter(completedPhase);
         final focusMs = state.config.focusMinutes * 60000;
 
@@ -492,7 +569,14 @@ class PomodoroNotifier extends StateNotifier<PomodoroState> {
     required bool nextRunning,
     required bool nextPaused,
   }) {
-    if (_isOrchestrating || state.phase == PomodoroPhase.idle) return;
+    if (_isOrchestrating) return;
+    if (state.phase == PomodoroPhase.idle) {
+      if (!prevRunning && nextRunning && state.isAlarmRinging) {
+        unawaited(_stopAlerts());
+        state = state.copyWith(isAlarmRinging: false);
+      }
+      return;
+    }
 
     // External stop, remote mobile stop, or server-refused _rollbackStart.
     if ((prevRunning || prevPaused) && !nextRunning && !nextPaused) {

@@ -42,14 +42,16 @@ class TimerScreen extends ConsumerWidget {
 
   Widget _buildModeSwitcher({
     required BuildContext context,
-    required PomodoroState pomo,
+    required bool isPomodoroEnabled,
+    required int focusMinutes,
+    required int shortBreakMinutes,
+    required int cyclesBeforeLongBreak,
     required PomodoroNotifier pomoNotifier,
     required bool locked,
   }) {
-    final isPomo = pomo.config.enabled;
-    final cfg = pomo.config;
+    final isPomo = isPomodoroEnabled;
     final scheduleLabel =
-        '${cfg.focusMinutes}/${cfg.shortBreakMinutes} · ${cfg.cyclesBeforeLongBreak}×';
+        '$focusMinutes/$shortBreakMinutes · $cyclesBeforeLongBreak×';
 
     Widget modeButton({
       required String label,
@@ -172,49 +174,55 @@ class TimerScreen extends ConsumerWidget {
 
   Widget _buildPomodoroStatusSlot({
     required BuildContext context,
-    required PomodoroState pomo,
+    required PomodoroPhase phase,
+    required int currentCycle,
+    required int cyclesBeforeLongBreak,
+    required bool isPaused,
+    required bool awaitingNextPhase,
     required Color subjectColor,
   }) {
     final isLight = Theme.of(context).brightness == Brightness.light;
     final restAccent =
         isLight ? const Color(0xFF9A6700) : AppColors.resting;
-    final totalCycles = pomo.config.cyclesBeforeLongBreak;
+    final totalCycles = cyclesBeforeLongBreak;
+    final isBreakPhase =
+        phase == PomodoroPhase.shortBreak || phase == PomodoroPhase.longBreak;
 
     final String label;
     final Color accent;
-    if (pomo.phase == PomodoroPhase.idle) {
+    if (phase == PomodoroPhase.idle) {
       label = 'Focus · 1 / $totalCycles';
       accent = subjectColor;
-    } else if (pomo.awaitingNextPhase) {
-      if (pomo.isBreakPhase) {
-        label = pomo.phase == PomodoroPhase.longBreak
+    } else if (awaitingNextPhase) {
+      if (isBreakPhase) {
+        label = phase == PomodoroPhase.longBreak
             ? 'Long Break Ready'
             : 'Break Ready';
         accent = restAccent;
       } else {
-        label = 'Focus Ready · ${pomo.currentCycle} / $totalCycles';
+        label = 'Focus Ready · $currentCycle / $totalCycles';
         accent = subjectColor;
       }
-    } else if (pomo.phase == PomodoroPhase.focus) {
-      label = pomo.isPaused
-          ? 'Focus Paused · ${pomo.currentCycle} / $totalCycles'
-          : 'Focus · ${pomo.currentCycle} / $totalCycles';
-      accent = pomo.isPaused ? restAccent : subjectColor;
-    } else if (pomo.phase == PomodoroPhase.longBreak) {
-      label = pomo.isPaused ? 'Long Break Paused' : 'Long Break';
+    } else if (phase == PomodoroPhase.focus) {
+      label = isPaused
+          ? 'Focus Paused · $currentCycle / $totalCycles'
+          : 'Focus · $currentCycle / $totalCycles';
+      accent = isPaused ? restAccent : subjectColor;
+    } else if (phase == PomodoroPhase.longBreak) {
+      label = isPaused ? 'Long Break Paused' : 'Long Break';
       accent = restAccent;
     } else {
-      label = pomo.isPaused
-          ? 'Break Paused · ${pomo.currentCycle} / $totalCycles'
-          : 'Short Break · ${pomo.currentCycle} / $totalCycles';
+      label = isPaused
+          ? 'Break Paused · $currentCycle / $totalCycles'
+          : 'Short Break · $currentCycle / $totalCycles';
       accent = restAccent;
     }
 
-    final filledDots = pomo.phase == PomodoroPhase.idle
+    final filledDots = phase == PomodoroPhase.idle
         ? 0
-        : (pomo.phase == PomodoroPhase.longBreak
+        : (phase == PomodoroPhase.longBreak
             ? totalCycles
-            : pomo.currentCycle.clamp(1, totalCycles).toInt());
+            : currentCycle.clamp(1, totalCycles).toInt());
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -256,7 +264,9 @@ class TimerScreen extends ConsumerWidget {
 
   Widget _buildPomodoroActions({
     required BuildContext context,
-    required PomodoroState pomo,
+    required PomodoroPhase phase,
+    required bool isPaused,
+    required bool awaitingNextPhase,
     required PomodoroNotifier pomoNotifier,
     required SubjectModel? currentSubject,
     required Color currentSubjectColor,
@@ -266,8 +276,10 @@ class TimerScreen extends ConsumerWidget {
     final stopBg = AppColors.error;
     final compactPadding =
         const EdgeInsets.symmetric(horizontal: 18, vertical: 14);
+    final isBreakPhase =
+        phase == PomodoroPhase.shortBreak || phase == PomodoroPhase.longBreak;
 
-    if (pomo.phase == PomodoroPhase.idle) {
+    if (phase == PomodoroPhase.idle) {
       return ElevatedButton.icon(
         onPressed: currentSubject == null
             ? null
@@ -303,8 +315,8 @@ class TimerScreen extends ConsumerWidget {
       );
     }
 
-    if (pomo.awaitingNextPhase) {
-      final awaitingBreak = pomo.isBreakPhase;
+    if (awaitingNextPhase) {
+      final awaitingBreak = isBreakPhase;
       final primaryBg = awaitingBreak ? restBg : currentSubjectColor;
       final primaryFg = _foregroundFor(primaryBg);
       return Row(
@@ -374,13 +386,13 @@ class TimerScreen extends ConsumerWidget {
       );
     }
 
-    final pauseOrResumeBg = pomo.isPaused ? currentSubjectColor : restBg;
+    final pauseOrResumeBg = isPaused ? currentSubjectColor : restBg;
     final pauseOrResumeFg = _foregroundFor(pauseOrResumeBg);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         ElevatedButton.icon(
-          onPressed: pomo.isPaused
+          onPressed: isPaused
               ? () => pomoNotifier.resume()
               : () => pomoNotifier.pause(),
           style: ElevatedButton.styleFrom(
@@ -391,19 +403,19 @@ class TimerScreen extends ConsumerWidget {
             ),
           ),
           icon: Icon(
-            pomo.isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+            isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded,
             color: pauseOrResumeFg,
             size: 22,
           ),
           label: Text(
-            pomo.isPaused ? 'RESUME' : 'PAUSE',
+            isPaused ? 'RESUME' : 'PAUSE',
             style: TextStyle(
               color: pauseOrResumeFg,
               fontWeight: FontWeight.w700,
             ),
           ),
         ),
-        if (pomo.isBreakPhase) ...[
+        if (isBreakPhase) ...[
           const SizedBox(width: 10),
           OutlinedButton.icon(
             onPressed: () => pomoNotifier.skipBreak(),
@@ -475,11 +487,26 @@ class TimerScreen extends ConsumerWidget {
         ref.watch(timerNotifierProvider.select((s) => s.subjects));
     final showRestTime =
         ref.watch(settingsNotifierProvider.select((s) => s.showRestTime));
-    final pomo = ref.watch(pomodoroNotifierProvider);
+    final pomoUi = ref.watch(
+      pomodoroNotifierProvider.select(
+        (s) => (
+          enabled: s.config.enabled,
+          focusMinutes: s.config.focusMinutes,
+          shortBreakMinutes: s.config.shortBreakMinutes,
+          longBreakMinutes: s.config.longBreakMinutes,
+          cyclesBeforeLongBreak: s.config.cyclesBeforeLongBreak,
+          phase: s.phase,
+          currentCycle: s.currentCycle,
+          isPaused: s.isPaused,
+          awaitingNextPhase: s.awaitingNextPhase,
+          isAlarmRinging: s.isAlarmRinging,
+        ),
+      ),
+    );
     final pomoNotifier = ref.read(pomodoroNotifierProvider.notifier);
-    final isPomodoroMode = pomo.config.enabled;
+    final isPomodoroMode = pomoUi.enabled;
     final modeLocked =
-        isRunning || isPaused || pomo.phase != PomodoroPhase.idle;
+        isRunning || isPaused || pomoUi.phase != PomodoroPhase.idle;
     final isCompact = MediaQuery.sizeOf(context).height < 560;
     final notifier = ref.read(timerNotifierProvider.notifier);
     final t = ref.watch(appTranslationProvider);
@@ -616,7 +643,10 @@ class TimerScreen extends ConsumerWidget {
                   );
                   final modeSwitcherWidget = _buildModeSwitcher(
                     context: context,
-                    pomo: pomo,
+                    isPomodoroEnabled: pomoUi.enabled,
+                    focusMinutes: pomoUi.focusMinutes,
+                    shortBreakMinutes: pomoUi.shortBreakMinutes,
+                    cyclesBeforeLongBreak: pomoUi.cyclesBeforeLongBreak,
                     pomoNotifier: pomoNotifier,
                     locked: modeLocked,
                   );
@@ -923,9 +953,17 @@ class TimerScreen extends ConsumerWidget {
                           FittedBox(
                             fit: BoxFit.scaleDown,
                             child: isPomodoroMode
-                                ? TimerDisplay(
-                                    elapsedMs: pomo.remainingMs,
-                                    fontSize: 64,
+                                ? Consumer(
+                                    builder: (context, ref, _) {
+                                      final remainingMs = ref.watch(
+                                        pomodoroNotifierProvider
+                                            .select((s) => s.remainingMs),
+                                      );
+                                      return TimerDisplay(
+                                        elapsedMs: remainingMs,
+                                        fontSize: 64,
+                                      );
+                                    },
                                   )
                                 : Consumer(
                                     builder: (context, ref, _) {
@@ -951,22 +989,35 @@ class TimerScreen extends ConsumerWidget {
                               constraints: const BoxConstraints(maxWidth: 260),
                               child: ClipRRect(
                                 borderRadius: BorderRadius.circular(2),
-                                child: LinearProgressIndicator(
-                                  value: pomo.phaseTotalMs > 0
-                                      ? ((pomo.phaseTotalMs -
-                                                  pomo.remainingMs) /
-                                              pomo.phaseTotalMs)
-                                          .clamp(0.0, 1.0)
-                                      : 0.0,
-                                  minHeight: 4,
-                                  backgroundColor:
-                                      context.appBorder.withValues(alpha: 0.5),
-                                  color: pomo.isBreakPhase
-                                      ? (Theme.of(context).brightness ==
-                                              Brightness.light
-                                          ? const Color(0xFF9A6700)
-                                          : AppColors.resting)
-                                      : currentSubjectColor,
+                                child: Consumer(
+                                  builder: (context, ref, _) {
+                                    final progress = ref.watch(
+                                      pomodoroNotifierProvider.select(
+                                        (s) => (
+                                          remainingMs: s.remainingMs,
+                                          phaseTotalMs: s.phaseTotalMs,
+                                          isBreakPhase: s.isBreakPhase,
+                                        ),
+                                      ),
+                                    );
+                                    return LinearProgressIndicator(
+                                      value: progress.phaseTotalMs > 0
+                                          ? ((progress.phaseTotalMs -
+                                                      progress.remainingMs) /
+                                                  progress.phaseTotalMs)
+                                              .clamp(0.0, 1.0)
+                                          : 0.0,
+                                      minHeight: 4,
+                                      backgroundColor: context.appBorder
+                                          .withValues(alpha: 0.5),
+                                      color: progress.isBreakPhase
+                                          ? (Theme.of(context).brightness ==
+                                                  Brightness.light
+                                              ? const Color(0xFF9A6700)
+                                              : AppColors.resting)
+                                          : currentSubjectColor,
+                                    );
+                                  },
                                 ),
                               ),
                             ),
@@ -980,7 +1031,13 @@ class TimerScreen extends ConsumerWidget {
                               child: isPomodoroMode
                                   ? _buildPomodoroStatusSlot(
                                       context: context,
-                                      pomo: pomo,
+                                      phase: pomoUi.phase,
+                                      currentCycle: pomoUi.currentCycle,
+                                      cyclesBeforeLongBreak:
+                                          pomoUi.cyclesBeforeLongBreak,
+                                      isPaused: pomoUi.isPaused,
+                                      awaitingNextPhase:
+                                          pomoUi.awaitingNextPhase,
                                       subjectColor: currentSubjectColor,
                                     )
                                   : isPaused && showRestTime
@@ -1037,7 +1094,7 @@ class TimerScreen extends ConsumerWidget {
                                           : const SizedBox.shrink(),
                             ),
                           ),
-                          if (isPomodoroMode && pomo.isAlarmRinging) ...[
+                          if (isPomodoroMode && pomoUi.isAlarmRinging) ...[
                             const SizedBox(height: 6),
                             Builder(builder: (context) {
                               final isLight = Theme.of(context).brightness ==
@@ -1083,7 +1140,9 @@ class TimerScreen extends ConsumerWidget {
                           child: isPomodoroMode
                               ? _buildPomodoroActions(
                                   context: context,
-                                  pomo: pomo,
+                                  phase: pomoUi.phase,
+                                  isPaused: pomoUi.isPaused,
+                                  awaitingNextPhase: pomoUi.awaitingNextPhase,
                                   pomoNotifier: pomoNotifier,
                                   currentSubject: currentSubject,
                                   currentSubjectColor: currentSubjectColor,

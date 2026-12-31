@@ -48,8 +48,10 @@ class MemberLiveTimer extends StatefulWidget {
   State<MemberLiveTimer> createState() => _MemberLiveTimerState();
 }
 
-class _MemberLiveTimerState extends State<MemberLiveTimer> {
+class _MemberLiveTimerState extends State<MemberLiveTimer>
+    with WidgetsBindingObserver {
   Timer? _ticker;
+  bool _isBackgrounded = false;
 
   bool get _isActive =>
       widget.isStudying && !widget.isPaused && widget.sessionStartedAt != null;
@@ -57,7 +59,29 @@ class _MemberLiveTimerState extends State<MemberLiveTimer> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _syncTicker();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    switch (state) {
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.paused:
+      case AppLifecycleState.detached:
+        _isBackgrounded = true;
+        _syncTicker();
+      case AppLifecycleState.resumed:
+        if (_isBackgrounded) {
+          _isBackgrounded = false;
+          _syncTicker();
+          if (mounted && _isActive) {
+            setState(() {});
+          }
+        }
+      case AppLifecycleState.inactive:
+        break;
+    }
   }
 
   @override
@@ -71,11 +95,12 @@ class _MemberLiveTimerState extends State<MemberLiveTimer> {
   }
 
   void _syncTicker() {
-    if (_isActive && _ticker == null) {
+    final shouldTick = _isActive && !_isBackgrounded;
+    if (shouldTick && _ticker == null) {
       _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
         if (mounted) setState(() {});
       });
-    } else if (!_isActive && _ticker != null) {
+    } else if (!shouldTick && _ticker != null) {
       _ticker!.cancel();
       _ticker = null;
     }
@@ -83,6 +108,7 @@ class _MemberLiveTimerState extends State<MemberLiveTimer> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _ticker?.cancel();
     _ticker = null;
     super.dispose();

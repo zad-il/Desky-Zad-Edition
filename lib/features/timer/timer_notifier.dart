@@ -130,6 +130,7 @@ class TimerNotifier extends StateNotifier<TimerState> {
   Timer? _ticker;
   Timer? _dayResetTimer;
   Timer? _reconcileTimer;
+  bool _isBackgrounded = false;
   int _dayResetHour;
   int _accumulatedSessionMs = 0;
   int _accumulatedRestMs = 0;
@@ -204,9 +205,7 @@ class TimerNotifier extends StateNotifier<TimerState> {
           ),
         )) {
     loadSubjects();
-    _dayResetTimer = Timer.periodic(const Duration(seconds: 10), (_) {
-      _checkStudyDateReset();
-    });
+    _ensureDayResetTimer();
     ready = _bootstrap();
   }
 
@@ -265,7 +264,20 @@ class TimerNotifier extends StateNotifier<TimerState> {
     if (state.isRunning) _ensureReconcileTimer();
   }
 
+  void _ensureDayResetTimer() {
+    if (_isBackgrounded) return;
+    _dayResetTimer ??= Timer.periodic(const Duration(seconds: 10), (_) {
+      _checkStudyDateReset();
+    });
+  }
+
+  void _cancelDayResetTimer() {
+    _dayResetTimer?.cancel();
+    _dayResetTimer = null;
+  }
+
   void _ensureReconcileTimer() {
+    if (_isBackgrounded) return;
     _reconcileTimer ??= Timer.periodic(const Duration(seconds: 60), (_) {
       reconcileWithServer();
     });
@@ -274,6 +286,32 @@ class TimerNotifier extends StateNotifier<TimerState> {
   void _cancelReconcileTimer() {
     _reconcileTimer?.cancel();
     _reconcileTimer = null;
+  }
+
+  /// Pauses periodic timers while minimized/hidden and snaps back to wall-clock
+  /// time immediately on restore so background allocations drop to 0.
+  void setBackgrounded(bool isBackgrounded) {
+    if (_isBackgrounded == isBackgrounded) return;
+    _isBackgrounded = isBackgrounded;
+    if (_isBackgrounded) {
+      _ticker?.cancel();
+      _ticker = null;
+      _cancelDayResetTimer();
+      _cancelReconcileTimer();
+      return;
+    }
+    _checkStudyDateReset();
+    if (state.isRunning || state.isPaused) {
+      _handleTick();
+      _ticker?.cancel();
+      _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+        _handleTick();
+      });
+    }
+    _ensureDayResetTimer();
+    if (state.isRunning) {
+      _ensureReconcileTimer();
+    }
   }
 
   void _restoreFromSnapshot(TimerSessionSnapshot snapshot) {
@@ -302,6 +340,8 @@ class TimerNotifier extends StateNotifier<TimerState> {
 
   void _startTicker() {
     _ticker?.cancel();
+    _ticker = null;
+    if (_isBackgrounded) return;
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       _handleTick();
     });
@@ -494,6 +534,7 @@ class TimerNotifier extends StateNotifier<TimerState> {
         math.max<int>(0, liveElapsed - state.sessionElapsedMs);
 
     _ticker?.cancel();
+    _ticker = null;
     _cancelReconcileTimer();
     _accumulatedSessionMs = 0;
     _accumulatedRestMs = 0;
@@ -616,6 +657,7 @@ class TimerNotifier extends StateNotifier<TimerState> {
   void handleLogout() {
     _sessionGeneration++;
     _ticker?.cancel();
+    _ticker = null;
     _cancelReconcileTimer();
     _accumulatedSessionMs = 0;
     _accumulatedRestMs = 0;
@@ -675,6 +717,7 @@ class TimerNotifier extends StateNotifier<TimerState> {
   }) async {
     final sessionGen = ++_sessionGeneration;
     _ticker?.cancel();
+    _ticker = null;
     _cancelReconcileTimer();
     _accumulatedSessionMs = 0;
     _accumulatedRestMs = 0;
@@ -904,6 +947,7 @@ class TimerNotifier extends StateNotifier<TimerState> {
   /// Reverts an optimistic start the server explicitly refused.
   Future<void> _rollbackStart(TimerState previous) async {
     _ticker?.cancel();
+    _ticker = null;
     _cancelReconcileTimer();
     _accumulatedSessionMs = previous.sessionElapsedMs;
     _accumulatedRestMs = 0;
@@ -1210,10 +1254,13 @@ class TimerNotifier extends StateNotifier<TimerState> {
     );
 
     _ticker?.cancel();
+    _ticker = null;
     _cancelReconcileTimer();
-    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      _handleTick();
-    });
+    if (!_isBackgrounded) {
+      _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+        _handleTick();
+      });
+    }
     await _sessionStore.clear();
 
     if (pending != null) {
@@ -1236,6 +1283,7 @@ class TimerNotifier extends StateNotifier<TimerState> {
 
   Future<void> stopStudy({Duration? timeout}) async {
     _ticker?.cancel();
+    _ticker = null;
     _cancelReconcileTimer();
 
     final pending = _captureFocusSync();
