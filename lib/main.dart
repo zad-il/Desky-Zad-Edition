@@ -12,6 +12,7 @@ import 'core/config/env_config.dart';
 import 'core/diagnostics/crash_log.dart';
 import 'core/network/app_freshness_coordinator.dart';
 import 'core/network/connection_controller.dart';
+import 'core/services/windows_alert_service.dart';
 import 'core/window/window_state.dart';
 import 'core/window/window_state_store.dart';
 import 'core/storage/secure_storage.dart';
@@ -20,6 +21,7 @@ import 'core/theme/app_text_styles.dart';
 import 'core/theme/app_theme.dart';
 import 'core/router/app_router.dart';
 import 'features/auth/auth_notifier.dart';
+import 'features/pomodoro/pomodoro_notifier.dart';
 import 'features/settings/settings_notifier.dart';
 import 'features/settings/theme_notifier.dart';
 import 'features/timer/timer_notifier.dart';
@@ -189,6 +191,15 @@ class _DeskyAppState extends ConsumerState<DeskyApp>
     // Antes de qualquer coisa: guarda tamanho/estado da janela.
     await _saveWindowState();
     try {
+      final alerts = ref.read(windowsAlertServiceProvider);
+      await alerts
+          .stopAlarm()
+          .timeout(const Duration(milliseconds: 500), onTimeout: () {});
+      await alerts
+          .stopFlash()
+          .timeout(const Duration(milliseconds: 500), onTimeout: () {});
+    } catch (_) {}
+    try {
       final timerNotifier = ref.read(timerNotifierProvider.notifier);
       final timerState = ref.read(timerNotifierProvider);
       final hasActiveSession = timerState.isRunning ||
@@ -291,6 +302,14 @@ class _DeskyAppState extends ConsumerState<DeskyApp>
   }
 
   @override
+  void onWindowFocus() {
+    try {
+      unawaited(ref.read(windowsAlertServiceProvider).stopFlash());
+      ref.read(pomodoroNotifierProvider.notifier).syncClock();
+    } catch (_) {}
+  }
+
+  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.hidden ||
         state == AppLifecycleState.paused) {
@@ -301,6 +320,7 @@ class _DeskyAppState extends ConsumerState<DeskyApp>
     } else if (state == AppLifecycleState.resumed) {
       try {
         ref.read(connectionControllerProvider.notifier).setForeground(true);
+        ref.read(pomodoroNotifierProvider.notifier).syncClock();
         ref
             .read(appFreshnessCoordinatorProvider)
             .refreshAll(triggeredByReconnect: false);

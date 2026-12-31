@@ -4,6 +4,10 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/localization/app_translation.dart';
 import '../../core/network/connection_controller.dart';
+import '../../data/models/subject_model.dart';
+import '../pomodoro/pomodoro_models.dart';
+import '../pomodoro/pomodoro_notifier.dart';
+import '../pomodoro/widgets/pomodoro_config_dialog.dart';
 import '../settings/settings_notifier.dart';
 import 'timer_notifier.dart';
 import 'widgets/timer_display.dart';
@@ -36,6 +40,415 @@ class TimerScreen extends ConsumerWidget {
           ? Colors.white
           : const Color(0xFF14121B);
 
+  Widget _buildModeSwitcher({
+    required BuildContext context,
+    required PomodoroState pomo,
+    required PomodoroNotifier pomoNotifier,
+    required bool locked,
+  }) {
+    final isPomo = pomo.config.enabled;
+    final cfg = pomo.config;
+    final scheduleLabel =
+        '${cfg.focusMinutes}/${cfg.shortBreakMinutes} · ${cfg.cyclesBeforeLongBreak}×';
+
+    Widget modeButton({
+      required String label,
+      required bool selected,
+      required VoidCallback onTap,
+    }) {
+      final selectedBg = context.appPrimary.withValues(alpha: 0.2);
+      final selectedFg = context.appTextPrimary;
+      final fg = selected ? selectedFg : context.appTextMuted;
+      return InkWell(
+        onTap: locked ? null : onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: selected ? selectedBg : Colors.transparent,
+            borderRadius: BorderRadius.circular(16),
+            border: selected
+                ? Border.all(
+                    color: context.appPrimary.withValues(alpha: 0.55),
+                  )
+                : null,
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: fg,
+              fontSize: 12,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            ),
+          ),
+        ),
+      );
+    }
+
+    final switcher = Container(
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        color: context.appSurface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: context.appBorder),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          modeButton(
+            label: 'Stopwatch',
+            selected: !isPomo,
+            onTap: () => pomoNotifier.setModeEnabled(false),
+          ),
+          modeButton(
+            label: 'Pomodoro',
+            selected: isPomo,
+            onTap: () => pomoNotifier.setModeEnabled(true),
+          ),
+        ],
+      ),
+    );
+
+    final wrappedSwitcher = locked
+        ? Tooltip(
+            message: 'Stop current session to change mode',
+            child: Opacity(opacity: 0.7, child: switcher),
+          )
+        : switcher;
+
+    if (!isPomo) return wrappedSwitcher;
+
+    final scheduleChip = InkWell(
+      onTap: locked ? null : () => PomodoroConfigDialog.show(context),
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        key: const ValueKey('pomodoro-schedule-chip'),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        decoration: BoxDecoration(
+          color: context.appSurface,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: context.appBorder),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.tune_rounded,
+              size: 14,
+              color: locked ? context.appTextMuted : context.appPrimary,
+            ),
+            const SizedBox(width: 5),
+            Text(
+              scheduleLabel,
+              style: TextStyle(
+                color: locked ? context.appTextMuted : context.appTextPrimary,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          wrappedSwitcher,
+          const SizedBox(width: 8),
+          locked
+              ? Tooltip(
+                  message: 'Stop current session to change mode',
+                  child: Opacity(opacity: 0.7, child: scheduleChip),
+                )
+              : scheduleChip,
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPomodoroStatusSlot({
+    required BuildContext context,
+    required PomodoroState pomo,
+    required Color subjectColor,
+  }) {
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final restAccent =
+        isLight ? const Color(0xFF9A6700) : AppColors.resting;
+    final totalCycles = pomo.config.cyclesBeforeLongBreak;
+
+    final String label;
+    final Color accent;
+    if (pomo.phase == PomodoroPhase.idle) {
+      label = 'Focus · 1 / $totalCycles';
+      accent = subjectColor;
+    } else if (pomo.awaitingNextPhase) {
+      if (pomo.isBreakPhase) {
+        label = pomo.phase == PomodoroPhase.longBreak
+            ? 'Long Break Ready'
+            : 'Break Ready';
+        accent = restAccent;
+      } else {
+        label = 'Focus Ready · ${pomo.currentCycle} / $totalCycles';
+        accent = subjectColor;
+      }
+    } else if (pomo.phase == PomodoroPhase.focus) {
+      label = pomo.isPaused
+          ? 'Focus Paused · ${pomo.currentCycle} / $totalCycles'
+          : 'Focus · ${pomo.currentCycle} / $totalCycles';
+      accent = pomo.isPaused ? restAccent : subjectColor;
+    } else if (pomo.phase == PomodoroPhase.longBreak) {
+      label = pomo.isPaused ? 'Long Break Paused' : 'Long Break';
+      accent = restAccent;
+    } else {
+      label = pomo.isPaused
+          ? 'Break Paused · ${pomo.currentCycle} / $totalCycles'
+          : 'Short Break · ${pomo.currentCycle} / $totalCycles';
+      accent = restAccent;
+    }
+
+    final filledDots = pomo.phase == PomodoroPhase.idle
+        ? 0
+        : (pomo.phase == PomodoroPhase.longBreak
+            ? totalCycles
+            : pomo.currentCycle.clamp(1, totalCycles).toInt());
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Text(
+          label,
+          key: const ValueKey('pomodoro-phase-label'),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: accent,
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 5),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < totalCycles; i++) ...[
+              if (i > 0) const SizedBox(width: 4),
+              Container(
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: i < filledDots
+                      ? accent
+                      : context.appBorder.withValues(alpha: 0.7),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPomodoroActions({
+    required BuildContext context,
+    required PomodoroState pomo,
+    required PomodoroNotifier pomoNotifier,
+    required SubjectModel? currentSubject,
+    required Color currentSubjectColor,
+  }) {
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final restBg = isLight ? const Color(0xFFFFBE44) : AppColors.resting;
+    final stopBg = AppColors.error;
+    final compactPadding =
+        const EdgeInsets.symmetric(horizontal: 18, vertical: 14);
+
+    if (pomo.phase == PomodoroPhase.idle) {
+      return ElevatedButton.icon(
+        onPressed: currentSubject == null
+            ? null
+            : () => pomoNotifier.startFocus(),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: currentSubjectColor,
+          disabledBackgroundColor:
+              context.appSurfaceLight.withValues(alpha: 0.4),
+          disabledForegroundColor: context.appTextMuted,
+          padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 16),
+          fixedSize: const Size(296, 56),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(30),
+          ),
+        ),
+        icon: Icon(
+          Icons.play_arrow_rounded,
+          color: currentSubject == null
+              ? context.appTextMuted
+              : _foregroundFor(currentSubjectColor),
+          size: 28,
+        ),
+        label: Text(
+          'START',
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
+            color: currentSubject == null
+                ? context.appTextMuted
+                : _foregroundFor(currentSubjectColor),
+          ),
+        ),
+      );
+    }
+
+    if (pomo.awaitingNextPhase) {
+      final awaitingBreak = pomo.isBreakPhase;
+      final primaryBg = awaitingBreak ? restBg : currentSubjectColor;
+      final primaryFg = _foregroundFor(primaryBg);
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ElevatedButton.icon(
+            onPressed: () => pomoNotifier.resume(),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: primaryBg,
+              padding: compactPadding,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(30),
+              ),
+            ),
+            icon: Icon(Icons.play_arrow_rounded, color: primaryFg, size: 22),
+            label: Text(
+              awaitingBreak ? 'START BREAK' : 'START FOCUS',
+              style: TextStyle(
+                color: primaryFg,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          if (awaitingBreak) ...[
+            const SizedBox(width: 10),
+            OutlinedButton.icon(
+              onPressed: () => pomoNotifier.skipBreak(),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: context.appTextPrimary,
+                side: BorderSide(color: context.appBorder),
+                padding: compactPadding,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(30),
+                ),
+              ),
+              icon: const Icon(Icons.skip_next_rounded, size: 20),
+              label: const Text(
+                'SKIP',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
+          const SizedBox(width: 10),
+          ElevatedButton.icon(
+            onPressed: () => pomoNotifier.stop(),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: stopBg,
+              padding: compactPadding,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(30),
+              ),
+            ),
+            icon: Icon(
+              Icons.stop_rounded,
+              color: _foregroundFor(stopBg),
+              size: 22,
+            ),
+            label: Text(
+              'STOP',
+              style: TextStyle(
+                color: _foregroundFor(stopBg),
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    final pauseOrResumeBg = pomo.isPaused ? currentSubjectColor : restBg;
+    final pauseOrResumeFg = _foregroundFor(pauseOrResumeBg);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ElevatedButton.icon(
+          onPressed: pomo.isPaused
+              ? () => pomoNotifier.resume()
+              : () => pomoNotifier.pause(),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: pauseOrResumeBg,
+            padding: compactPadding,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(30),
+            ),
+          ),
+          icon: Icon(
+            pomo.isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+            color: pauseOrResumeFg,
+            size: 22,
+          ),
+          label: Text(
+            pomo.isPaused ? 'RESUME' : 'PAUSE',
+            style: TextStyle(
+              color: pauseOrResumeFg,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        if (pomo.isBreakPhase) ...[
+          const SizedBox(width: 10),
+          OutlinedButton.icon(
+            onPressed: () => pomoNotifier.skipBreak(),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: context.appTextPrimary,
+              side: BorderSide(color: context.appBorder),
+              padding: compactPadding,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(30),
+              ),
+            ),
+            icon: const Icon(Icons.skip_next_rounded, size: 20),
+            label: const Text(
+              'SKIP BREAK',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+        const SizedBox(width: 10),
+        ElevatedButton.icon(
+          onPressed: () => pomoNotifier.stop(),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: stopBg,
+            padding: compactPadding,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(30),
+            ),
+          ),
+          icon: Icon(
+            Icons.stop_rounded,
+            color: _foregroundFor(stopBg),
+            size: 22,
+          ),
+          label: Text(
+            'STOP',
+            style: TextStyle(
+              color: _foregroundFor(stopBg),
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.listen<String?>(
@@ -62,6 +475,12 @@ class TimerScreen extends ConsumerWidget {
         ref.watch(timerNotifierProvider.select((s) => s.subjects));
     final showRestTime =
         ref.watch(settingsNotifierProvider.select((s) => s.showRestTime));
+    final pomo = ref.watch(pomodoroNotifierProvider);
+    final pomoNotifier = ref.read(pomodoroNotifierProvider.notifier);
+    final isPomodoroMode = pomo.config.enabled;
+    final modeLocked =
+        isRunning || isPaused || pomo.phase != PomodoroPhase.idle;
+    final isCompact = MediaQuery.sizeOf(context).height < 560;
     final notifier = ref.read(timerNotifierProvider.notifier);
     final t = ref.watch(appTranslationProvider);
     final palette = context.palette;
@@ -464,232 +883,334 @@ class TimerScreen extends ConsumerWidget {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Consumer(
-                            builder: (context, ref, _) {
-                              final elapsedMs = ref.watch(
-                                timerNotifierProvider.select((s) => s.isPaused
-                                    ? (showRestTime
-                                        ? s.sessionRestMs
-                                        : s.sessionElapsedMs)
-                                    : s.sessionElapsedMs),
-                              );
-                              return TimerDisplay(
-                                elapsedMs: elapsedMs,
-                                fontSize: 64,
-                              );
-                            },
-                          ),
-                        ),
-                        // Fixed-height slot: the paused chip and the subject
-                        // name have different heights, and without a reserved
-                        // box the digits moved up or down when pausing.
-                        SizedBox(
-                          height: 44,
-                          child: Center(
-                            child: isPaused && showRestTime
-                                ? Container(
-                                    key: const ValueKey('timer-resting-badge'),
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 16, vertical: 6),
-                                    decoration: BoxDecoration(
-                                      color: AppColors.resting
-                                          .withValues(alpha: 0.18),
-                                      borderRadius: BorderRadius.circular(16),
-                                      border: Border.all(
-                                          color: AppColors.resting
-                                              .withValues(alpha: 0.4)),
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        const Icon(Icons.coffee_rounded,
-                                            color: AppColors.resting, size: 16),
-                                        const SizedBox(width: 6),
-                                        Text(
-                                          t.tr("study_rest_label",
-                                              fallback: "Resting"),
-                                          style: const TextStyle(
-                                            color: AppColors.resting,
-                                            fontWeight: FontWeight.w700,
-                                            fontSize: 14,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
+                      _buildModeSwitcher(
+                        context: context,
+                        pomo: pomo,
+                        pomoNotifier: pomoNotifier,
+                        locked: modeLocked,
+                      ),
+                      SizedBox(height: isCompact ? 6 : 16),
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: isPomodoroMode
+                                ? TimerDisplay(
+                                    elapsedMs: pomo.remainingMs,
+                                    fontSize: 64,
                                   )
-                                : !isPaused && currentSubject != null
-                                    // Bounded so a long name cannot push the
-                                    // timer block wider than the window.
-                                    ? ConstrainedBox(
-                                        constraints:
-                                            const BoxConstraints(maxWidth: 320),
-                                        child: Text(
-                                          currentSubject.title,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            color: currentSubjectColor,
-                                            fontWeight: FontWeight.w600,
-                                            fontSize: 16,
-                                          ),
+                                : Consumer(
+                                    builder: (context, ref, _) {
+                                      final elapsedMs = ref.watch(
+                                        timerNotifierProvider.select(
+                                          (s) => s.isPaused
+                                              ? (showRestTime
+                                                  ? s.sessionRestMs
+                                                  : s.sessionElapsedMs)
+                                              : s.sessionElapsedMs,
                                         ),
-                                      )
-                                    : const SizedBox.shrink(),
+                                      );
+                                      return TimerDisplay(
+                                        elapsedMs: elapsedMs,
+                                        fontSize: 64,
+                                      );
+                                    },
+                                  ),
                           ),
-                        ),
-                      ],
-                    ),
-                    // Keep the action reachable when the title bar leaves only
-                    // 448 logical pixels: 36 px would overflow by exactly 28 px.
-                    SizedBox(
-                        height:
-                            MediaQuery.sizeOf(context).height < 560 ? 8 : 36),
-
-                    // Timer Action Buttons
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            if (!isRunning && !isPaused) ...[
-                              ElevatedButton.icon(
-                                onPressed: currentSubject == null
-                                    ? null
-                                    : () => notifier.startStudy(),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: currentSubjectColor,
-                                  disabledBackgroundColor: context
-                                      .appSurfaceLight
-                                      .withValues(alpha: 0.4),
-                                  disabledForegroundColor: context.appTextMuted,
+                          if (isPomodoroMode) ...[
+                            const SizedBox(height: 6),
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 260),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(2),
+                                child: LinearProgressIndicator(
+                                  value: pomo.phaseTotalMs > 0
+                                      ? ((pomo.phaseTotalMs -
+                                                  pomo.remainingMs) /
+                                              pomo.phaseTotalMs)
+                                          .clamp(0.0, 1.0)
+                                      : 0.0,
+                                  minHeight: 4,
+                                  backgroundColor:
+                                      context.appBorder.withValues(alpha: 0.5),
+                                  color: pomo.isBreakPhase
+                                      ? (Theme.of(context).brightness ==
+                                              Brightness.light
+                                          ? const Color(0xFF9A6700)
+                                          : AppColors.resting)
+                                      : currentSubjectColor,
+                                ),
+                              ),
+                            ),
+                          ],
+                          // Fixed-height slot: the paused chip and the subject
+                          // name have different heights, and without a reserved
+                          // box the digits moved up or down when pausing.
+                          SizedBox(
+                            height: isCompact ? 38 : 44,
+                            child: Center(
+                              child: isPomodoroMode
+                                  ? _buildPomodoroStatusSlot(
+                                      context: context,
+                                      pomo: pomo,
+                                      subjectColor: currentSubjectColor,
+                                    )
+                                  : isPaused && showRestTime
+                                      ? Container(
+                                          key: const ValueKey(
+                                              'timer-resting-badge'),
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 16, vertical: 6),
+                                          decoration: BoxDecoration(
+                                            color: AppColors.resting
+                                                .withValues(alpha: 0.18),
+                                            borderRadius:
+                                                BorderRadius.circular(16),
+                                            border: Border.all(
+                                                color: AppColors.resting
+                                                    .withValues(alpha: 0.4)),
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              const Icon(Icons.coffee_rounded,
+                                                  color: AppColors.resting,
+                                                  size: 16),
+                                              const SizedBox(width: 6),
+                                              Text(
+                                                t.tr("study_rest_label",
+                                                    fallback: "Resting"),
+                                                style: const TextStyle(
+                                                  color: AppColors.resting,
+                                                  fontWeight: FontWeight.w700,
+                                                  fontSize: 14,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        )
+                                      : !isPaused && currentSubject != null
+                                          // Bounded so a long name cannot push the
+                                          // timer block wider than the window.
+                                          ? ConstrainedBox(
+                                              constraints: const BoxConstraints(
+                                                  maxWidth: 320),
+                                              child: Text(
+                                                currentSubject.title,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  color: currentSubjectColor,
+                                                  fontWeight: FontWeight.w600,
+                                                  fontSize: 16,
+                                                ),
+                                              ),
+                                            )
+                                          : const SizedBox.shrink(),
+                            ),
+                          ),
+                          if (isPomodoroMode && pomo.isAlarmRinging) ...[
+                            const SizedBox(height: 6),
+                            Builder(builder: (context) {
+                              final isLight = Theme.of(context).brightness ==
+                                  Brightness.light;
+                              final alarmAccent = isLight
+                                  ? const Color(0xFFB3263E)
+                                  : AppColors.error;
+                              return InkWell(
+                                key: const ValueKey('pomodoro-dismiss-alarm'),
+                                onTap: () => pomoNotifier.dismissAlarm(),
+                                borderRadius: BorderRadius.circular(16),
+                                child: Container(
                                   padding: const EdgeInsets.symmetric(
-                                      horizontal: 40, vertical: 16),
-                                  fixedSize: const Size(296, 56),
-                                  shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(30)),
-                                ),
-                                icon: Icon(
-                                  Icons.play_arrow_rounded,
-                                  color: currentSubject == null
-                                      ? context.appTextMuted
-                                      : _foregroundFor(currentSubjectColor),
-                                  size: 28,
-                                ),
-                                label: Text(
-                                  t
-                                      .tr("start", fallback: "START")
-                                      .toUpperCase(),
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w800,
-                                    color: currentSubject == null
-                                        ? context.appTextMuted
-                                        : _foregroundFor(currentSubjectColor),
+                                      horizontal: 12, vertical: 6),
+                                  decoration: BoxDecoration(
+                                    color: alarmAccent.withValues(alpha: 0.16),
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(color: alarmAccent),
+                                  ),
+                                  child: Text(
+                                    '🔔 Alarm ringing · Dismiss',
+                                    style: TextStyle(
+                                      color: context.appTextPrimary,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ],
-                            if (isRunning) ...[
-                              ElevatedButton.icon(
-                                onPressed: () => notifier.pauseStudy(),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: AppColors.resting,
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 24, vertical: 16),
-                                  shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(30)),
-                                ),
-                                icon: Icon(Icons.pause_rounded,
-                                    color: _foregroundFor(AppColors.resting),
-                                    size: 24),
-                                label: Text(
-                                    t
-                                        .tr('pause', fallback: 'PAUSE')
-                                        .toUpperCase(),
-                                    style: TextStyle(
-                                        color:
-                                            _foregroundFor(AppColors.resting),
-                                        fontWeight: FontWeight.w700)),
-                              ),
-                              const SizedBox(width: 16),
-                              ElevatedButton.icon(
-                                onPressed: () => notifier.stopStudy(),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: AppColors.error,
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 24, vertical: 16),
-                                  shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(30)),
-                                ),
-                                icon: Icon(Icons.stop_rounded,
-                                    color: _foregroundFor(AppColors.error),
-                                    size: 24),
-                                label: Text(
-                                    t
-                                        .tr('stop', fallback: 'STOP')
-                                        .toUpperCase(),
-                                    style: TextStyle(
-                                        color: _foregroundFor(AppColors.error),
-                                        fontWeight: FontWeight.w700)),
-                              ),
-                            ],
-                            if (isPaused) ...[
-                              ElevatedButton.icon(
-                                onPressed: () => notifier.startStudy(),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: currentSubjectColor,
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 24, vertical: 16),
-                                  shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(30)),
-                                ),
-                                icon: Icon(Icons.play_arrow_rounded,
-                                    color: _foregroundFor(currentSubjectColor),
-                                    size: 24),
-                                label: Text(
-                                    t
-                                        .tr('restart', fallback: 'RESUME')
-                                        .toUpperCase(),
-                                    style: TextStyle(
-                                        color: _foregroundFor(
-                                            currentSubjectColor),
-                                        fontWeight: FontWeight.w700)),
-                              ),
-                              const SizedBox(width: 16),
-                              ElevatedButton.icon(
-                                onPressed: () => notifier.stopStudy(),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: AppColors.error,
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 24, vertical: 16),
-                                  shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(30)),
-                                ),
-                                icon: Icon(Icons.stop_rounded,
-                                    color: _foregroundFor(AppColors.error),
-                                    size: 24),
-                                label: Text(
-                                    t
-                                        .tr('stop', fallback: 'STOP')
-                                        .toUpperCase(),
-                                    style: TextStyle(
-                                        color: _foregroundFor(AppColors.error),
-                                        fontWeight: FontWeight.w700)),
-                              ),
-                            ],
+                              );
+                            }),
                           ],
+                        ],
+                      ),
+                      // Keep the action reachable when the title bar leaves only
+                      // 448 logical pixels: 36 px would overflow by exactly 28 px.
+                      SizedBox(height: isCompact ? 8 : 28),
+
+                      // Timer Action Buttons
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: isPomodoroMode
+                              ? _buildPomodoroActions(
+                                  context: context,
+                                  pomo: pomo,
+                                  pomoNotifier: pomoNotifier,
+                                  currentSubject: currentSubject,
+                                  currentSubjectColor: currentSubjectColor,
+                                )
+                              : Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    if (!isRunning && !isPaused) ...[
+                                      ElevatedButton.icon(
+                                        onPressed: currentSubject == null
+                                            ? null
+                                            : () => notifier.startStudy(),
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: currentSubjectColor,
+                                          disabledBackgroundColor: context
+                                              .appSurfaceLight
+                                              .withValues(alpha: 0.4),
+                                          disabledForegroundColor:
+                                              context.appTextMuted,
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 40, vertical: 16),
+                                          fixedSize: const Size(296, 56),
+                                          shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(30)),
+                                        ),
+                                        icon: Icon(
+                                          Icons.play_arrow_rounded,
+                                          color: currentSubject == null
+                                              ? context.appTextMuted
+                                              : _foregroundFor(
+                                                  currentSubjectColor),
+                                          size: 28,
+                                        ),
+                                        label: Text(
+                                          t
+                                              .tr("start", fallback: "START")
+                                              .toUpperCase(),
+                                          style: TextStyle(
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.w800,
+                                            color: currentSubject == null
+                                                ? context.appTextMuted
+                                                : _foregroundFor(
+                                                    currentSubjectColor),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                    if (isRunning) ...[
+                                      ElevatedButton.icon(
+                                        onPressed: () => notifier.pauseStudy(),
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: AppColors.resting,
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 24, vertical: 16),
+                                          shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(30)),
+                                        ),
+                                        icon: Icon(Icons.pause_rounded,
+                                            color: _foregroundFor(
+                                                AppColors.resting),
+                                            size: 24),
+                                        label: Text(
+                                            t
+                                                .tr('pause', fallback: 'PAUSE')
+                                                .toUpperCase(),
+                                            style: TextStyle(
+                                                color: _foregroundFor(
+                                                    AppColors.resting),
+                                                fontWeight: FontWeight.w700)),
+                                      ),
+                                      const SizedBox(width: 16),
+                                      ElevatedButton.icon(
+                                        onPressed: () => notifier.stopStudy(),
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: AppColors.error,
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 24, vertical: 16),
+                                          shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(30)),
+                                        ),
+                                        icon: Icon(Icons.stop_rounded,
+                                            color:
+                                                _foregroundFor(AppColors.error),
+                                            size: 24),
+                                        label: Text(
+                                            t
+                                                .tr('stop', fallback: 'STOP')
+                                                .toUpperCase(),
+                                            style: TextStyle(
+                                                color: _foregroundFor(
+                                                    AppColors.error),
+                                                fontWeight: FontWeight.w700)),
+                                      ),
+                                    ],
+                                    if (isPaused) ...[
+                                      ElevatedButton.icon(
+                                        onPressed: () => notifier.startStudy(),
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: currentSubjectColor,
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 24, vertical: 16),
+                                          shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(30)),
+                                        ),
+                                        icon: Icon(Icons.play_arrow_rounded,
+                                            color: _foregroundFor(
+                                                currentSubjectColor),
+                                            size: 24),
+                                        label: Text(
+                                            t
+                                                .tr('restart',
+                                                    fallback: 'RESUME')
+                                                .toUpperCase(),
+                                            style: TextStyle(
+                                                color: _foregroundFor(
+                                                    currentSubjectColor),
+                                                fontWeight: FontWeight.w700)),
+                                      ),
+                                      const SizedBox(width: 16),
+                                      ElevatedButton.icon(
+                                        onPressed: () => notifier.stopStudy(),
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: AppColors.error,
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 24, vertical: 16),
+                                          shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(30)),
+                                        ),
+                                        icon: Icon(Icons.stop_rounded,
+                                            color:
+                                                _foregroundFor(AppColors.error),
+                                            size: 24),
+                                        label: Text(
+                                            t
+                                                .tr('stop', fallback: 'STOP')
+                                                .toUpperCase(),
+                                            style: TextStyle(
+                                                color: _foregroundFor(
+                                                    AppColors.error),
+                                                fontWeight: FontWeight.w700)),
+                                      ),
+                                    ],
+                                  ],
+                                ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
                 ),
               ),
             ),
